@@ -6,7 +6,16 @@ import { toast } from "sonner";
 import type { LangSlug } from "@/platform/i18n";
 import { Button } from "@/components/ui/button";
 import { LEVELS } from "../logic/levels";
-import { DEFAULT_LEVEL_TIME_LIMIT_SECONDS, type LevelDef } from "../logic/types";
+import {
+  DEFAULT_LEVEL_TIME_LIMIT_SECONDS,
+  GRID_COLS,
+  GRID_ROWS,
+  MAX_GRID_COLS,
+  MAX_GRID_ROWS,
+  MIN_GRID_COLS,
+  MIN_GRID_ROWS,
+  type LevelDef,
+} from "../logic/types";
 import {
   resetTabernicleLevel,
   saveTabernicleLevel,
@@ -17,6 +26,8 @@ import {
 import { LevelEditorGrid } from "./LevelEditorGrid";
 
 function cloneLevel(lvl: LevelDef): LevelDef {
+  const columns = lvl.columns ?? GRID_COLS;
+  const rows = lvl.rows ?? GRID_ROWS;
   return {
     ...lvl,
     name: { ...lvl.name },
@@ -26,8 +37,26 @@ function cloneLevel(lvl: LevelDef): LevelDef {
       eu: lvl.hint?.eu ?? "",
     },
     timeLimitSeconds: lvl.timeLimitSeconds ?? DEFAULT_LEVEL_TIME_LIMIT_SECONDS,
-    map: [...lvl.map],
+    columns,
+    rows,
+    map: resizeMap(lvl.map, columns, rows),
   };
+}
+
+/**
+ * Resizes a map while preserving every tile that remains within its new bounds.
+ */
+function resizeMap(map: string[], columns: number, rows: number): string[] {
+  return Array.from({ length: rows }, (_, row) =>
+    (map[row] ?? "").padEnd(columns, ".").slice(0, columns),
+  );
+}
+
+/**
+ * Constrains editor dimension values to the supported map size.
+ */
+function clampDimension(value: number, min: number, max: number): number {
+  return Math.min(max, Math.max(min, Math.floor(value)));
 }
 
 interface LevelEditorProps {
@@ -51,7 +80,7 @@ export function LevelEditor({ lang }: LevelEditorProps) {
   useEffect(() => {
     const found = levels.find((l) => l.id === selectedId) ?? levels[0];
     if (found) setDraft(cloneLevel(found));
-  }, [selectedId, data]);
+  }, [selectedId, levels]);
 
   const saveMut = useMutation({
     mutationFn: saveTabernicleLevel,
@@ -74,6 +103,24 @@ export function LevelEditor({ lang }: LevelEditorProps) {
   const errors = validateLevelDef(draft);
   const isOverridden = overriddenSet.has(draft.id);
   const stageIndex = Math.max(1, levels.findIndex((l) => l.id === draft.id) + 1);
+  /**
+   * Updates one dimension and resizes the draft map while preserving existing tiles.
+   */
+  const updateDimension = (key: "columns" | "rows", value: number) => {
+    const min = key === "columns" ? MIN_GRID_COLS : MIN_GRID_ROWS;
+    const max = key === "columns" ? MAX_GRID_COLS : MAX_GRID_ROWS;
+    const dimension = clampDimension(value, min, max);
+    setDraft((current) => {
+      const columns = key === "columns" ? dimension : (current.columns ?? GRID_COLS);
+      const rows = key === "rows" ? dimension : (current.rows ?? GRID_ROWS);
+      return {
+        ...current,
+        columns,
+        rows,
+        map: resizeMap(current.map, columns, rows),
+      };
+    });
+  };
 
   return (
     <div className="grid gap-6 lg:grid-cols-[240px_1fr]">
@@ -115,7 +162,11 @@ export function LevelEditor({ lang }: LevelEditorProps) {
           <h2 className="font-display text-lg text-foreground">Nivel #{draft.id}</h2>
           <div className="flex flex-wrap items-center gap-2">
             <Button asChild variant="outline" size="sm">
-              <Link to="/$lang/tabernicle-cubicle/play" params={{ lang }} search={{ stage: stageIndex }}>
+              <Link
+                to="/$lang/tabernicle-cubicle/play"
+                params={{ lang }}
+                search={{ stage: stageIndex }}
+              >
                 <Play className="h-4 w-4" />
                 Probar nivel
               </Link>
@@ -154,8 +205,39 @@ export function LevelEditor({ lang }: LevelEditorProps) {
           </div>
         )}
 
+        <div className="grid gap-3 rounded-xl border border-border bg-card p-4 sm:grid-cols-2">
+          <label className="space-y-1 text-xs">
+            <span className="font-semibold text-muted-foreground">Ancho (columnas)</span>
+            <input
+              type="number"
+              min={MIN_GRID_COLS}
+              max={MAX_GRID_COLS}
+              value={draft.columns ?? GRID_COLS}
+              onChange={(event) =>
+                updateDimension("columns", Number(event.target.value) || MIN_GRID_COLS)
+              }
+              className="w-full rounded-md border border-input bg-background px-2.5 py-1.5 text-sm"
+            />
+          </label>
+          <label className="space-y-1 text-xs">
+            <span className="font-semibold text-muted-foreground">Alto (filas)</span>
+            <input
+              type="number"
+              min={MIN_GRID_ROWS}
+              max={MAX_GRID_ROWS}
+              value={draft.rows ?? GRID_ROWS}
+              onChange={(event) =>
+                updateDimension("rows", Number(event.target.value) || MIN_GRID_ROWS)
+              }
+              className="w-full rounded-md border border-input bg-background px-2.5 py-1.5 text-sm"
+            />
+          </label>
+        </div>
+
         <LevelEditorGrid
           map={draft.map}
+          columns={draft.columns ?? GRID_COLS}
+          rows={draft.rows ?? GRID_ROWS}
           selectedTool={selectedTool}
           onSelectTool={setSelectedTool}
           onChangeMap={(nextMap) => setDraft((prev) => ({ ...prev, map: nextMap }))}
@@ -226,7 +308,9 @@ export function LevelEditor({ lang }: LevelEditorProps) {
                 />
               </label>
               <label className="block space-y-1 text-xs">
-                <span className="font-semibold uppercase text-muted-foreground">Pista ({code})</span>
+                <span className="font-semibold uppercase text-muted-foreground">
+                  Pista ({code})
+                </span>
                 <textarea
                   rows={2}
                   value={draft.hint?.[code] ?? ""}

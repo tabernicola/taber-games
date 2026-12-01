@@ -1,10 +1,14 @@
 export const GRID_COLS = 21;
 export const GRID_ROWS = 14;
+export const MIN_GRID_COLS = 5;
+export const MAX_GRID_COLS = 40;
+export const MIN_GRID_ROWS = 5;
+export const MAX_GRID_ROWS = 25;
 export const DEFAULT_LEVEL_TIME_LIMIT_SECONDS = 90;
 
 export type Direction = "up" | "down" | "left" | "right";
 
-export type CellType = "empty" | "wall" | "lava" | "volcano";
+export type CellType = "empty" | "wall" | "lava" | "volcano" | "spring" | "hammer" | "rough";
 
 export interface DinoEgg {
   id: string;
@@ -29,6 +33,7 @@ export interface StoneBlock {
   sliding: boolean;
   slideDir: Direction | null;
   speed: number;
+  hammerPauseSeconds?: number;
 }
 
 export interface Flame {
@@ -74,6 +79,27 @@ export interface VolcanoSpawner {
   maxCreatures: number;
 }
 
+export interface Spring {
+  id: string;
+  cells: { x: number; y: number }[];
+  direction: Direction;
+}
+
+export interface HammerRotationAnimation {
+  startRotation: number;
+  rotationDelta: number;
+  elapsedSeconds: number;
+  durationSeconds: number;
+}
+
+export interface Hammer {
+  id: string;
+  centerX: number;
+  centerY: number;
+  rotation: number;
+  rotationAnimation?: HammerRotationAnimation;
+}
+
 export interface Player {
   x: number;
   y: number;
@@ -105,7 +131,9 @@ export interface LevelDef {
     en: string;
     eu: string;
   };
-  map: string[]; // 14 strings of 21 characters
+  map: string[];
+  columns?: number;
+  rows?: number;
   maxCreatures: number;
   volcanoCooldown: number;
   timeLimitSeconds?: number;
@@ -124,6 +152,8 @@ export interface GameState {
   petrifiedSmokeEffects: PetrifiedSmokeEffect[];
   creatures: LavaCreature[];
   volcanoes: VolcanoSpawner[];
+  springs: Spring[];
+  hammers: Hammer[];
   eggs: DinoEgg[];
   eggsCollected: number;
   totalEggs: number;

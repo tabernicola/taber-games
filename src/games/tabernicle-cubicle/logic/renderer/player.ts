@@ -103,7 +103,17 @@ export function renderPlayer(
   const py = p.y * cellH - flightOffset;
 
   if (victoryFlightProgress > 0) {
-    renderVictoryFlight(ctx, images, p.x * cellW, p.y * cellH, cellW, cellH, victoryFlightProgress);
+    renderVictoryFlight(
+      ctx,
+      images,
+      p.x * cellW,
+      p.y * cellH,
+      cellW,
+      cellH,
+      state.grid[0]?.length ?? 1,
+      state.grid.length || 1,
+      victoryFlightProgress,
+    );
     return;
   }
 
@@ -137,10 +147,12 @@ function renderVictoryFlight(
   startY: number,
   cellW: number,
   cellH: number,
+  columns: number,
+  rows: number,
   progress: number,
 ) {
-  const width = cellW * 21;
-  const height = cellH * 14;
+  const width = cellW * columns;
+  const height = cellH * rows;
   const p = Math.max(0, Math.min(1, progress));
   const converge = Math.min(1, p * 3);
   const easedConverge = 1 - (1 - converge) ** 3;

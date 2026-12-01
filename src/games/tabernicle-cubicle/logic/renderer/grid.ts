@@ -1,5 +1,4 @@
 import type { GameState } from "../types";
-import { GRID_COLS, GRID_ROWS } from "../types";
 
 /**
  * Renders a wall cell with chiseled rock appearance.
@@ -133,8 +132,8 @@ export function renderGridBase(
   cellH: number,
   t: number,
 ) {
-  for (let r = 0; r < GRID_ROWS; r++) {
-    for (let c = 0; c < GRID_COLS; c++) {
+  for (let r = 0; r < state.grid.length; r++) {
+    for (let c = 0; c < (state.grid[r]?.length ?? 0); c++) {
       const cell = state.grid[r][c];
       const isFilledLava = state.filledLava[r][c];
       const x = c * cellW;
@@ -146,6 +145,10 @@ export function renderGridBase(
         renderLavaCell(ctx, x, y, cellW, cellH, t, c, r);
       } else if (cell === "lava" && isFilledLava) {
         renderFilledLavaCell(ctx, x, y, cellW, cellH);
+      } else if (cell === "rough") {
+        // Rough ground: base color, detailed by renderRoughGround
+        ctx.fillStyle = "#180d08";
+        ctx.fillRect(x, y, cellW, cellH);
       } else {
         renderFloorCell(ctx, x, y, cellW, cellH, c, r);
       }

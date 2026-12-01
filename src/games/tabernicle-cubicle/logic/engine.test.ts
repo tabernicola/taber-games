@@ -83,6 +83,261 @@ describe("Tabernicle Cubicle Engine", () => {
     expect(state.levelTimeLimitSeconds).toBe(DEFAULT_LEVEL_TIME_LIMIT_SECONDS);
   });
 
+  it("initializes and enforces the configured level dimensions", () => {
+    const level = {
+      ...LEVELS[0]!,
+      columns: 8,
+      rows: 8,
+      map: [
+        "########",
+        "#P....E#",
+        "#......#",
+        "#......#",
+        "#......#",
+        "#......#",
+        "#......#",
+        "########",
+      ],
+    };
+    const state = initLevel(0, 3, 0, [level]);
+
+    expect(state.grid).toHaveLength(8);
+    expect(state.grid[0]).toHaveLength(8);
+    expect(
+      isWalkableForPlayer(8, 1, state.grid, state.filledLava, state.mounds, state.blocks),
+    ).toBe(false);
+  });
+
+  it("loads the two-cell spring as a spring device", () => {
+    const state = initLevel(10);
+
+    expect(state.springs).toHaveLength(1);
+    expect(state.springs[0]?.cells).toHaveLength(2);
+    expect(state.grid[state.springs[0]!.cells[0]!.y][state.springs[0]!.cells[0]!.x]).toBe("spring");
+    expect(state.mounds).toHaveLength(0);
+  });
+
+  it("lets Taber cross the hammer zone but not its head or handle", () => {
+    const state = initLevel(11);
+    const hammer = state.hammers[0]!;
+    const head = { x: hammer.centerX, y: hammer.centerY - 1 };
+    const openZone = { x: hammer.centerX + 1, y: hammer.centerY + 1 };
+
+    expect(
+      isWalkableForPlayer(
+        openZone.x,
+        openZone.y,
+        state.grid,
+        state.filledLava,
+        state.mounds,
+        state.blocks,
+        state.hammers,
+      ),
+    ).toBe(true);
+    for (const tile of [head, { x: hammer.centerX, y: hammer.centerY }]) {
+      expect(
+        isWalkableForPlayer(
+          tile.x,
+          tile.y,
+          state.grid,
+          state.filledLava,
+          state.mounds,
+          state.blocks,
+          state.hammers,
+        ),
+      ).toBe(false);
+    }
+  });
+
+  it("rotates the hammer when Taber pushes its head", () => {
+    const state = initLevel(11);
+    const hammer = state.hammers[0]!;
+    state.player.x = hammer.centerX;
+    state.player.y = hammer.centerY - 2;
+    state.player.tileX = hammer.centerX;
+    state.player.tileY = hammer.centerY - 2;
+    state.player.dir = "down";
+
+    const nextState = stepGame(state, 0.016, {
+      direction: null,
+      firePressed: true,
+      clubPressed: false,
+    });
+
+    expect(nextState.hammers[0]?.rotation).toBe(0);
+    expect(nextState.flames).toHaveLength(0);
+  });
+
+  it("allows Taber on rough ground and keeps creatures off it", () => {
+    const state = initLevel(0);
+    const x = 5;
+    const y = 5;
+    state.grid[y]![x] = "rough";
+
+    expect(
+      isWalkableForPlayer(x, y, state.grid, state.filledLava, state.mounds, state.blocks),
+    ).toBe(true);
+    expect(
+      isWalkableForCreature(x, y, state.grid, state.filledLava, state.mounds, state.blocks),
+    ).toBe(false);
+  });
+
+  it("faces the hammer toward a block arriving from above", () => {
+    let state = initLevel(11);
+    const hammer = state.hammers[0]!;
+    hammer.rotation = 270;
+    const startX = hammer.centerX;
+    const startY = hammer.centerY - 2;
+    state.blocks = [
+      {
+        id: "hammer-test-block",
+        x: startX,
+        y: startY,
+        tileX: startX,
+        tileY: startY,
+        sliding: true,
+        slideDir: "down",
+        speed: 8.5,
+      },
+    ];
+    state.creatures = [];
+    state.volcanoes = [];
+
+    for (let i = 0; i < 10 && state.blocks[0]!.hammerPauseSeconds === undefined; i++) {
+      state = stepGame(state, 0.05, {
+        direction: null,
+        firePressed: false,
+        clubPressed: false,
+      });
+    }
+
+    const block = state.blocks[0]!;
+    expect(state.hammers[0]?.rotationAnimation).toBeDefined();
+    expect(block.hammerPauseSeconds).toBeGreaterThan(0);
+    const stoppedX = block.x;
+    const stoppedY = block.y;
+    state = stepGame(state, 0.2, {
+      direction: null,
+      firePressed: false,
+      clubPressed: false,
+    });
+
+    expect(state.hammers[0]?.rotationAnimation?.elapsedSeconds).toBeGreaterThan(0);
+    expect(state.hammers[0]?.rotationAnimation?.elapsedSeconds).toBeLessThan(0.42);
+    expect(state.blocks[0]?.x).toBe(stoppedX);
+    expect(state.blocks[0]?.y).toBe(stoppedY);
+    state = stepGame(state, 0.25, {
+      direction: null,
+      firePressed: false,
+      clubPressed: false,
+    });
+
+    expect(state.hammers[0]?.rotation).toBe(0);
+    expect(state.blocks[0]?.tileX).toBe(hammer.centerX);
+    expect(state.blocks[0]?.tileY).toBe(hammer.centerY - 1);
+    expect(state.blocks[0]?.slideDir).toBe("left");
+    expect(state.blocks[0]?.sliding).toBe(true);
+
+    state = stepGame(state, 0.05, {
+      direction: null,
+      firePressed: false,
+      clubPressed: false,
+    });
+    expect(state.blocks[0]?.x).toBeLessThan(hammer.centerX);
+  });
+
+  it("catches a block arriving above the hammer along its left-side head", () => {
+    let state = initLevel(11);
+    const hammer = state.hammers[0]!;
+    hammer.rotation = 270;
+    const startX = hammer.centerX - 1;
+    const startY = hammer.centerY - 2;
+    state.blocks = [
+      {
+        id: "hammer-test-block-left-head",
+        x: startX,
+        y: startY,
+        tileX: startX,
+        tileY: startY,
+        sliding: true,
+        slideDir: "down",
+        speed: 8.5,
+      },
+    ];
+    state.creatures = [];
+    state.volcanoes = [];
+
+    for (let i = 0; i < 10 && state.blocks[0]!.hammerPauseSeconds === undefined; i++) {
+      state = stepGame(state, 0.05, {
+        direction: null,
+        firePressed: false,
+        clubPressed: false,
+      });
+    }
+
+    const block = state.blocks[0]!;
+    expect(block.tileX).toBe(startX);
+    expect(block.tileY).toBe(hammer.centerY - 1);
+    expect(state.hammers[0]?.rotationAnimation).toBeDefined();
+    state = stepGame(state, 0.45, {
+      direction: null,
+      firePressed: false,
+      clubPressed: false,
+    });
+
+    expect(state.hammers[0]?.rotation).toBe(0);
+    expect(state.blocks[0]?.tileX).toBe(startX);
+    expect(state.blocks[0]?.tileY).toBe(hammer.centerY - 1);
+    expect(state.blocks[0]?.slideDir).toBe("left");
+  });
+
+  it("faces the hammer toward a block arriving from below", () => {
+    let state = initLevel(11);
+    const hammer = state.hammers[0]!;
+    hammer.rotation = 270;
+    const startX = hammer.centerX;
+    const startY = hammer.centerY + 2;
+    state.grid[startY]![startX] = "empty";
+    state.blocks = [
+      {
+        id: "hammer-test-block-from-below",
+        x: startX,
+        y: startY,
+        tileX: startX,
+        tileY: startY,
+        sliding: true,
+        slideDir: "up",
+        speed: 8.5,
+      },
+    ];
+    state.creatures = [];
+    state.volcanoes = [];
+
+    for (let i = 0; i < 10 && state.blocks[0]!.hammerPauseSeconds === undefined; i++) {
+      state = stepGame(state, 0.05, {
+        direction: null,
+        firePressed: false,
+        clubPressed: false,
+      });
+    }
+
+    const block = state.blocks[0]!;
+    expect(block.tileX).toBe(hammer.centerX);
+    expect(block.tileY).toBe(hammer.centerY + 1);
+    expect(state.hammers[0]?.rotationAnimation).toBeDefined();
+    state = stepGame(state, 0.45, {
+      direction: null,
+      firePressed: false,
+      clubPressed: false,
+    });
+
+    expect(state.hammers[0]?.rotation).toBe(180);
+    expect(state.blocks[0]?.tileX).toBe(hammer.centerX);
+    expect(state.blocks[0]?.tileY).toBe(hammer.centerY + 1);
+    expect(state.blocks[0]?.slideDir).toBe("right");
+    expect(state.blocks[0]?.sliding).toBe(true);
+  });
+
   it("does not allow creatures to enter unfilled lava", () => {
     const state = initLevel(0);
     const lavaY = state.grid.findIndex((row) => row.includes("lava"));

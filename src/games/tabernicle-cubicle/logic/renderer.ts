@@ -4,6 +4,9 @@ import { renderVolcanoes } from "./renderer/volcanoes";
 import { renderMounds } from "./renderer/mounds";
 import { renderEggs } from "./renderer/eggs";
 import { renderBlocks } from "./renderer/blocks";
+import { renderRoughGround } from "./renderer/rough";
+import { renderSprings } from "./renderer/springs";
+import { renderHammers } from "./renderer/hammers";
 import { renderBlockBreakEffects } from "./renderer/block-break-effects";
 import { renderPetrifiedSmoke } from "./renderer/petrified-smoke";
 import { renderCreatures } from "./renderer/creatures";
@@ -17,6 +20,7 @@ export interface LoadedImages {
   spritesheet: HTMLImageElement | null;
   strikeSpritesheet: HTMLImageElement | null;
   enemySpritesheet: HTMLImageElement | null;
+  springSpritesheet: HTMLImageElement | null;
   petrifiedCracks5: HTMLImageElement | null;
   petrifiedCracks10: HTMLImageElement | null;
   petrifiedCracks15: HTMLImageElement | null;
@@ -43,6 +47,7 @@ export function loadTaberImages(): LoadedImages {
       spritesheet: null,
       strikeSpritesheet: null,
       enemySpritesheet: null,
+      springSpritesheet: null,
       petrifiedCracks5: null,
       petrifiedCracks10: null,
       petrifiedCracks15: null,
@@ -57,6 +62,8 @@ export function loadTaberImages(): LoadedImages {
   strikeSpritesheet.src = "/tabernicle-cubicle/sprites/taber-strike-128x128.png";
   const enemySpritesheet = new Image();
   enemySpritesheet.src = "/tabernicle-cubicle/sprites/enemy1-128x128.png";
+  const springSpritesheet = new Image();
+  springSpritesheet.src = "/tabernicle-cubicle/sprites/spring.png";
   const petrifiedCracks5 = new Image();
   petrifiedCracks5.src = "/tabernicle-cubicle/sprites/petrified-rock-5.svg";
   const petrifiedCracks10 = new Image();
@@ -72,6 +79,7 @@ export function loadTaberImages(): LoadedImages {
     spritesheet,
     strikeSpritesheet,
     enemySpritesheet,
+    springSpritesheet,
     petrifiedCracks5,
     petrifiedCracks10,
     petrifiedCracks15,
@@ -96,14 +104,15 @@ export function renderGame(
   ctx.fillStyle = "#180d08";
   ctx.fillRect(0, 0, width, height);
 
-  const cellW = width / 21;
-  const cellH = height / 14;
+  const cellW = width / (state.grid[0]?.length ?? 1);
+  const cellH = height / (state.grid.length || 1);
   const t = timeMs / 1000;
 
   renderGridBase(ctx, state, cellW, cellH, t);
   renderVolcanoes(ctx, state, cellW, cellH, t);
   renderMounds(ctx, state, cellW, cellH);
   renderEggs(ctx, state, cellW, cellH, t);
+  renderRoughGround(ctx, state, cellW, cellH);
   renderBlocks(
     ctx,
     state,
@@ -114,6 +123,8 @@ export function renderGame(
     images.petrifiedCracks15,
     images.petrifiedCracks20,
   );
+  renderSprings(ctx, state, cellW, cellH, images.springSpritesheet);
+  renderHammers(ctx, state, cellW, cellH);
   renderBlockBreakEffects(ctx, state, cellW, cellH);
   renderPetrifiedSmoke(ctx, state, cellW, cellH, images.petrifiedSmoke);
   renderCreatures(ctx, state, cellW, cellH, t, images.enemySpritesheet);

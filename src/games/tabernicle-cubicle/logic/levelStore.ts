@@ -6,10 +6,27 @@ import {
   DEFAULT_LEVEL_TIME_LIMIT_SECONDS,
   GRID_COLS,
   GRID_ROWS,
+  MAX_GRID_COLS,
+  MAX_GRID_ROWS,
+  MIN_GRID_COLS,
+  MIN_GRID_ROWS,
   type LevelDef,
 } from "./types";
 
-export const ALLOWED_MAP_CHARS = new Set(["#", ".", "~", "V", "P", "E", "B", "C", "M"]);
+export const ALLOWED_MAP_CHARS = new Set([
+  "#",
+  ".",
+  "~",
+  "V",
+  "P",
+  "E",
+  "B",
+  "C",
+  "M",
+  "H",
+  "S",
+  "O",
+]);
 export const TABERNICLE_LEVELS_QUERY_KEY = ["tabernicle-levels"] as const;
 
 export interface LoadedLevelsResult {
@@ -41,21 +58,30 @@ export function validateLevelDef(def: LevelDef): string[] {
     errors.push("El tiempo límite debe estar entre 10 y 600 segundos.");
   }
 
-  if (def.map.length !== GRID_ROWS) {
-    errors.push(`El mapa debe tener exactamente ${GRID_ROWS} filas.`);
+  const rows = def.rows ?? GRID_ROWS;
+  const columns = def.columns ?? GRID_COLS;
+  if (!Number.isInteger(rows) || rows < MIN_GRID_ROWS || rows > MAX_GRID_ROWS) {
+    errors.push(`El alto debe estar entre ${MIN_GRID_ROWS} y ${MAX_GRID_ROWS} filas.`);
+  }
+  if (!Number.isInteger(columns) || columns < MIN_GRID_COLS || columns > MAX_GRID_COLS) {
+    errors.push(`El ancho debe estar entre ${MIN_GRID_COLS} y ${MAX_GRID_COLS} columnas.`);
+  }
+  if (def.map.length !== rows) {
+    errors.push(`El mapa debe tener exactamente ${rows} filas.`);
     return errors;
   }
 
+  const acceptsLegacyShortRows = def.columns === undefined && def.rows === undefined;
   let players = 0;
   let eggs = 0;
-  for (let r = 0; r < GRID_ROWS; r++) {
+  for (let r = 0; r < rows; r++) {
     const row = def.map[r] ?? "";
-    if (row.length !== GRID_COLS) {
-      errors.push(`La fila ${r + 1} debe tener ${GRID_COLS} columnas.`);
+    if (row.length > columns || (!acceptsLegacyShortRows && row.length !== columns)) {
+      errors.push(`La fila ${r + 1} debe tener ${columns} columnas.`);
       continue;
     }
-    for (let c = 0; c < GRID_COLS; c++) {
-      const ch = row[c] ?? "";
+    for (let c = 0; c < columns; c++) {
+      const ch = row[c] ?? ".";
       if (!ALLOWED_MAP_CHARS.has(ch)) {
         errors.push(`Carácter no válido "${ch}" en (${r + 1}, ${c + 1}).`);
       } else if (ch === "P") {
@@ -135,10 +161,7 @@ export async function saveTabernicleLevel(def: LevelDef): Promise<void> {
  * Removes a saved level override from Supabase so the level reverts to its default.
  */
 export async function resetTabernicleLevel(levelId: number): Promise<void> {
-  const { error } = await supabase
-    .from("tabernicle_levels")
-    .delete()
-    .eq("level_id", levelId);
+  const { error } = await supabase.from("tabernicle_levels").delete().eq("level_id", levelId);
   if (error) throw error;
 }
 

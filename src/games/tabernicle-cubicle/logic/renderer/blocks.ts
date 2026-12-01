@@ -133,7 +133,7 @@ export function renderBlocks(
       }
     }
 
-    if (block.sliding && block.slideDir) {
+    if (block.sliding && block.slideDir && (block.hammerPauseSeconds ?? 0) <= 0) {
       renderBlockSpeedLines(ctx, bx, by, cellW, cellH, block.slideDir);
     }
   }

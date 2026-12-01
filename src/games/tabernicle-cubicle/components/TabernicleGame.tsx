@@ -83,6 +83,7 @@ export function TabernicleGame({ lang, initialLevel = 0 }: TabernicleGameProps) 
     spritesheet: null,
     strikeSpritesheet: null,
     enemySpritesheet: null,
+    springSpritesheet: null,
     petrifiedCracks5: null,
     petrifiedCracks10: null,
     petrifiedCracks15: null,
@@ -269,7 +270,6 @@ export function TabernicleGame({ lang, initialLevel = 0 }: TabernicleGameProps) 
         handleResetLevel();
       }
       inputRef.current.direction = getDirectionFromKeys();
-      console.log("After KeyDown - direction:", inputRef.current.direction);
     };
 
     const handleKeyUp = (e: KeyboardEvent) => {
@@ -508,6 +508,8 @@ export function TabernicleGame({ lang, initialLevel = 0 }: TabernicleGameProps) 
 
   const levelHint = activeLevels[gameState.levelIndex]?.hint;
   const levelHintText = levelHint?.[lang === "eus" ? "eu" : lang];
+  const boardColumns = gameState.grid[0]?.length ?? 21;
+  const boardRows = gameState.grid.length || 14;
 
   return (
     <div className="flex w-full flex-col items-center gap-2">
@@ -535,14 +537,14 @@ export function TabernicleGame({ lang, initialLevel = 0 }: TabernicleGameProps) 
         />
       </div>
 
-      {/* Main 21:14 Canvas Container */}
+      {/* Main game board */}
       <div className="w-full overflow-hidden rounded-2xl border-4 border-amber-900/60 bg-stone-950 shadow-2xl shadow-amber-950/40">
         <GameStatusBar state={gameState} lang={lang} />
         <canvas
           ref={canvasRef}
-          width={1050}
-          height={700}
-          className="block aspect-[21/14] h-auto w-full object-contain"
+          width={boardColumns * 50}
+          height={boardRows * 50}
+          className="block h-auto w-full object-contain"
         />
       </div>
 

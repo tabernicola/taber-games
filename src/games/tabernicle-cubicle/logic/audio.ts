@@ -185,22 +185,50 @@ export function updateVolume(): void {
   musicElement.volume = sounds.enabled ? 0.4 : 0;
 }
 
-/** A quick crackling whoosh when Taber shoots fire. */
+/** A warm, short flame burst with a soft low-pitched tail. */
 export function playFire(): void {
-  playEffect(sounds.enabled, [{ type: "noise", frequency: 3200, endFrequency: 350, duration: 0.22, volume: 0.22 }]);
+  playEffect(sounds.enabled, [
+    { type: "noise", frequency: 1800, endFrequency: 280, duration: 0.16, volume: 0.16 },
+    {
+      type: "triangle",
+      frequency: 260,
+      endFrequency: 95,
+      duration: 0.19,
+      volume: 0.1,
+      delay: 0.015,
+    },
+    {
+      type: "noise",
+      frequency: 2800,
+      endFrequency: 900,
+      duration: 0.055,
+      volume: 0.055,
+      delay: 0.025,
+    },
+  ]);
 }
 
-/** A low wooden thud with a short swing. */
+/** A quick club swing followed by a rounded wooden impact. */
 export function playClubSmash(): void {
   playEffect(sounds.enabled, [
-    { type: "noise", frequency: 1800, endFrequency: 250, duration: 0.09, volume: 0.12 },
-    { frequency: 170, endFrequency: 55, duration: 0.16, volume: 0.22, delay: 0.04 },
+    { type: "noise", frequency: 1500, endFrequency: 420, duration: 0.1, volume: 0.11 },
+    {
+      type: "triangle",
+      frequency: 210,
+      endFrequency: 72,
+      duration: 0.17,
+      volume: 0.18,
+      delay: 0.055,
+    },
+    { type: "noise", frequency: 600, endFrequency: 180, duration: 0.075, volume: 0.1, delay: 0.06 },
   ]);
 }
 
 /** A quiet earthy footstep, once per completed tile. */
 export function playFootstep(): void {
-  playEffect(sounds.enabled, [{ type: "noise", frequency: 500, endFrequency: 140, duration: 0.065, volume: 0.07 }]);
+  playEffect(sounds.enabled, [
+    { type: "noise", frequency: 500, endFrequency: 140, duration: 0.065, volume: 0.07 },
+  ]);
 }
 
 /** A bright two-note reward for collecting an egg. */
@@ -213,26 +241,39 @@ export function playEggCollect(): void {
 
 /** A short original ascending fanfare for clearing a level. */
 export function playStageClear(): void {
-  playEffect(sounds.enabled, [523, 659, 784, 1047].map((frequency, index) => ({
-    frequency, endFrequency: frequency, duration: 0.24, volume: 0.1, delay: index * 0.13,
-  })));
+  playEffect(
+    sounds.enabled,
+    [523, 659, 784, 1047].map((frequency, index) => ({
+      frequency,
+      endFrequency: frequency,
+      duration: 0.24,
+      volume: 0.1,
+      delay: index * 0.13,
+    })),
+  );
 }
 
 /** A gritty rumble when a rock starts sliding. */
 export function playBlockSlide(): void {
-  playEffect(sounds.enabled, [{ type: "noise", frequency: 700, endFrequency: 180, duration: 0.3, volume: 0.18 }]);
+  playEffect(sounds.enabled, [
+    { type: "noise", frequency: 700, endFrequency: 180, duration: 0.3, volume: 0.18 },
+  ]);
 }
 
 /** A brittle crack when a creature turns to stone. */
 export function playCalcine(): void {
-  playEffect(sounds.enabled, [{ type: "noise", frequency: 2400, endFrequency: 500, duration: 0.17, volume: 0.25 }]);
+  playEffect(sounds.enabled, [
+    { type: "noise", frequency: 2400, endFrequency: 500, duration: 0.17, volume: 0.25 },
+  ]);
 }
 
-/** Steam and a bubbling plop when a rock forms a lava bridge. */
+/** A bubbling lava gulp and a short hiss as a block sinks into the lava. */
 export function playLavaFill(): void {
   playEffect(sounds.enabled, [
-    { type: "noise", frequency: 3800, endFrequency: 400, duration: 0.5, volume: 0.2 },
-    { frequency: 180, endFrequency: 65, duration: 0.22, volume: 0.18 },
+    { type: "noise", frequency: 2200, endFrequency: 320, duration: 0.3, volume: 0.13 },
+    { type: "sine", frequency: 125, endFrequency: 58, duration: 0.28, volume: 0.2 },
+    { type: "sine", frequency: 230, endFrequency: 95, duration: 0.16, volume: 0.12, delay: 0.08 },
+    { type: "sine", frequency: 170, endFrequency: 70, duration: 0.18, volume: 0.1, delay: 0.19 },
   ]);
 }
 
@@ -244,9 +285,43 @@ export function playBlockStop(): void {
   ]);
 }
 
+/** A sharp stone crack followed by a short crumbling tail. */
+export function playBlockBreak(): void {
+  playEffect(sounds.enabled, [
+    { type: "noise", frequency: 2600, endFrequency: 500, duration: 0.12, volume: 0.2 },
+    {
+      type: "triangle",
+      frequency: 190,
+      endFrequency: 52,
+      duration: 0.22,
+      volume: 0.16,
+      delay: 0.015,
+    },
+    { type: "noise", frequency: 900, endFrequency: 140, duration: 0.2, volume: 0.12, delay: 0.07 },
+  ]);
+}
+
+/** A bubbling, rising rumble as a lava creature emerges from a volcano. */
+export function playCreatureSpawn(): void {
+  playEffect(sounds.enabled, [
+    { type: "sine", frequency: 85, endFrequency: 210, duration: 0.3, volume: 0.18 },
+    {
+      type: "noise",
+      frequency: 500,
+      endFrequency: 1500,
+      duration: 0.24,
+      volume: 0.12,
+      delay: 0.04,
+    },
+    { type: "sine", frequency: 330, endFrequency: 180, duration: 0.12, volume: 0.08, delay: 0.21 },
+  ]);
+}
+
 /** A falling buzzy tone when Taber takes damage. */
 export function playHurt(): void {
-  playEffect(sounds.enabled, [{ type: "sawtooth", frequency: 420, endFrequency: 95, duration: 0.34, volume: 0.18 }]);
+  playEffect(sounds.enabled, [
+    { type: "sawtooth", frequency: 420, endFrequency: 95, duration: 0.34, volume: 0.18 },
+  ]);
 }
 
 /** A soft tally tone for each time bonus increment. */

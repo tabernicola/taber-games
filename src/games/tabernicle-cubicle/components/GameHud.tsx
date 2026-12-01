@@ -98,7 +98,7 @@ export function GameStatusBar({ state, lang }: GameStatusBarProps) {
     Math.max(0, state.levelTimeLimitSeconds - state.levelTimeSeconds) * 10 + 1e-9,
   );
   const timeRemaining = remainingDeciseconds / 10;
-  const timerLabel = (timeRemaining * 1000).toString();
+  const timerLabel = Math.floor(timeRemaining * 1000).toString();
   const isLowOnTime = timeRemaining <= 15;
   const timeLabel =
     lang === "en" ? "Time remaining" : lang === "eus" ? "Geratzen den denbora" : "Tiempo restante";

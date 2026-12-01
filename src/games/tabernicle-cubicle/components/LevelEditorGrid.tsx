@@ -1,14 +1,14 @@
 import { useState } from "react";
-import { GRID_COLS, GRID_ROWS } from "../logic/types";
+import { GRID_COLS } from "../logic/types";
 
-export interface TileTool {
+interface TileTool {
   char: string;
   label: string;
   symbol: string;
   cellClass: string;
 }
 
-export const TILE_TOOLS: TileTool[] = [
+const TILE_TOOLS: TileTool[] = [
   { char: "#", label: "Muro", symbol: "🧱", cellClass: "bg-stone-700 text-stone-200" },
   { char: ".", label: "Suelo", symbol: "·", cellClass: "bg-amber-950/40 text-stone-500" },
   { char: "~", label: "Lava", symbol: "🔥", cellClass: "bg-orange-600/80 text-yellow-100" },
@@ -17,24 +17,36 @@ export const TILE_TOOLS: TileTool[] = [
   { char: "E", label: "Huevo", symbol: "🥚", cellClass: "bg-cyan-700 text-cyan-100" },
   { char: "B", label: "Bloque", symbol: "🪨", cellClass: "bg-stone-500 text-stone-100" },
   { char: "C", label: "Criatura", symbol: "👾", cellClass: "bg-rose-700 text-rose-100" },
-  { char: "M", label: "Montículo", symbol: "⛰️", cellClass: "bg-emerald-800 text-emerald-100" },
+  { char: "M", label: "Muelle", symbol: "🌀", cellClass: "bg-yellow-800 text-yellow-100" },
+  { char: "H", label: "Martillo", symbol: "🔨", cellClass: "bg-orange-800 text-orange-100" },
+  { char: "S", label: "Suelo rocoso", symbol: "🧊", cellClass: "bg-stone-600 text-stone-200" },
+  { char: "O", label: "Montículo", symbol: "⛰️", cellClass: "bg-emerald-800 text-emerald-100" },
 ];
 
 const TOOL_BY_CHAR = new Map(TILE_TOOLS.map((t) => [t.char, t]));
 
 interface LevelEditorGridProps {
   map: string[];
+  columns: number;
+  rows: number;
   selectedTool: string;
   onSelectTool: (char: string) => void;
   onChangeMap: (nextMap: string[]) => void;
 }
 
 /**
- * Replaces a single cell in the 21x14 level map, keeping only one player start ("P").
+ * Replaces one cell while keeping map rows at the configured width.
  */
-function paintCell(map: string[], row: number, col: number, char: string): string[] {
-  return map.map((line, r) => {
-    const padded = line.padEnd(GRID_COLS, ".").slice(0, GRID_COLS);
+function paintCell(
+  map: string[],
+  row: number,
+  col: number,
+  char: string,
+  columns: number,
+  rows: number,
+): string[] {
+  return Array.from({ length: rows }, (_, r) => {
+    const padded = (map[r] ?? "").padEnd(columns, ".").slice(0, columns);
     const chars = padded.split("");
     if (char === "P") {
       for (let c = 0; c < chars.length; c++) {
@@ -47,10 +59,12 @@ function paintCell(map: string[], row: number, col: number, char: string): strin
 }
 
 /**
- * Interactive tile palette and 21x14 grid canvas for editing Tabernicle Cubicle maps.
+ * Interactive tile palette and configurable grid for editing Tabernicle Cubicle maps.
  */
 export function LevelEditorGrid({
   map,
+  columns,
+  rows,
   selectedTool,
   onSelectTool,
   onChangeMap,
@@ -58,7 +72,7 @@ export function LevelEditorGrid({
   const [painting, setPainting] = useState(false);
 
   const applyAt = (row: number, col: number) => {
-    onChangeMap(paintCell(map, row, col, selectedTool));
+    onChangeMap(paintCell(map, row, col, selectedTool, columns, rows));
   };
 
   return (
@@ -90,12 +104,15 @@ export function LevelEditorGrid({
 
       <div className="overflow-x-auto rounded-lg border border-border bg-stone-950 p-2">
         <div
-          className="grid min-w-[546px] select-none gap-0.5"
-          style={{ gridTemplateColumns: `repeat(${GRID_COLS}, minmax(0, 1fr))` }}
+          className="grid select-none gap-0.5"
+          style={{
+            gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`,
+            minWidth: `${Math.max(GRID_COLS * 26, columns * 26)}px`,
+          }}
         >
-          {Array.from({ length: GRID_ROWS }).map((_, r) => {
-            const rowStr = (map[r] ?? "").padEnd(GRID_COLS, ".");
-            return Array.from({ length: GRID_COLS }).map((__, c) => {
+          {Array.from({ length: rows }).map((_, r) => {
+            const rowStr = (map[r] ?? "").padEnd(columns, ".");
+            return Array.from({ length: columns }).map((__, c) => {
               const ch = rowStr[c] ?? ".";
               const tool = TOOL_BY_CHAR.get(ch) ?? TILE_TOOLS[1]!;
               return (

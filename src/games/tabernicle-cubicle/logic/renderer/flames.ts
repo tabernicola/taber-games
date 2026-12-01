@@ -46,8 +46,8 @@ export function renderFlames(
   cellH: number,
 ) {
   for (const flame of state.flames) {
-    const fx = flame.x * cellW;
-    const fy = flame.y * cellH;
+    const fx = flame.x * cellW + 25;
+    const fy = flame.y * cellH + 25;
 
     renderFlameCore(ctx, fx, fy, cellW);
     renderFlameOuter(ctx, fx, fy, cellW);

@@ -41,6 +41,34 @@ describe("validateLevelDef", () => {
     const errors = validateLevelDef(lvl);
     expect(errors.length).toBeGreaterThanOrEqual(2);
   });
+
+  it("accepts a custom board size when map dimensions match", () => {
+    const lvl = cloneFirst();
+    lvl.columns = 8;
+    lvl.rows = 8;
+    lvl.map = [
+      "########",
+      "#P....E#",
+      "#......#",
+      "#......#",
+      "#......#",
+      "#......#",
+      "#......#",
+      "########",
+    ];
+
+    expect(validateLevelDef(lvl)).toEqual([]);
+  });
+
+  it("rejects custom board dimensions that do not match the map", () => {
+    const lvl = cloneFirst();
+    lvl.columns = 12;
+    lvl.rows = 8;
+    lvl.map = Array.from({ length: 8 }, () => "..........");
+
+    expect(validateLevelDef(lvl).some((error) => error.includes("columnas"))).toBe(true);
+    expect(validateLevelDef(lvl).some((error) => error.includes("Taber"))).toBe(true);
+  });
 });
 
 describe("mergeLevels", () => {
