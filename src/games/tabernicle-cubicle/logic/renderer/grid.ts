@@ -1,4 +1,6 @@
 import type { GameState } from "../types";
+import { getTabernicleVisualStyle } from "../visualStyles";
+import type { TabernicleVisualStyle } from "../visualStyles";
 
 /**
  * Renders a wall cell with chiseled rock appearance.
@@ -10,17 +12,18 @@ function renderWallCell(
   y: number,
   cellW: number,
   cellH: number,
+  colors: TabernicleVisualStyle["wall"],
 ) {
-  ctx.fillStyle = "#2a1e17";
+  ctx.fillStyle = colors.base;
   ctx.fillRect(x, y, cellW, cellH);
 
-  ctx.fillStyle = "#4a3b30";
+  ctx.fillStyle = colors.highlight;
   ctx.fillRect(x, y, cellW, cellH * 0.15);
 
-  ctx.fillStyle = "#170f0a";
+  ctx.fillStyle = colors.shadow;
   ctx.fillRect(x, y + cellH * 0.85, cellW, cellH * 0.15);
 
-  ctx.strokeStyle = "#120a06";
+  ctx.strokeStyle = colors.border;
   ctx.lineWidth = 2;
   ctx.strokeRect(x + 1, y + 1, cellW - 2, cellH - 2);
 
@@ -28,7 +31,7 @@ function renderWallCell(
   ctx.moveTo(x + cellW * 0.3, y + cellH * 0.2);
   ctx.lineTo(x + cellW * 0.5, y + cellH * 0.5);
   ctx.lineTo(x + cellW * 0.7, y + cellH * 0.8);
-  ctx.strokeStyle = "#1a120c";
+  ctx.strokeStyle = colors.cracks;
   ctx.stroke();
 }
 
@@ -111,12 +114,14 @@ function renderFloorCell(
   cellH: number,
   c: number,
   r: number,
+  colors: readonly [string, string],
+  border: string,
 ) {
   const isAlternate = (c + r) % 2 === 0;
-  ctx.fillStyle = isAlternate ? "#5c4333" : "#533c2d";
+  ctx.fillStyle = colors[isAlternate ? 0 : 1];
   ctx.fillRect(x, y, cellW, cellH);
 
-  ctx.strokeStyle = "#412f23";
+  ctx.strokeStyle = border;
   ctx.lineWidth = 1;
   ctx.strokeRect(x, y, cellW, cellH);
 }
@@ -132,6 +137,7 @@ export function renderGridBase(
   cellH: number,
   t: number,
 ) {
+  const style = getTabernicleVisualStyle(state.visualStyleId);
   for (let r = 0; r < state.grid.length; r++) {
     for (let c = 0; c < (state.grid[r]?.length ?? 0); c++) {
       const cell = state.grid[r][c];
@@ -140,17 +146,16 @@ export function renderGridBase(
       const y = r * cellH;
 
       if (cell === "wall") {
-        renderWallCell(ctx, x, y, cellW, cellH);
+        renderWallCell(ctx, x, y, cellW, cellH, style.wall);
       } else if (cell === "lava" && !isFilledLava) {
         renderLavaCell(ctx, x, y, cellW, cellH, t, c, r);
       } else if (cell === "lava" && isFilledLava) {
         renderFilledLavaCell(ctx, x, y, cellW, cellH);
       } else if (cell === "rough") {
-        // Rough ground: base color, detailed by renderRoughGround
-        ctx.fillStyle = "#180d08";
+        ctx.fillStyle = style.rough.base;
         ctx.fillRect(x, y, cellW, cellH);
       } else {
-        renderFloorCell(ctx, x, y, cellW, cellH, c, r);
+        renderFloorCell(ctx, x, y, cellW, cellH, c, r, style.floor, style.floorBorder);
       }
     }
   }

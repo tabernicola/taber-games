@@ -1,3 +1,5 @@
+import type { TabernicleVisualStyleId } from "./visualStyles";
+
 export const GRID_COLS = 21;
 export const GRID_ROWS = 14;
 export const MIN_GRID_COLS = 5;
@@ -7,6 +9,7 @@ export const MAX_GRID_ROWS = 25;
 export const DEFAULT_LEVEL_TIME_LIMIT_SECONDS = 90;
 
 export type Direction = "up" | "down" | "left" | "right";
+export type { TabernicleVisualStyleId } from "./visualStyles";
 
 export type CellType = "empty" | "wall" | "lava" | "volcano" | "spring" | "hammer" | "rough";
 
@@ -143,6 +146,7 @@ export interface LevelDef {
   maxCreatures: number;
   volcanoCooldown: number;
   timeLimitSeconds?: number;
+  visualStyleId?: TabernicleVisualStyleId;
 }
 
 export interface GameState {
@@ -167,4 +171,5 @@ export interface GameState {
   score: number;
   levelTimeSeconds: number;
   levelTimeLimitSeconds: number;
+  visualStyleId: TabernicleVisualStyleId;
 }

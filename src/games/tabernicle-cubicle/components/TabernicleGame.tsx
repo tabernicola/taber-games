@@ -84,6 +84,7 @@ export function TabernicleGame({ lang, initialLevel = 0 }: TabernicleGameProps) 
     strikeSpritesheet: null,
     enemySpritesheet: null,
     springSpritesheet: null,
+    hammerSprite: null,
     petrifiedCracks5: null,
     petrifiedCracks10: null,
     petrifiedCracks15: null,

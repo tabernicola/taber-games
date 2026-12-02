@@ -1,7 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { LEVELS } from "./levels";
-import { mergeLevels, validateLevelDef } from "./levelStore";
+import {
+  createTabernicleLevelDraft,
+  getNextTabernicleLevelId,
+  mergeLevels,
+  validateLevelDef,
+} from "./levelStore";
 import type { LevelDef } from "./types";
+import { getTabernicleVisualStyle, TABERNICLE_VISUAL_STYLES } from "./visualStyles";
 
 function cloneFirst(): LevelDef {
   const first = LEVELS[0]!;
@@ -107,6 +113,43 @@ describe("validateLevelDef", () => {
 
     lvl.map[3] = "#......R";
     expect(validateLevelDef(lvl).some((error) => error.includes("no cabe"))).toBe(true);
+  });
+
+  it("accepts only complete 3x3 hammer footprints", () => {
+    const lvl = cloneFirst();
+    lvl.map = lvl.map.map((row) => row.replace("B", "."));
+    lvl.map[3] = `${lvl.map[3]!.slice(0, 5)}H${lvl.map[3]!.slice(6)}`;
+
+    expect(validateLevelDef(lvl).some((error) => error.includes("3x3"))).toBe(true);
+
+    lvl.map[3] = lvl.map[3]!.replace("H", ".");
+    for (let row = 4; row <= 6; row++) {
+      lvl.map[row] = `${lvl.map[row]!.slice(5, 5)}HHH${lvl.map[row]!.slice(8)}`;
+    }
+    expect(validateLevelDef(lvl).some((error) => error.includes("3x3"))).toBe(false);
+  });
+
+  it("creates a valid new level draft with a unique ID", () => {
+    const id = getNextTabernicleLevelId([...LEVELS, { ...cloneFirst(), id: 20 }]);
+    const draft = createTabernicleLevelDraft(id);
+
+    expect(id).toBe(21);
+    expect(draft.id).toBe(id);
+    expect(draft.visualStyleId).toBe("classic");
+    expect(validateLevelDef(draft)).toEqual([]);
+  });
+
+  it("provides five palettes and uses the classic colors for legacy levels", () => {
+    expect(Object.keys(TABERNICLE_VISUAL_STYLES)).toHaveLength(5);
+    expect(getTabernicleVisualStyle().floor).toEqual(["#5c4333", "#533c2d"]);
+    expect(getTabernicleVisualStyle("ice").wall.base).toBe("#526d79");
+  });
+
+  it("rejects unknown visual style IDs", () => {
+    const lvl = cloneFirst();
+    lvl.visualStyleId = "unknown" as LevelDef["visualStyleId"];
+
+    expect(validateLevelDef(lvl).some((error) => error.includes("estilo visual"))).toBe(true);
   });
 });
 

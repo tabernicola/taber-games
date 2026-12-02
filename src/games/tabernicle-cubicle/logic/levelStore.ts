@@ -13,6 +13,7 @@ import {
   type LevelDef,
 } from "./types";
 import { getSpringMarkerDelta } from "./springs";
+import { isTabernicleVisualStyleId, TABERNICLE_VISUAL_STYLES } from "./visualStyles";
 
 export const ALLOWED_MAP_CHARS = new Set([
   "#",
@@ -62,6 +63,9 @@ export function validateLevelDef(def: LevelDef): string[] {
   if (!Number.isFinite(timeLimit) || timeLimit < 10 || timeLimit > 600) {
     errors.push("El tiempo límite debe estar entre 10 y 600 segundos.");
   }
+  if (def.visualStyleId !== undefined && !isTabernicleVisualStyleId(def.visualStyleId)) {
+    errors.push("El estilo visual del nivel no es válido.");
+  }
 
   const rows = def.rows ?? GRID_ROWS;
   const columns = def.columns ?? GRID_COLS;
@@ -79,6 +83,7 @@ export function validateLevelDef(def: LevelDef): string[] {
   const acceptsLegacyShortRows = def.columns === undefined && def.rows === undefined;
   let players = 0;
   let eggs = 0;
+  const hammerCells: { x: number; y: number }[] = [];
   for (let r = 0; r < rows; r++) {
     const row = def.map[r] ?? "";
     if (row.length > columns || (!acceptsLegacyShortRows && row.length !== columns)) {
@@ -94,6 +99,7 @@ export function validateLevelDef(def: LevelDef): string[] {
       } else if (ch === "E") {
         eggs++;
       }
+      if (ch === "H") hammerCells.push({ x: c, y: r });
       const springDelta = getSpringMarkerDelta(ch);
       if (springDelta) {
         const mechanismX = c + springDelta.x;
@@ -110,6 +116,14 @@ export function validateLevelDef(def: LevelDef): string[] {
     }
   }
 
+  for (const cell of hammerCells) {
+    if (!isPartOfCompleteHammer(def.map, cell.x, cell.y, columns, rows)) {
+      errors.push(
+        `El martillo en (${cell.y + 1}, ${cell.x + 1}) debe ocupar un área completa de 3x3.`,
+      );
+    }
+  }
+
   if (players !== 1) {
     errors.push(`Debe haber exactamente 1 posición de inicio de Taber (hay ${players}).`);
   }
@@ -117,6 +131,28 @@ export function validateLevelDef(def: LevelDef): string[] {
     errors.push("Debe haber al menos 1 huevo de dinosaurio (E).");
   }
   return errors;
+}
+
+/**
+ * Checks that an H map cell belongs to at least one complete 3x3 hammer.
+ */
+function isPartOfCompleteHammer(
+  map: string[],
+  x: number,
+  y: number,
+  columns: number,
+  rows: number,
+): boolean {
+  for (let top = Math.max(0, y - 2); top <= Math.min(y, rows - 3); top++) {
+    for (let left = Math.max(0, x - 2); left <= Math.min(x, columns - 3); left++) {
+      if (x < left || x > left + 2 || y < top || y > top + 2) continue;
+      const complete = Array.from({ length: 3 }, (_, dy) =>
+        Array.from({ length: 3 }, (_, dx) => map[top + dy]?.[left + dx] === "H"),
+      ).every((row) => row.every(Boolean));
+      if (complete) return true;
+    }
+  }
+  return false;
 }
 
 /**
@@ -128,6 +164,40 @@ export function mergeLevels(overrides: LevelDef[], base: LevelDef[] = LEVELS): L
   for (const lvl of base) byId.set(lvl.id, lvl);
   for (const ov of overrides) byId.set(ov.id, ov);
   return Array.from(byId.values()).sort((a, b) => a.id - b.id);
+}
+
+/**
+ * Returns the next unused positive level ID.
+ */
+export function getNextTabernicleLevelId(levels: LevelDef[]): number {
+  return Math.max(0, ...levels.map((level) => level.id)) + 1;
+}
+
+/**
+ * Builds a playable blank level draft with a bordered map and required start and egg.
+ */
+export function createTabernicleLevelDraft(id: number): LevelDef {
+  const map: string[][] = Array.from({ length: GRID_ROWS }, (_, row) =>
+    Array.from({ length: GRID_COLS }, (_, column) =>
+      row === 0 || column === 0 || row === GRID_ROWS - 1 || column === GRID_COLS - 1 ? "#" : ".",
+    ),
+  );
+  map[1]![1] = "P";
+  map[GRID_ROWS - 2]![GRID_COLS - 2] = "E";
+
+  const stageName = `Fase ${id}: Nuevo nivel`;
+  return {
+    id,
+    name: { es: stageName, en: `Stage ${id}: New level`, eu: `${id}. fasea: Maila berria` },
+    hint: { es: "", en: "", eu: "" },
+    map: map.map((row) => row.join("")),
+    columns: GRID_COLS,
+    rows: GRID_ROWS,
+    maxCreatures: 0,
+    volcanoCooldown: 10,
+    timeLimitSeconds: DEFAULT_LEVEL_TIME_LIMIT_SECONDS,
+    visualStyleId: "classic",
+  };
 }
 
 /**

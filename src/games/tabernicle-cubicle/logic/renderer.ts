@@ -21,6 +21,7 @@ export interface LoadedImages {
   strikeSpritesheet: HTMLImageElement | null;
   enemySpritesheet: HTMLImageElement | null;
   springSpritesheet: HTMLImageElement | null;
+  hammerSprite: HTMLImageElement | null;
   petrifiedCracks5: HTMLImageElement | null;
   petrifiedCracks10: HTMLImageElement | null;
   petrifiedCracks15: HTMLImageElement | null;
@@ -48,6 +49,7 @@ export function loadTaberImages(): LoadedImages {
       strikeSpritesheet: null,
       enemySpritesheet: null,
       springSpritesheet: null,
+      hammerSprite: null,
       petrifiedCracks5: null,
       petrifiedCracks10: null,
       petrifiedCracks15: null,
@@ -64,6 +66,8 @@ export function loadTaberImages(): LoadedImages {
   enemySpritesheet.src = "/tabernicle-cubicle/sprites/enemy1-128x128.png";
   const springSpritesheet = new Image();
   springSpritesheet.src = "/tabernicle-cubicle/sprites/spring.png";
+  const hammerSprite = new Image();
+  hammerSprite.src = "/tabernicle-cubicle/sprites/hammer.png";
   const petrifiedCracks5 = new Image();
   petrifiedCracks5.src = "/tabernicle-cubicle/sprites/petrified-rock-5.svg";
   const petrifiedCracks10 = new Image();
@@ -80,6 +84,7 @@ export function loadTaberImages(): LoadedImages {
     strikeSpritesheet,
     enemySpritesheet,
     springSpritesheet,
+    hammerSprite,
     petrifiedCracks5,
     petrifiedCracks10,
     petrifiedCracks15,
@@ -124,7 +129,7 @@ export function renderGame(
     images.petrifiedCracks20,
   );
   renderSprings(ctx, state, cellW, cellH, images.springSpritesheet);
-  renderHammers(ctx, state, cellW, cellH);
+  renderHammers(ctx, state, cellW, cellH, images.hammerSprite);
   renderBlockBreakEffects(ctx, state, cellW, cellH);
   renderPetrifiedSmoke(ctx, state, cellW, cellH, images.petrifiedSmoke);
   renderCreatures(ctx, state, cellW, cellH, t, images.enemySpritesheet);

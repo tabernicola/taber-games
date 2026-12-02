@@ -79,6 +79,43 @@ function paintCell(
       }
     }
   };
+  const isHammerAt = (centerX: number, centerY: number) =>
+    Array.from({ length: 3 }, (_, dy) =>
+      Array.from({ length: 3 }, (_, dx) => cells[centerY - 1 + dy]?.[centerX - 1 + dx] === "H"),
+    ).every((rowCells) => rowCells.every(Boolean));
+  const clearHammerAt = (x: number, y: number) => {
+    let clearedHammer = false;
+    for (let centerY = y - 2; centerY <= y + 2; centerY++) {
+      for (let centerX = x - 2; centerX <= x + 2; centerX++) {
+        if (!isHammerAt(centerX, centerY)) continue;
+        clearedHammer = true;
+        for (let dy = -1; dy <= 1; dy++) {
+          for (let dx = -1; dx <= 1; dx++) cells[centerY + dy]![centerX + dx] = ".";
+        }
+      }
+    }
+    if (!clearedHammer && cells[y]?.[x] === "H") cells[y]![x] = ".";
+  };
+
+  if (char === "H") {
+    if (col < 1 || col >= columns - 1 || row < 1 || row >= rows - 1) {
+      return cells.map((cellsRow) => cellsRow.join(""));
+    }
+    const footprint = Array.from({ length: 3 }, (_, dy) =>
+      Array.from({ length: 3 }, (_, dx) => ({ x: col - 1 + dx, y: row - 1 + dy })),
+    ).flat();
+    for (const cell of footprint) {
+      clearHammerAt(cell.x, cell.y);
+      clearSpringsAt(cell.x, cell.y);
+    }
+    if (footprint.some((cell) => cells[cell.y]![cell.x] !== ".")) {
+      return cells.map((cellsRow) => cellsRow.join(""));
+    }
+    for (const cell of footprint) cells[cell.y]![cell.x] = "H";
+    return cells.map((cellsRow) => cellsRow.join(""));
+  }
+
+  clearHammerAt(col, row);
 
   const springDelta = getSpringMarkerDelta(char);
   if (springDelta) {
@@ -194,7 +231,13 @@ export function LevelEditorGrid({
                     applyAt(r, c);
                   }}
                   onPointerEnter={() => {
-                    if (painting) applyAt(r, c);
+                    if (
+                      painting &&
+                      selectedTool !== "H" &&
+                      !SPRING_MARKERS.some((marker) => marker === selectedTool)
+                    ) {
+                      applyAt(r, c);
+                    }
                   }}
                   className={`flex aspect-square items-center justify-center rounded-sm text-xs leading-none transition-transform hover:scale-105 ${tool.cellClass}`}
                 >

@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Play, RotateCcw, Save } from "lucide-react";
+import { Play, Plus, RotateCcw, Save } from "lucide-react";
 import { toast } from "sonner";
 import type { LangSlug } from "@/platform/i18n";
 import { Button } from "@/components/ui/button";
@@ -18,11 +18,14 @@ import {
 } from "../logic/types";
 import {
   resetTabernicleLevel,
+  createTabernicleLevelDraft,
+  getNextTabernicleLevelId,
   saveTabernicleLevel,
   TABERNICLE_LEVELS_QUERY_KEY,
   useTabernicleLevels,
   validateLevelDef,
 } from "../logic/levelStore";
+import { isTabernicleVisualStyleId, TABERNICLE_VISUAL_STYLES } from "../logic/visualStyles";
 import { LevelEditorGrid } from "./LevelEditorGrid";
 
 function cloneLevel(lvl: LevelDef): LevelDef {
@@ -69,24 +72,29 @@ interface LevelEditorProps {
  */
 export function LevelEditor({ lang }: LevelEditorProps) {
   const qc = useQueryClient();
-  const { data } = useTabernicleLevels();
+  const { data, isFetching } = useTabernicleLevels();
   const levels = data?.levels ?? LEVELS;
   const overriddenSet = new Set(data?.overriddenIds ?? []);
 
   const [selectedId, setSelectedId] = useState<number>(levels[0]?.id ?? 1);
   const [draft, setDraft] = useState<LevelDef>(() => cloneLevel(levels[0] ?? LEVELS[0]!));
   const [selectedTool, setSelectedTool] = useState("#");
+  const [isNewDraft, setIsNewDraft] = useState(false);
 
   useEffect(() => {
-    const found = levels.find((l) => l.id === selectedId) ?? levels[0];
-    if (found) setDraft(cloneLevel(found));
+    const found = levels.find((l) => l.id === selectedId);
+    if (found) {
+      setDraft(cloneLevel(found));
+      setIsNewDraft(false);
+    }
   }, [selectedId, levels]);
 
   const saveMut = useMutation({
     mutationFn: saveTabernicleLevel,
-    onSuccess: () => {
+    onSuccess: (_, savedLevel) => {
       qc.invalidateQueries({ queryKey: TABERNICLE_LEVELS_QUERY_KEY });
-      toast.success(`Nivel ${draft.id} guardado.`);
+      setIsNewDraft(false);
+      toast.success(`Nivel ${savedLevel.id} guardado.`);
     },
     onError: (err) => toast.error(err instanceof Error ? err.message : "Error al guardar."),
   });
@@ -102,7 +110,21 @@ export function LevelEditor({ lang }: LevelEditorProps) {
 
   const errors = validateLevelDef(draft);
   const isOverridden = overriddenSet.has(draft.id);
-  const stageIndex = Math.max(1, levels.findIndex((l) => l.id === draft.id) + 1);
+  const savedStageIndex = levels.findIndex((l) => l.id === draft.id);
+  const stageIndex = savedStageIndex >= 0 ? savedStageIndex + 1 : levels.length + 1;
+  const displayLevels =
+    isNewDraft && !levels.some((level) => level.id === draft.id) ? [...levels, draft] : levels;
+
+  /**
+   * Starts a new valid level draft without overwriting existing levels.
+   */
+  const createNewLevel = () => {
+    const newLevel = createTabernicleLevelDraft(getNextTabernicleLevelId(levels));
+    setDraft(newLevel);
+    setSelectedId(newLevel.id);
+    setSelectedTool("#");
+    setIsNewDraft(true);
+  };
   /**
    * Updates one dimension and resizes the draft map while preserving existing tiles.
    */
@@ -125,13 +147,26 @@ export function LevelEditor({ lang }: LevelEditorProps) {
   return (
     <div className="grid gap-6 lg:grid-cols-[240px_1fr]">
       <aside className="space-y-1.5">
-        <h2 className="mb-2 text-xs font-semibold uppercase tracking-widest text-muted-foreground">
-          Niveles ({levels.length})
-        </h2>
+        <div className="mb-2 flex items-center justify-between gap-2">
+          <h2 className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">
+            Niveles ({displayLevels.length})
+          </h2>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={isFetching}
+            onClick={createNewLevel}
+            aria-label="Crear nivel nuevo"
+          >
+            <Plus className="h-4 w-4" />
+            Nuevo
+          </Button>
+        </div>
         <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-5 lg:grid-cols-1">
-          {levels.map((lvl) => {
+          {displayLevels.map((lvl) => {
             const active = lvl.id === selectedId;
-            const custom = overriddenSet.has(lvl.id);
+            const custom = overriddenSet.has(lvl.id) || (isNewDraft && lvl.id === draft.id);
             return (
               <button
                 key={lvl.id}
@@ -148,7 +183,7 @@ export function LevelEditor({ lang }: LevelEditorProps) {
                 </span>
                 {custom && (
                   <span className="ml-1.5 shrink-0 rounded bg-primary/20 px-1.5 py-0.5 text-[10px] font-bold text-primary">
-                    Editado
+                    {isNewDraft && lvl.id === draft.id ? "Nuevo" : "Editado"}
                   </span>
                 )}
               </button>
@@ -161,16 +196,23 @@ export function LevelEditor({ lang }: LevelEditorProps) {
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 className="font-display text-lg text-foreground">Nivel #{draft.id}</h2>
           <div className="flex flex-wrap items-center gap-2">
-            <Button asChild variant="outline" size="sm">
-              <Link
-                to="/$lang/tabernicle-cubicle/play"
-                params={{ lang }}
-                search={{ stage: stageIndex }}
-              >
+            {isNewDraft ? (
+              <Button type="button" variant="outline" size="sm" disabled>
                 <Play className="h-4 w-4" />
-                Probar nivel
-              </Link>
-            </Button>
+                Guarda para probar
+              </Button>
+            ) : (
+              <Button asChild variant="outline" size="sm">
+                <Link
+                  to="/$lang/tabernicle-cubicle/play"
+                  params={{ lang }}
+                  search={{ stage: stageIndex }}
+                >
+                  <Play className="h-4 w-4" />
+                  Probar nivel
+                </Link>
+              </Button>
+            )}
             {isOverridden && (
               <Button
                 type="button"
@@ -233,6 +275,26 @@ export function LevelEditor({ lang }: LevelEditorProps) {
             />
           </label>
         </div>
+
+        <label className="block space-y-1 rounded-xl border border-border bg-card p-4 text-xs">
+          <span className="font-semibold text-muted-foreground">Estilo visual del nivel</span>
+          <select
+            value={draft.visualStyleId ?? "classic"}
+            onChange={(event) => {
+              const styleId = event.target.value;
+              if (isTabernicleVisualStyleId(styleId)) {
+                setDraft((current) => ({ ...current, visualStyleId: styleId }));
+              }
+            }}
+            className="w-full rounded-md border border-input bg-background px-2.5 py-2 text-sm"
+          >
+            {Object.entries(TABERNICLE_VISUAL_STYLES).map(([styleId, style]) => (
+              <option key={styleId} value={styleId}>
+                {style.label}
+              </option>
+            ))}
+          </select>
+        </label>
 
         <LevelEditorGrid
           map={draft.map}

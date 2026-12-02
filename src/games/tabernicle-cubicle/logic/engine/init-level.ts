@@ -137,6 +137,7 @@ export function initLevel(
     score,
     levelTimeSeconds: 0,
     levelTimeLimitSeconds: levelDef.timeLimitSeconds ?? DEFAULT_LEVEL_TIME_LIMIT_SECONDS,
+    visualStyleId: levelDef.visualStyleId ?? "classic",
   };
 }
 

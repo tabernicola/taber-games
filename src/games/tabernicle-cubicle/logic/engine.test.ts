@@ -7,6 +7,7 @@ import {
   isWalkableForPlayer,
 } from "./engine";
 import { DEFAULT_LEVEL_TIME_LIMIT_SECONDS, GRID_COLS, GRID_ROWS } from "./types";
+import { SPRING_TRIGGER_DISTANCE_TILES } from "./springs";
 import { LEVELS } from "./levels";
 import type { LevelDef } from "./types";
 
@@ -128,6 +129,32 @@ describe("Tabernicle Cubicle Engine", () => {
     ).toBe(false);
   });
 
+  it("initializes a complete hammer footprint from the editor map", () => {
+    const hammerMap = Array.from({ length: 8 }, (_, y) =>
+      Array.from({ length: 8 }, (_, x) =>
+        x === 0 || x === 7 || y === 0 || y === 7 ? "#" : ".",
+      ).join(""),
+    );
+    hammerMap[1] = "#P....E#";
+    for (let row = 3; row <= 5; row++) {
+      hammerMap[row] = `${hammerMap[row]!.slice(0, 3)}HHH${hammerMap[row]!.slice(6)}`;
+    }
+    const state = initLevel(0, 3, 0, [{ ...LEVELS[0]!, columns: 8, rows: 8, map: hammerMap }]);
+
+    expect(state.hammers).toHaveLength(1);
+    expect(state.hammers[0]).toMatchObject({ centerX: 4, centerY: 4 });
+  });
+
+  it("keeps the selected level visual style in game state", () => {
+    const level = {
+      ...LEVELS[0]!,
+      visualStyleId: "ice" as const,
+    };
+
+    expect(initLevel(0, 3, 0, [level]).visualStyleId).toBe("ice");
+    expect(initLevel(0).visualStyleId).toBe("classic");
+  });
+
   it("loads the two-cell spring as a spring device", () => {
     const state = initLevel(10);
 
@@ -246,7 +273,7 @@ describe("Tabernicle Cubicle Engine", () => {
         approachingBlock.y - approachState.springs[0]!.mechanism.y,
       );
       expect(approachDistance, marker).toBeGreaterThan(0);
-      expect(approachDistance, marker).toBeLessThanOrEqual(0.2);
+      expect(approachDistance, marker).toBeLessThanOrEqual(SPRING_TRIGGER_DISTANCE_TILES);
       expect(approachingBlock.slideDir).toBe(incoming);
 
       let bouncedState = approachState;
