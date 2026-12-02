@@ -118,3 +118,10 @@ export function isHammerOccupiedAt(hammer: Hammer, x: number, y: number): boolea
 export function findSpringAt(springs: Spring[], x: number, y: number): Spring | undefined {
   return springs.find((s) => s.cells.some((c) => c.x === x && c.y === y));
 }
+
+/**
+ * Finds a spring whose mechanism occupies the given cell.
+ */
+export function findSpringAtMechanism(springs: Spring[], x: number, y: number): Spring | undefined {
+  return springs.find((spring) => spring.mechanism.x === x && spring.mechanism.y === y);
+}

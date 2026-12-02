@@ -12,6 +12,7 @@ import {
   MIN_GRID_ROWS,
   type LevelDef,
 } from "./types";
+import { getSpringMarkerDelta } from "./springs";
 
 export const ALLOWED_MAP_CHARS = new Set([
   "#",
@@ -23,6 +24,10 @@ export const ALLOWED_MAP_CHARS = new Set([
   "B",
   "C",
   "M",
+  "R",
+  "L",
+  "U",
+  "D",
   "H",
   "S",
   "O",
@@ -88,6 +93,19 @@ export function validateLevelDef(def: LevelDef): string[] {
         players++;
       } else if (ch === "E") {
         eggs++;
+      }
+      const springDelta = getSpringMarkerDelta(ch);
+      if (springDelta) {
+        const mechanismX = c + springDelta.x;
+        const mechanismY = r + springDelta.y;
+        const mechanismChar = def.map[mechanismY]?.[mechanismX] ?? ".";
+        if (mechanismX < 0 || mechanismX >= columns || mechanismY < 0 || mechanismY >= rows) {
+          errors.push(`El muelle de (${r + 1}, ${c + 1}) no cabe en el tablero.`);
+        } else if (mechanismChar !== ".") {
+          errors.push(
+            `La casilla del mecanismo del muelle en (${mechanismY + 1}, ${mechanismX + 1}) debe estar vacía.`,
+          );
+        }
       }
     }
   }

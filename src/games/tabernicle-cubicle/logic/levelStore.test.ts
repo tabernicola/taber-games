@@ -69,6 +69,45 @@ describe("validateLevelDef", () => {
     expect(validateLevelDef(lvl).some((error) => error.includes("columnas"))).toBe(true);
     expect(validateLevelDef(lvl).some((error) => error.includes("Taber"))).toBe(true);
   });
+
+  it("accepts oriented springs when both occupied tiles fit the board", () => {
+    const lvl = cloneFirst();
+    lvl.columns = 8;
+    lvl.rows = 8;
+    lvl.map = [
+      "########",
+      "#P....E#",
+      "#......#",
+      "#..R...#",
+      "#......#",
+      "#......#",
+      "#......#",
+      "########",
+    ];
+
+    expect(validateLevelDef(lvl)).toEqual([]);
+  });
+
+  it("rejects oriented springs that extend outside the board or over another tile", () => {
+    const lvl = cloneFirst();
+    lvl.columns = 8;
+    lvl.rows = 8;
+    lvl.map = [
+      "########",
+      "#P....E#",
+      "#......#",
+      "#.....R#",
+      "#......#",
+      "#......#",
+      "#......#",
+      "########",
+    ];
+
+    expect(validateLevelDef(lvl).some((error) => error.includes("debe estar vacía"))).toBe(true);
+
+    lvl.map[3] = "#......R";
+    expect(validateLevelDef(lvl).some((error) => error.includes("no cabe"))).toBe(true);
+  });
 });
 
 describe("mergeLevels", () => {

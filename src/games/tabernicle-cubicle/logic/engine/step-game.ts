@@ -11,11 +11,17 @@ import {
   findHammerAtCell,
   findHammerImpactAt,
   findSpringAt,
+  findSpringAtMechanism,
   getHammerHeadPosition,
   getHammerImpactRotation,
   rotateDirCW,
 } from "./hammers";
 import { isWalkableForCreature, isWalkableForPlayer, findDirectionToPlayer } from "./collision";
+import {
+  SPRING_ANIMATION_DURATION_SECONDS,
+  SPRING_COMPRESSION_DURATION_SECONDS,
+  SPRING_TRIGGER_DISTANCE_TILES,
+} from "../springs";
 import {
   playBlockBreak,
   playBlockSlide,
@@ -404,6 +410,38 @@ export function updateBlocks(
   gridCols: number,
   gridRows: number,
 ): void {
+  for (const spring of state.springs) {
+    if (spring.animationElapsedSeconds === undefined) continue;
+    if (spring.animationPhase === "compressing") {
+      spring.animationElapsedSeconds = Math.min(
+        SPRING_COMPRESSION_DURATION_SECONDS,
+        spring.animationElapsedSeconds + dt,
+      );
+      if (spring.animationElapsedSeconds >= SPRING_COMPRESSION_DURATION_SECONDS) {
+        spring.animationPhase = "separating";
+      }
+    } else if (spring.animationPhase === "separating") {
+      const block = state.blocks.find((candidate) => candidate.springBounceId === spring.id);
+      if (
+        !block ||
+        (block.slideDir !== oppositeDirection(spring.direction) &&
+          Math.hypot(block.x - spring.mechanism.x, block.y - spring.mechanism.y) > 0.5)
+      ) {
+        spring.animationPhase = "releasing";
+      }
+    } else {
+      spring.animationElapsedSeconds += dt;
+    }
+
+    if (
+      spring.animationPhase === "releasing" &&
+      spring.animationElapsedSeconds >= SPRING_ANIMATION_DURATION_SECONDS
+    ) {
+      spring.animationElapsedSeconds = undefined;
+      spring.animationPhase = undefined;
+    }
+  }
+
   for (let bIdx = state.blocks.length - 1; bIdx >= 0; bIdx--) {
     const block = state.blocks[bIdx];
     const hammerPauseSeconds = block.hammerPauseSeconds ?? 0;
@@ -411,23 +449,78 @@ export function updateBlocks(
       block.hammerPauseSeconds = Math.max(0, hammerPauseSeconds - dt);
       continue;
     }
+    const springPauseSeconds = block.springPauseSeconds ?? 0;
+    if (springPauseSeconds > 0) {
+      block.springPauseSeconds = Math.max(0, springPauseSeconds - dt);
+      continue;
+    }
     if (!block.sliding || !block.slideDir) continue;
 
+    const previousX = block.x;
+    const previousY = block.y;
     const { dx, dy } = getDirDelta(block.slideDir);
     block.x += dx * block.speed * dt;
     block.y += dy * block.speed * dt;
+    applyBlockPlayerHit(state, previousX, previousY, block.x, block.y);
+
+    const activeSpring = state.springs.find(
+      (candidate) =>
+        block.springBounceId !== candidate.id &&
+        block.slideDir === oppositeDirection(candidate.direction) &&
+        isApproachingSpringMechanism(previousX, previousY, block.x, block.y, candidate, dx, dy),
+    );
+    if (activeSpring) {
+      activeSpring.animationElapsedSeconds = 0;
+      activeSpring.animationPhase = "compressing";
+      block.springBounceId = activeSpring.id;
+    }
 
     const currentTileX = Math.round(block.x);
     const currentTileY = Math.round(block.y);
-    const nextCheckX = currentTileX + dx;
-    const nextCheckY = currentTileY + dy;
-
     const spring = findSpringAt(state.springs, currentTileX, currentTileY);
     if (spring) {
-      block.slideDir = spring.direction;
-      block.speed = 14.0;
+      const mechanism = findSpringAtMechanism(state.springs, currentTileX, currentTileY);
+      const validApproach =
+        mechanism === spring && block.slideDir === oppositeDirection(spring.direction);
+      const approachingMechanism = block.springBounceId === spring.id && validApproach;
+      if (approachingMechanism) {
+        const distanceToMechanism = Math.hypot(
+          block.x - spring.mechanism.x,
+          block.y - spring.mechanism.y,
+        );
+        if (distanceToMechanism <= block.speed * dt) {
+          block.x = spring.mechanism.x;
+          block.y = spring.mechanism.y;
+          block.tileX = spring.mechanism.x;
+          block.tileY = spring.mechanism.y;
+          block.slideDir = spring.direction;
+          spring.animationPhase = "separating";
+          block.springPauseSeconds = Math.max(
+            0,
+            SPRING_COMPRESSION_DURATION_SECONDS - (spring.animationElapsedSeconds ?? 0),
+          );
+          continue;
+        }
+      }
+
+      const isLeavingCompressedSpring =
+        block.springBounceId === spring.id && block.slideDir === spring.direction;
+      if (!validApproach && !approachingMechanism && !isLeavingCompressedSpring) {
+        block.x = currentTileX - dx;
+        block.y = currentTileY - dy;
+        block.tileX = currentTileX - dx;
+        block.tileY = currentTileY - dy;
+        block.sliding = false;
+        block.slideDir = null;
+        playBlockStop();
+        continue;
+      }
+    } else if (block.springBounceId) {
+      block.springBounceId = undefined;
     }
 
+    const nextCheckX = currentTileX + dx;
+    const nextCheckY = currentTileY + dy;
     const incomingDirection = block.slideDir;
     const hit = findHammerImpactAt(state.hammers, currentTileX, currentTileY, incomingDirection);
     if (hit) {
@@ -511,6 +604,105 @@ export function updateBlocks(
       block.tileY = currentTileY;
     }
   }
+}
+
+/**
+ * Applies the player's existing hurt/invulnerability behavior when a sliding block touches them.
+ */
+function applyBlockPlayerHit(
+  state: GameState,
+  fromX: number,
+  fromY: number,
+  toX: number,
+  toY: number,
+): void {
+  const player = state.player;
+  if (player.invincibleTimer > 0 || player.action === "hit") return;
+  if (distanceToSegment(player.x, player.y, fromX, fromY, toX, toY) >= 0.7) return;
+
+  player.lives -= 1;
+  player.action = "hit";
+  player.actionTimer = 0.8;
+  player.invincibleTimer = 2.0;
+  playHurt();
+
+  if (player.lives <= 0) {
+    state.status = "game_over";
+    return;
+  }
+
+  player.x = state.startPlayerPos.x;
+  player.y = state.startPlayerPos.y;
+  player.tileX = state.startPlayerPos.x;
+  player.tileY = state.startPlayerPos.y;
+  player.moving = false;
+}
+
+/**
+ * Measures the shortest distance between a point and a movement segment.
+ */
+function distanceToSegment(
+  pointX: number,
+  pointY: number,
+  startX: number,
+  startY: number,
+  endX: number,
+  endY: number,
+): number {
+  const deltaX = endX - startX;
+  const deltaY = endY - startY;
+  const lengthSquared = deltaX * deltaX + deltaY * deltaY;
+  const progress =
+    lengthSquared === 0
+      ? 0
+      : Math.max(
+          0,
+          Math.min(1, ((pointX - startX) * deltaX + (pointY - startY) * deltaY) / lengthSquared),
+        );
+  return Math.hypot(pointX - (startX + progress * deltaX), pointY - (startY + progress * deltaY));
+}
+
+/**
+ * Returns the direction opposite to the spring's launch direction.
+ */
+function oppositeDirection(direction: Direction): Direction {
+  switch (direction) {
+    case "up":
+      return "down";
+    case "down":
+      return "up";
+    case "left":
+      return "right";
+    case "right":
+      return "left";
+  }
+}
+
+/**
+ * Detects a block approaching a spring's active mechanism face within the trigger distance.
+ */
+function isApproachingSpringMechanism(
+  previousX: number,
+  previousY: number,
+  blockX: number,
+  blockY: number,
+  spring: GameState["springs"][number],
+  dx: number,
+  dy: number,
+): boolean {
+  const previousDistanceX = spring.mechanism.x - previousX;
+  const previousDistanceY = spring.mechanism.y - previousY;
+  const distanceX = spring.mechanism.x - blockX;
+  const distanceY = spring.mechanism.y - blockY;
+  const distanceAlongMovement = distanceX * dx + distanceY * dy;
+  const previousDistanceAlongMovement = previousDistanceX * dx + previousDistanceY * dy;
+  const distanceAcrossMovement = Math.abs(distanceX * dy - distanceY * dx);
+  return (
+    previousDistanceAlongMovement > SPRING_TRIGGER_DISTANCE_TILES &&
+    distanceAlongMovement <= SPRING_TRIGGER_DISTANCE_TILES &&
+    distanceAlongMovement >= -0.5 &&
+    distanceAcrossMovement < 0.5
+  );
 }
 
 export function updateVolcanoes(
@@ -655,6 +847,7 @@ export function stepGame(state: GameState, dt: number, input: InputState): GameS
       ...hammer,
       rotationAnimation: hammer.rotationAnimation ? { ...hammer.rotationAnimation } : undefined,
     })),
+    springs: state.springs.map((spring) => ({ ...spring })),
     eggs: state.eggs.map((e) => ({ ...e })),
     grid: state.grid,
     filledLava: state.filledLava.map((row) => [...row]),

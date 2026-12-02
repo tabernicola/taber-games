@@ -1,4 +1,5 @@
 import type { GameState, Spring } from "../types";
+import { SPRING_ANIMATION_DURATION_SECONDS, SPRING_FRAME_COUNT } from "../springs";
 
 /**
  * Draws a two-tile steel compression spring with end brackets and visible coils.
@@ -13,7 +14,11 @@ function renderSpring(
   const minX = Math.min(...spring.cells.map((cell) => cell.x)) * cellW;
   const minY = Math.min(...spring.cells.map((cell) => cell.y)) * cellH;
   const horizontal = spring.cells[0]!.y === spring.cells[1]!.y;
-  if (spritesheet?.complete && spritesheet.naturalWidth >= 160 && spritesheet.naturalHeight >= 80) {
+  if (
+    spritesheet?.complete &&
+    spritesheet.naturalWidth >= 320 &&
+    spritesheet.naturalHeight >= 240
+  ) {
     renderSpringSprite(ctx, spring, spritesheet, minX, minY, cellW, cellH, horizontal);
     return;
   }
@@ -75,7 +80,7 @@ function renderSpring(
 }
 
 /**
- * Draws the first 160x80 sprite frame across the two spring cells.
+ * Draws the active sprite frame across the spring's two-cell footprint.
  */
 function renderSpringSprite(
   ctx: CanvasRenderingContext2D,
@@ -90,17 +95,56 @@ function renderSpringSprite(
   const centerX = minX + cellW;
   const centerY = minY + cellH;
   const reverse = spring.direction === "left" || spring.direction === "up";
+  const frame = getSpringFrame(spring);
+  const sourceX = (frame % 2) * 160;
+  const sourceY = Math.floor(frame / 2) * 80;
+  const compressed = spring.animationPhase === "separating";
 
   ctx.save();
   ctx.translate(centerX, centerY);
+
   if (horizontal) {
     if (reverse) ctx.scale(-1, 1);
-    ctx.drawImage(spritesheet, 0, 0, 160, 80, -cellW, -cellH , cellW * 2, cellH);
+    ctx.drawImage(
+      spritesheet,
+      sourceX,
+      sourceY,
+      160,
+      80,
+      -cellW,
+      -cellH,
+      cellW * 2,
+      cellH,
+    );
   } else {
     ctx.rotate(spring.direction === "up" ? -Math.PI / 2 : Math.PI / 2);
-    ctx.drawImage(spritesheet, 0, 0, 160, 80, -cellH, -cellW / 2, cellH , cellW);
+    ctx.drawImage(
+      spritesheet,
+      sourceX,
+      sourceY,
+      160,
+      80,
+      -cellH,
+      0,
+      cellH * 2,
+      cellW,
+    );
   }
   ctx.restore();
+}
+
+/**
+ * Selects the sprite frame for the spring's current animation phase.
+ */
+function getSpringFrame(spring: Spring): number {
+  if (spring.animationElapsedSeconds === undefined) return 0;
+  if (spring.animationPhase === "separating") return 3;
+  return Math.min(
+    SPRING_FRAME_COUNT - 1,
+    Math.floor(
+      (spring.animationElapsedSeconds / SPRING_ANIMATION_DURATION_SECONDS) * SPRING_FRAME_COUNT,
+    ),
+  );
 }
 
 /**

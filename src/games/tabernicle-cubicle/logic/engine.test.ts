@@ -8,6 +8,26 @@ import {
 } from "./engine";
 import { DEFAULT_LEVEL_TIME_LIMIT_SECONDS, GRID_COLS, GRID_ROWS } from "./types";
 import { LEVELS } from "./levels";
+import type { LevelDef } from "./types";
+
+/**
+ * Creates a small valid board with one spring marker for engine tests.
+ */
+function createSpringLevel(marker: string): LevelDef {
+  const map: string[][] = Array.from({ length: 8 }, (_, y) =>
+    Array.from({ length: 8 }, (_, x) => (x === 0 || x === 7 || y === 0 || y === 7 ? "#" : ".")),
+  );
+  map[1]![1] = "P";
+  map[1]![6] = "E";
+  map[3]![3] = marker;
+
+  return {
+    ...LEVELS[0]!,
+    columns: 8,
+    rows: 8,
+    map: map.map((row) => row.join("")),
+  };
+}
 
 describe("Tabernicle Cubicle Engine", () => {
   it("starts walking sooner after turning when direction is held", () => {
@@ -113,8 +133,223 @@ describe("Tabernicle Cubicle Engine", () => {
 
     expect(state.springs).toHaveLength(1);
     expect(state.springs[0]?.cells).toHaveLength(2);
+    expect(state.springs[0]?.direction).toBe("right");
     expect(state.grid[state.springs[0]!.cells[0]!.y][state.springs[0]!.cells[0]!.x]).toBe("spring");
     expect(state.mounds).toHaveLength(0);
+  });
+
+  it("bounces blocks away from the legacy launcher's right-facing mechanism", () => {
+    let state = initLevel(10);
+    state.blocks = [
+      {
+        id: "legacy-spring-impact",
+        x: 7,
+        y: 3,
+        tileX: 7,
+        tileY: 3,
+        sliding: true,
+        slideDir: "left",
+        speed: 8.5,
+      },
+    ];
+
+    for (let frame = 0; frame < 40 && (state.blocks[0]?.springPauseSeconds ?? 0) <= 0; frame++) {
+      state = stepGame(state, 1 / 60, {
+        direction: null,
+        firePressed: false,
+        clubPressed: false,
+      });
+    }
+
+    expect(state.blocks[0]?.slideDir).toBe("right");
+    expect(state.blocks[0]?.springPauseSeconds).toBeGreaterThan(0);
+  });
+
+  it("initializes oriented springs in all four directions and blocks movement across them", () => {
+    const cases = [
+      { marker: "R", direction: "right", mechanism: { x: 4, y: 3 } },
+      { marker: "L", direction: "left", mechanism: { x: 2, y: 3 } },
+      { marker: "U", direction: "up", mechanism: { x: 3, y: 2 } },
+      { marker: "D", direction: "down", mechanism: { x: 3, y: 4 } },
+    ] as const;
+
+    for (const { marker, direction, mechanism } of cases) {
+      const state = initLevel(0, 3, 0, [createSpringLevel(marker)]);
+      const spring = state.springs[0]!;
+
+      expect(spring.direction).toBe(direction);
+      expect(spring.mechanism).toEqual(mechanism);
+      expect(spring.cells).toHaveLength(2);
+      for (const cell of spring.cells) {
+        expect(state.grid[cell.y]?.[cell.x]).toBe("spring");
+        expect(
+          isWalkableForPlayer(
+            cell.x,
+            cell.y,
+            state.grid,
+            state.filledLava,
+            state.mounds,
+            state.blocks,
+          ),
+        ).toBe(false);
+        expect(
+          isWalkableForCreature(
+            cell.x,
+            cell.y,
+            state.grid,
+            state.filledLava,
+            state.mounds,
+            state.blocks,
+          ),
+        ).toBe(false);
+      }
+    }
+  });
+
+  it("bounces a block only when it strikes the spring mechanism face", () => {
+    const cases = [
+      { marker: "R", x: 5, y: 3, incoming: "left", outgoing: "right" },
+      { marker: "L", x: 1, y: 3, incoming: "right", outgoing: "left" },
+      { marker: "U", x: 3, y: 1, incoming: "down", outgoing: "up" },
+      { marker: "D", x: 3, y: 5, incoming: "up", outgoing: "down" },
+    ] as const;
+
+    for (const { marker, x, y, incoming, outgoing } of cases) {
+      const impactState = initLevel(0, 3, 0, [createSpringLevel(marker)]);
+      impactState.blocks = [
+        {
+          id: "spring-impact",
+          x,
+          y,
+          tileX: x,
+          tileY: y,
+          sliding: true,
+          slideDir: incoming,
+          speed: 8.5,
+        },
+      ];
+      let approachState = impactState;
+      for (
+        let frame = 0;
+        frame < 20 && approachState.springs[0]?.animationElapsedSeconds === undefined;
+        frame++
+      ) {
+        approachState = stepGame(approachState, 1 / 60, {
+          direction: null,
+          firePressed: false,
+          clubPressed: false,
+        });
+      }
+      const approachingBlock = approachState.blocks[0]!;
+      const approachDistance = Math.hypot(
+        approachingBlock.x - approachState.springs[0]!.mechanism.x,
+        approachingBlock.y - approachState.springs[0]!.mechanism.y,
+      );
+      expect(approachDistance, marker).toBeGreaterThan(0);
+      expect(approachDistance, marker).toBeLessThanOrEqual(0.2);
+      expect(approachingBlock.slideDir).toBe(incoming);
+
+      let bouncedState = approachState;
+      for (
+        let frame = 0;
+        frame < 20 && (bouncedState.blocks[0]?.springPauseSeconds ?? 0) <= 0;
+        frame++
+      ) {
+        bouncedState = stepGame(bouncedState, 1 / 60, {
+          direction: null,
+          firePressed: false,
+          clubPressed: false,
+        });
+      }
+
+      expect(bouncedState.blocks[0]?.slideDir).toBe(outgoing);
+      expect(bouncedState.blocks[0]?.sliding).toBe(true);
+      expect(bouncedState.blocks[0]?.springPauseSeconds).toBeGreaterThan(0);
+      expect(bouncedState.springs[0]?.animationElapsedSeconds).toBeGreaterThan(0);
+      expect(bouncedState.springs[0]?.animationPhase).toBe("separating");
+      let releasedState = stepGame(bouncedState, 0.5, {
+        direction: null,
+        firePressed: false,
+        clubPressed: false,
+      });
+      expect(releasedState.blocks[0]?.springPauseSeconds).toBe(0);
+      expect(releasedState.springs[0]?.animationPhase).toBe("separating");
+      expect(releasedState.springs[0]?.animationElapsedSeconds).toBe(
+        bouncedState.springs[0]?.animationElapsedSeconds,
+      );
+      for (let frame = 0; frame < 8; frame++) {
+        releasedState = stepGame(releasedState, 1 / 60, {
+          direction: null,
+          firePressed: false,
+          clubPressed: false,
+        });
+      }
+      const block = releasedState.blocks[0]!;
+      const spring = releasedState.springs[0]!;
+      const distanceFromMechanism = Math.hypot(
+        block.x - spring.mechanism.x,
+        block.y - spring.mechanism.y,
+      );
+      expect(distanceFromMechanism, marker).toBeGreaterThan(0.5);
+      expect(releasedState.springs[0]?.animationPhase).toBe("releasing");
+      expect(releasedState.springs[0]?.animationElapsedSeconds).toBeGreaterThan(
+        bouncedState.springs[0]?.animationElapsedSeconds ?? 0,
+      );
+      expect(releasedState.blocks[0]?.springBounceId, marker).toBeUndefined();
+    }
+
+    const wrongFaceState = initLevel(0, 3, 0, [createSpringLevel("R")]);
+    wrongFaceState.blocks = [
+      {
+        id: "spring-wrong-face",
+        x: 2,
+        y: 3,
+        tileX: 2,
+        tileY: 3,
+        sliding: true,
+        slideDir: "right",
+        speed: 8.5,
+      },
+    ];
+    const stoppedState = stepGame(wrongFaceState, 0.1, {
+      direction: null,
+      firePressed: false,
+      clubPressed: false,
+    });
+
+    expect(stoppedState.blocks[0]?.sliding).toBe(false);
+    expect(stoppedState.blocks[0]?.x).toBe(2);
+  });
+
+  it("takes one life when a moving block hits Taber", () => {
+    const state = initLevel(0, 3, 0, [createSpringLevel("R")]);
+    state.player.x = 2;
+    state.player.y = 2;
+    state.player.tileX = 2;
+    state.player.tileY = 2;
+    state.blocks = [
+      {
+        id: "player-impact",
+        x: 1,
+        y: 2,
+        tileX: 1,
+        tileY: 2,
+        sliding: true,
+        slideDir: "right",
+        speed: 8.5,
+      },
+    ];
+
+    const nextState = stepGame(state, 0.1, {
+      direction: null,
+      firePressed: false,
+      clubPressed: false,
+    });
+
+    expect(nextState.player.lives).toBe(2);
+    expect(nextState.player.invincibleTimer).toBeGreaterThan(0);
+    expect(nextState.player.x).toBe(nextState.startPlayerPos.x);
+    expect(nextState.player.y).toBe(nextState.startPlayerPos.y);
   });
 
   it("lets Taber cross the hammer zone but not its head or handle", () => {

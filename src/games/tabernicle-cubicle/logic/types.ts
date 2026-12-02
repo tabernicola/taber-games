@@ -34,6 +34,8 @@ export interface StoneBlock {
   slideDir: Direction | null;
   speed: number;
   hammerPauseSeconds?: number;
+  springPauseSeconds?: number;
+  springBounceId?: string;
 }
 
 export interface Flame {
@@ -82,7 +84,11 @@ export interface VolcanoSpawner {
 export interface Spring {
   id: string;
   cells: { x: number; y: number }[];
+  base: { x: number; y: number };
+  mechanism: { x: number; y: number };
   direction: Direction;
+  animationElapsedSeconds?: number;
+  animationPhase?: "compressing" | "separating" | "releasing";
 }
 
 export interface HammerRotationAnimation {

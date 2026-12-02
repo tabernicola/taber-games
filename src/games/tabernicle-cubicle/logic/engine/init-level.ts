@@ -12,6 +12,7 @@ import type { StoneBlock } from "../types";
 import type { VolcanoSpawner } from "../types";
 import { LEVELS } from "../levels";
 import { GRID_COLS, GRID_ROWS, DEFAULT_LEVEL_TIME_LIMIT_SECONDS } from "../types";
+import { getSpringDelta, getSpringDirection } from "../springs";
 
 export function initLevel(
   levelIndex: number,
@@ -94,7 +95,7 @@ export function initLevel(
     }
   }
 
-  const springs = detectSprings(grid, gridRows, gridCols);
+  const springs = detectSprings(grid, levelDef.map, gridRows, gridCols);
   const hammers = detectHammers(grid, gridRows, gridCols);
 
   // The hammer always sits on rough ground: enemies cannot walk on it,
@@ -170,6 +171,10 @@ function charToCellType(char: string): CellType {
     case "C":
       return "empty";
     case "M":
+    case "R":
+    case "L":
+    case "U":
+    case "D":
       return "spring";
     case "O":
       return "empty";
@@ -215,38 +220,71 @@ function createPlayer(
 }
 
 /**
- * Detects springs (adjacent pairs of "spring" cells) in the grid.
+ * Detects oriented spring markers and legacy adjacent spring pairs.
  */
-function detectSprings(grid: CellType[][], gridRows: number, gridCols: number): Spring[] {
+function detectSprings(
+  grid: CellType[][],
+  map: string[],
+  gridRows: number,
+  gridCols: number,
+): Spring[] {
   const springs: Spring[] = [];
   let springCounter = 0;
   const springUsed = new Set<string>();
   for (let r = 0; r < gridRows; r++) {
     for (let c = 0; c < gridCols; c++) {
+      const direction = getSpringDirection(map[r]?.[c] ?? "");
+      if (!direction) continue;
+
+      const base = { x: c, y: r };
+      const delta = getSpringDelta(direction);
+      const mechanism = { x: c + delta.x, y: r + delta.y };
+      if (
+        mechanism.x < 0 ||
+        mechanism.x >= gridCols ||
+        mechanism.y < 0 ||
+        mechanism.y >= gridRows
+      ) {
+        continue;
+      }
+
+      springs.push({
+        id: `spring-${++springCounter}`,
+        cells: [base, mechanism],
+        base,
+        mechanism,
+        direction,
+      });
+      springUsed.add(`${r},${c}`);
+      springUsed.add(`${mechanism.y},${mechanism.x}`);
+      grid[mechanism.y]![mechanism.x] = "spring";
+    }
+  }
+
+  for (let r = 0; r < gridRows; r++) {
+    for (let c = 0; c < gridCols; c++) {
       const key = `${r},${c}`;
-      if (springUsed.has(key) || grid[r][c] !== "spring") continue;
-      if (c + 1 < gridCols && grid[r][c + 1] === "spring" && !springUsed.has(`${r},${c + 1}`)) {
+      if (springUsed.has(key) || map[r]?.[c] !== "M") continue;
+      if (c + 1 < gridCols && map[r]?.[c + 1] === "M" && !springUsed.has(`${r},${c + 1}`)) {
+        const base = { x: c, y: r };
+        const mechanism = { x: c + 1, y: r };
         springs.push({
           id: `spring-${++springCounter}`,
-          cells: [
-            { x: c, y: r },
-            { x: c + 1, y: r },
-          ],
+          cells: [base, mechanism],
+          base,
+          mechanism,
           direction: "right",
         });
         springUsed.add(key);
         springUsed.add(`${r},${c + 1}`);
-      } else if (
-        r + 1 < gridRows &&
-        grid[r + 1][c] === "spring" &&
-        !springUsed.has(`${r + 1},${c}`)
-      ) {
+      } else if (r + 1 < gridRows && map[r + 1]?.[c] === "M" && !springUsed.has(`${r + 1},${c}`)) {
+        const base = { x: c, y: r };
+        const mechanism = { x: c, y: r + 1 };
         springs.push({
           id: `spring-${++springCounter}`,
-          cells: [
-            { x: c, y: r },
-            { x: c, y: r + 1 },
-          ],
+          cells: [base, mechanism],
+          base,
+          mechanism,
           direction: "down",
         });
         springUsed.add(key);

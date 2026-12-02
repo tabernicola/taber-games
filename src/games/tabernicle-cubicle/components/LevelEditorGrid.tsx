@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { GRID_COLS } from "../logic/types";
+import { getSpringMarkerDelta, SPRING_MARKERS } from "../logic/springs";
 
 interface TileTool {
   char: string;
@@ -17,14 +18,22 @@ const TILE_TOOLS: TileTool[] = [
   { char: "E", label: "Huevo", symbol: "🥚", cellClass: "bg-cyan-700 text-cyan-100" },
   { char: "B", label: "Bloque", symbol: "🪨", cellClass: "bg-stone-500 text-stone-100" },
   { char: "C", label: "Criatura", symbol: "👾", cellClass: "bg-rose-700 text-rose-100" },
-  { char: "M", label: "Muelle", symbol: "🌀", cellClass: "bg-yellow-800 text-yellow-100" },
+  { char: "R", label: "Muelle →", symbol: "🌀", cellClass: "bg-yellow-800 text-yellow-100" },
+  { char: "L", label: "Muelle ←", symbol: "🌀", cellClass: "bg-yellow-800 text-yellow-100" },
+  { char: "U", label: "Muelle ↑", symbol: "🌀", cellClass: "bg-yellow-800 text-yellow-100" },
+  { char: "D", label: "Muelle ↓", symbol: "🌀", cellClass: "bg-yellow-800 text-yellow-100" },
   { char: "H", label: "Martillo", symbol: "🔨", cellClass: "bg-orange-800 text-orange-100" },
   { char: "S", label: "Suelo rocoso", symbol: "🧊", cellClass: "bg-stone-600 text-stone-200" },
   { char: "O", label: "Montículo", symbol: "⛰️", cellClass: "bg-emerald-800 text-emerald-100" },
 ];
 
-const TOOL_BY_CHAR = new Map(TILE_TOOLS.map((t) => [t.char, t]));
-
+const LEGACY_SPRING_TOOL: TileTool = {
+  char: "M",
+  label: "Muelle",
+  symbol: "🌀",
+  cellClass: "bg-yellow-800 text-yellow-100",
+};
+const TOOL_BY_CHAR = new Map([...TILE_TOOLS, LEGACY_SPRING_TOOL].map((t) => [t.char, t]));
 interface LevelEditorGridProps {
   map: string[];
   columns: number;
@@ -45,17 +54,77 @@ function paintCell(
   columns: number,
   rows: number,
 ): string[] {
-  return Array.from({ length: rows }, (_, r) => {
-    const padded = (map[r] ?? "").padEnd(columns, ".").slice(0, columns);
-    const chars = padded.split("");
-    if (char === "P") {
-      for (let c = 0; c < chars.length; c++) {
-        if (chars[c] === "P") chars[c] = ".";
+  const cells = Array.from({ length: rows }, (_, r) =>
+    (map[r] ?? "").padEnd(columns, ".").slice(0, columns).split(""),
+  );
+  const clearSpringsAt = (x: number, y: number) => {
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < columns; c++) {
+        const delta = getSpringMarkerDelta(cells[r]![c] ?? "");
+        if (
+          (delta && ((c === x && r === y) || (c + delta.x === x && r + delta.y === y))) ||
+          (cells[r]![c] === "M" &&
+            ((c === x && r === y) ||
+              (c + 1 === x && r === y && cells[r]![c + 1] === "M") ||
+              (c === x && r + 1 === y && cells[r + 1]?.[c] === "M") ||
+              (c - 1 === x && r === y && cells[r]![c - 1] === "M") ||
+              (c === x && r - 1 === y && cells[r - 1]?.[c] === "M")))
+        ) {
+          cells[r]![c] = ".";
+          if (cells[r]![c + 1] === "M") cells[r]![c + 1] = ".";
+          if (cells[r + 1]?.[c] === "M") cells[r + 1]![c] = ".";
+          if (cells[r]![c - 1] === "M") cells[r]![c - 1] = ".";
+          if (cells[r - 1]?.[c] === "M") cells[r - 1]![c] = ".";
+        }
       }
     }
-    if (r === row) chars[col] = char;
-    return chars.join("");
-  });
+  };
+
+  const springDelta = getSpringMarkerDelta(char);
+  if (springDelta) {
+    const mechanismX = col + springDelta.x;
+    const mechanismY = row + springDelta.y;
+    if (
+      mechanismX < 0 ||
+      mechanismX >= columns ||
+      mechanismY < 0 ||
+      mechanismY >= rows ||
+      (cells[mechanismY]![mechanismX] !== "." && cells[mechanismY]![mechanismX] !== "M")
+    ) {
+      return cells.map((cellsRow) => cellsRow.join(""));
+    }
+    clearSpringsAt(col, row);
+    clearSpringsAt(mechanismX, mechanismY);
+    cells[row]![col] = char;
+  } else {
+    clearSpringsAt(col, row);
+    if (char === "P") {
+      for (const cellsRow of cells) {
+        for (let c = 0; c < cellsRow.length; c++) {
+          if (cellsRow[c] === "P") cellsRow[c] = ".";
+        }
+      }
+    }
+    cells[row]![col] = char;
+  }
+
+  return cells.map((cellsRow) => cellsRow.join(""));
+}
+
+/**
+ * Returns the map character displayed in a tile, including a spring's mechanism tile.
+ */
+function getDisplayChar(map: string[], row: number, col: number, columns: number): string {
+  const directChar = (map[row] ?? "").padEnd(columns, ".")[col] ?? ".";
+  if (directChar !== ".") return directChar;
+  for (const marker of SPRING_MARKERS) {
+    const delta = getSpringMarkerDelta(marker);
+    if (!delta) continue;
+    const baseX = col - delta.x;
+    const baseY = row - delta.y;
+    if ((map[baseY] ?? "").padEnd(columns, ".")[baseX] === marker) return marker;
+  }
+  return directChar;
 }
 
 /**
@@ -111,9 +180,8 @@ export function LevelEditorGrid({
           }}
         >
           {Array.from({ length: rows }).map((_, r) => {
-            const rowStr = (map[r] ?? "").padEnd(columns, ".");
             return Array.from({ length: columns }).map((__, c) => {
-              const ch = rowStr[c] ?? ".";
+              const ch = getDisplayChar(map, r, c, columns);
               const tool = TOOL_BY_CHAR.get(ch) ?? TILE_TOOLS[1]!;
               return (
                 <button

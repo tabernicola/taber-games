@@ -21,7 +21,7 @@ export function isWalkableForPlayer(
   const cell = grid[y][x];
 
   // Wall, Volcano, or unfilled Lava blocks Taber
-  if (cell === "wall" || cell === "volcano") return false;
+  if (cell === "wall" || cell === "volcano" || cell === "spring") return false;
   if (cell === "lava" && !filledLava[y][x]) return false;
   // Mound blocks Taber
   if (mounds.some((m) => m.x === x && m.y === y)) return false;
@@ -45,7 +45,7 @@ export function isWalkableForCreature(
   if (x < 0 || x >= (grid[0]?.length ?? 0) || y < 0 || y >= grid.length) return false;
   const cell = grid[y][x];
 
-  if (cell === "wall" || cell === "volcano") return false;
+  if (cell === "wall" || cell === "volcano" || cell === "spring") return false;
   if (cell === "lava" && !filledLava[y][x]) return false;
   if (cell === "rough") return false;
   if (mounds.some((m) => m.x === x && m.y === y)) return false;
