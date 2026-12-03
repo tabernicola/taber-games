@@ -13,6 +13,7 @@ import type { VolcanoSpawner } from "../types";
 import { LEVELS } from "../levels";
 import { GRID_COLS, GRID_ROWS, DEFAULT_LEVEL_TIME_LIMIT_SECONDS } from "../types";
 import { getSpringDelta, getSpringDirection } from "../springs";
+import { HAMMER_MARKERS, HAMMER_MARKER_ROTATIONS } from "../types";
 
 export function initLevel(
   levelIndex: number,
@@ -96,7 +97,7 @@ export function initLevel(
   }
 
   const springs = detectSprings(grid, levelDef.map, gridRows, gridCols);
-  const hammers = detectHammers(grid, gridRows, gridCols);
+  const hammers = detectHammers(levelDef.map, gridRows, gridCols);
 
   // The hammer always sits on rough ground: enemies cannot walk on it,
   // and no mound can be placed on it. Overwrite the grid cells so the
@@ -180,6 +181,9 @@ function charToCellType(char: string): CellType {
     case "O":
       return "empty";
     case "H":
+    case "I":
+    case "J":
+    case "K":
       return "hammer";
     case "S":
       return "rough";
@@ -297,9 +301,9 @@ function detectSprings(
 }
 
 /**
- * Detects hammers (3x3 blocks of "hammer" cells) in the grid.
+ * Detects hammers (3x3 blocks of hammer markers) and initializes their facing direction.
  */
-function detectHammers(grid: CellType[][], gridRows: number, gridCols: number): Hammer[] {
+function detectHammers(map: string[], gridRows: number, gridCols: number): Hammer[] {
   const hammers: Hammer[] = [];
   let hammerCounter = 0;
   const hammerUsed = new Set<string>();
@@ -310,7 +314,7 @@ function detectHammers(grid: CellType[][], gridRows: number, gridCols: number): 
       let isHammerBlock = true;
       for (let dr = 0; dr < 3 && isHammerBlock; dr++) {
         for (let dc = 0; dc < 3; dc++) {
-          if (grid[r + dr][c + dc] !== "hammer") {
+          if (!HAMMER_MARKERS.includes(map[r + dr]?.[c + dc] as (typeof HAMMER_MARKERS)[number])) {
             isHammerBlock = false;
             break;
           }
@@ -322,11 +326,12 @@ function detectHammers(grid: CellType[][], gridRows: number, gridCols: number): 
             hammerUsed.add(`${r + dr},${c + dc}`);
           }
         }
+        const centerMarker = map[r + 1]?.[c + 1] ?? "H";
         hammers.push({
           id: `hammer-${++hammerCounter}`,
           centerX: c + 1,
           centerY: r + 1,
-          rotation: 0,
+          rotation: HAMMER_MARKER_ROTATIONS[centerMarker] ?? 0,
         });
       }
     }

@@ -7,7 +7,7 @@ import type { Spring } from "../types";
  * Rotation 0 = head up, 90 = head right, 180 = head down, 270 = head left.
  */
 export function getHammerHeadPosition(hammer: Hammer): { x: number; y: number } {
-  const rot = ((hammer.rotation % 360) + 360) % 360;
+  const rot = (Math.round((((hammer.rotation % 360) + 360) % 360) / 90) * 90) % 360;
   switch (rot) {
     case 0:
       return { x: hammer.centerX, y: hammer.centerY - 1 };
@@ -20,6 +20,15 @@ export function getHammerHeadPosition(hammer: Hammer): { x: number; y: number } 
     default:
       return { x: hammer.centerX, y: hammer.centerY - 1 };
   }
+}
+
+/**
+ * Returns the block's launch direction from the hammer's current orientation.
+ */
+export function getHammerLaunchDirection(rotation: number): Direction {
+  const orientation = Math.round((((rotation % 360) + 360) % 360) / 90) % 4;
+  const directions = ["left", "down", "right", "up"] as const;
+  return directions[orientation]!;
 }
 
 /**

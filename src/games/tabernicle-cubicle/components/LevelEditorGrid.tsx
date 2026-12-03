@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { GRID_COLS } from "../logic/types";
 import { getSpringMarkerDelta, SPRING_MARKERS } from "../logic/springs";
+import { HAMMER_MARKERS } from "../logic/types";
 
 interface TileTool {
   char: string;
@@ -22,7 +23,10 @@ const TILE_TOOLS: TileTool[] = [
   { char: "L", label: "Muelle ←", symbol: "🌀", cellClass: "bg-yellow-800 text-yellow-100" },
   { char: "U", label: "Muelle ↑", symbol: "🌀", cellClass: "bg-yellow-800 text-yellow-100" },
   { char: "D", label: "Muelle ↓", symbol: "🌀", cellClass: "bg-yellow-800 text-yellow-100" },
-  { char: "H", label: "Martillo", symbol: "🔨", cellClass: "bg-orange-800 text-orange-100" },
+  { char: "H", label: "Martillo ↑", symbol: "🔨", cellClass: "bg-orange-800 text-orange-100" },
+  { char: "I", label: "Martillo →", symbol: "🔨", cellClass: "bg-orange-800 text-orange-100" },
+  { char: "J", label: "Martillo ↓", symbol: "🔨", cellClass: "bg-orange-800 text-orange-100" },
+  { char: "K", label: "Martillo ←", symbol: "🔨", cellClass: "bg-orange-800 text-orange-100" },
   { char: "S", label: "Suelo rocoso", symbol: "🧊", cellClass: "bg-stone-600 text-stone-200" },
   { char: "O", label: "Montículo", symbol: "⛰️", cellClass: "bg-emerald-800 text-emerald-100" },
 ];
@@ -81,7 +85,9 @@ function paintCell(
   };
   const isHammerAt = (centerX: number, centerY: number) =>
     Array.from({ length: 3 }, (_, dy) =>
-      Array.from({ length: 3 }, (_, dx) => cells[centerY - 1 + dy]?.[centerX - 1 + dx] === "H"),
+      Array.from({ length: 3 }, (_, dx) =>
+        HAMMER_MARKERS.includes(cells[centerY - 1 + dy]?.[centerX - 1 + dx] as (typeof HAMMER_MARKERS)[number]),
+      ),
     ).every((rowCells) => rowCells.every(Boolean));
   const clearHammerAt = (x: number, y: number) => {
     let clearedHammer = false;
@@ -94,10 +100,12 @@ function paintCell(
         }
       }
     }
-    if (!clearedHammer && cells[y]?.[x] === "H") cells[y]![x] = ".";
+    if (!clearedHammer && HAMMER_MARKERS.includes(cells[y]?.[x] as (typeof HAMMER_MARKERS)[number])) {
+      cells[y]![x] = ".";
+    }
   };
 
-  if (char === "H") {
+  if (HAMMER_MARKERS.includes(char as (typeof HAMMER_MARKERS)[number])) {
     if (col < 1 || col >= columns - 1 || row < 1 || row >= rows - 1) {
       return cells.map((cellsRow) => cellsRow.join(""));
     }
@@ -111,7 +119,9 @@ function paintCell(
     if (footprint.some((cell) => cells[cell.y]![cell.x] !== ".")) {
       return cells.map((cellsRow) => cellsRow.join(""));
     }
-    for (const cell of footprint) cells[cell.y]![cell.x] = "H";
+    for (const cell of footprint) {
+      cells[cell.y]![cell.x] = cell.x === col && cell.y === row ? char : "H";
+    }
     return cells.map((cellsRow) => cellsRow.join(""));
   }
 
@@ -233,7 +243,7 @@ export function LevelEditorGrid({
                   onPointerEnter={() => {
                     if (
                       painting &&
-                      selectedTool !== "H" &&
+                      !HAMMER_MARKERS.includes(selectedTool as (typeof HAMMER_MARKERS)[number]) &&
                       !SPRING_MARKERS.some((marker) => marker === selectedTool)
                     ) {
                       applyAt(r, c);

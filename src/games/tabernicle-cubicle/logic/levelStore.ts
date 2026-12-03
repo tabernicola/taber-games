@@ -11,6 +11,7 @@ import {
   MIN_GRID_COLS,
   MIN_GRID_ROWS,
   type LevelDef,
+  HAMMER_MARKERS,
 } from "./types";
 import { getSpringMarkerDelta } from "./springs";
 import { isTabernicleVisualStyleId, TABERNICLE_VISUAL_STYLES } from "./visualStyles";
@@ -30,6 +31,9 @@ export const ALLOWED_MAP_CHARS = new Set([
   "U",
   "D",
   "H",
+  "I",
+  "J",
+  "K",
   "S",
   "O",
 ]);
@@ -99,7 +103,9 @@ export function validateLevelDef(def: LevelDef): string[] {
       } else if (ch === "E") {
         eggs++;
       }
-      if (ch === "H") hammerCells.push({ x: c, y: r });
+      if (HAMMER_MARKERS.includes(ch as (typeof HAMMER_MARKERS)[number])) {
+        hammerCells.push({ x: c, y: r });
+      }
       const springDelta = getSpringMarkerDelta(ch);
       if (springDelta) {
         const mechanismX = c + springDelta.x;
@@ -147,8 +153,9 @@ function isPartOfCompleteHammer(
     for (let left = Math.max(0, x - 2); left <= Math.min(x, columns - 3); left++) {
       if (x < left || x > left + 2 || y < top || y > top + 2) continue;
       const complete = Array.from({ length: 3 }, (_, dy) =>
-        Array.from({ length: 3 }, (_, dx) => map[top + dy]?.[left + dx] === "H"),
-      ).every((row) => row.every(Boolean));
+        Array.from({ length: 3 }, (_, dx) =>
+          HAMMER_MARKERS.includes(map[top + dy]?.[left + dx] as (typeof HAMMER_MARKERS)[number]),
+        ),      ).every((row) => row.every(Boolean));
       if (complete) return true;
     }
   }

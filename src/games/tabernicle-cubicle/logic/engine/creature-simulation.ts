@@ -1,0 +1,280 @@
+import type { Direction, GameState } from "../types";
+import { getDirDelta } from "./dir";
+import { findDirectionToPlayer } from "./collision";
+import { CREATURE_MOVE_INTERVAL_SECONDS } from "./constants";
+import { playCalcine, playCreatureSpawn, playHurt } from "../audio";
+
+type Creature = GameState["creatures"][number];
+
+/** Moves flames and removes them after their first terrain or creature collision. */
+export function updateFlames(
+  state: GameState,
+  dt: number,
+  gridCols: number,
+  gridRows: number,
+): void {
+  for (let index = state.flames.length - 1; index >= 0; index--) {
+    const flame = state.flames[index];
+    const { dx, dy } = getDirDelta(flame.dir);
+    flame.x += dx * flame.speed * dt;
+    flame.y += dy * flame.speed * dt;
+    if (advanceFlame(state, flame.x, flame.y, gridCols, gridRows)) {
+      state.flames.splice(index, 1);
+    }
+  }
+}
+
+/** Checks a flame's current position and applies any hit. */
+function advanceFlame(
+  state: GameState,
+  x: number,
+  y: number,
+  gridCols: number,
+  gridRows: number,
+): boolean {
+  const tileX = Math.floor(x + 0.5);
+  const tileY = Math.floor(y + 0.5);
+  if (isFlameBlocked(state, tileX, tileY, gridCols, gridRows)) return true;
+  if (resetPetrifiedBlock(state, x, y)) return true;
+  return calcineTouchedCreature(state, x, y, gridCols, gridRows);
+}
+
+/** Detects flame contact with the board boundary, blocking terrain, or mounds. */
+function isFlameBlocked(
+  state: GameState,
+  tileX: number,
+  tileY: number,
+  gridCols: number,
+  gridRows: number,
+): boolean {
+  if (tileX < 0 || tileX >= gridCols || tileY < 0 || tileY >= gridRows) return true;
+  const cell = state.grid[tileY][tileX];
+  return (
+    cell === "wall" ||
+    cell === "volcano" ||
+    state.mounds.some((mound) => mound.x === tileX && mound.y === tileY)
+  );
+}
+
+/** Resets a petrified creature's lifetime when struck by a flame. */
+function resetPetrifiedBlock(state: GameState, x: number, y: number): boolean {
+  const block = state.blocks.find(
+    (candidate) =>
+      candidate.isPetrifiedCreature && Math.hypot(x - candidate.x, y - candidate.y) < 0.65,
+  );
+  if (!block) return false;
+  block.petrifiedAgeSeconds = 0;
+  return true;
+}
+
+/** Calcines the first living creature touched by a flame and creates its rock. */
+function calcineTouchedCreature(
+  state: GameState,
+  x: number,
+  y: number,
+  gridCols: number,
+  gridRows: number,
+): boolean {
+  for (let index = state.creatures.length - 1; index >= 0; index--) {
+    const creature = state.creatures[index];
+    if (!creature.alive || Math.hypot(x - creature.x, y - creature.y) >= 0.65) continue;
+    calcineCreature(state, creature, index, gridCols, gridRows);
+    return true;
+  }
+  return false;
+}
+
+/** Converts a creature into a petrified block and awards the calcine score. */
+function calcineCreature(
+  state: GameState,
+  creature: Creature,
+  creatureIndex: number,
+  gridCols: number,
+  gridRows: number,
+): void {
+  creature.alive = false;
+  state.creatures.splice(creatureIndex, 1);
+  playCalcine();
+  state.score += 75;
+  const tileX = clampTile(Math.round(creature.x), gridCols);
+  const tileY = clampTile(Math.round(creature.y), gridRows);
+  state.blocks.push({
+    id: `block-${Date.now()}-${Math.random()}`,
+    isPetrifiedCreature: true,
+    petrifiedAgeSeconds: 0,
+    x: tileX,
+    y: tileY,
+    tileX,
+    tileY,
+    sliding: false,
+    slideDir: null,
+    speed: 8.5,
+  });
+}
+
+/** Keeps a creature's converted tile within the board dimensions. */
+function clampTile(tile: number, size: number): number {
+  return Math.max(0, Math.min(size - 1, tile));
+}
+
+/** Advances volcano timers and spawns creatures into available adjacent tiles. */
+export function updateVolcanoes(
+  state: GameState,
+  dt: number,
+  gridCols: number,
+  gridRows: number,
+): void {
+  let activeCount = countActiveCreatures(state);
+  for (const volcano of state.volcanoes) {
+    volcano.timer -= dt;
+    if (volcano.timer > 0) continue;
+    volcano.timer = volcano.cooldown;
+    if (activeCount >= volcano.maxCreatures) continue;
+    if (spawnVolcanoCreature(state, volcano, gridCols, gridRows)) activeCount++;
+  }
+}
+
+/** Counts living creatures and petrified creatures for volcano spawn limits. */
+function countActiveCreatures(state: GameState): number {
+  return (
+    state.creatures.filter((creature) => creature.alive).length +
+    state.blocks.filter((block) => block.isPetrifiedCreature).length
+  );
+}
+
+/** Spawns a creature in the first eligible adjacent tile. */
+function spawnVolcanoCreature(
+  state: GameState,
+  volcano: GameState["volcanoes"][number],
+  gridCols: number,
+  gridRows: number,
+): boolean {
+  const directions: Direction[] = ["down", "left", "right", "up"];
+  for (const direction of directions) {
+    const { dx, dy } = getDirDelta(direction);
+    const x = volcano.x + dx;
+    const y = volcano.y + dy;
+    if (!canSpawnAt(state, x, y, gridCols, gridRows)) continue;
+    addVolcanoCreature(state, x, y, direction);
+    return true;
+  }
+  return false;
+}
+
+/** Checks whether a tile is open for a newly spawned creature. */
+function canSpawnAt(
+  state: GameState,
+  x: number,
+  y: number,
+  gridCols: number,
+  gridRows: number,
+): boolean {
+  if (x < 0 || x >= gridCols || y < 0 || y >= gridRows) return false;
+  const isSpawnFloor = state.grid[y][x] === "empty" || state.filledLava[y][x];
+  return (
+    isSpawnFloor &&
+    !state.mounds.some((mound) => mound.x === x && mound.y === y) &&
+    !state.blocks.some((block) => block.tileX === x && block.tileY === y) &&
+    !state.creatures.some((creature) => creature.tileX === x && creature.tileY === y)
+  );
+}
+
+/** Adds a new creature at the selected volcano exit. */
+function addVolcanoCreature(state: GameState, x: number, y: number, direction: Direction): void {
+  state.creatures.push({
+    id: `creature-${Date.now()}-${Math.random()}`,
+    x,
+    y,
+    tileX: x,
+    tileY: y,
+    dir: direction,
+    moveCooldown: CREATURE_MOVE_INTERVAL_SECONDS,
+    alive: true,
+  });
+  playCreatureSpawn();
+}
+
+/** Moves living creatures toward the player and applies contact damage. */
+export function updateCreatures(
+  state: GameState,
+  dt: number,
+  gridCols: number,
+  gridRows: number,
+): void {
+  for (const creature of state.creatures) {
+    if (!creature.alive) continue;
+    advanceCreature(state, creature, dt);
+    hurtPlayerOnContact(state, creature);
+  }
+}
+
+/** Updates one creature's pathfinding, cooldown, and interpolated position. */
+function advanceCreature(state: GameState, creature: Creature, dt: number): void {
+  creature.moveCooldown -= dt;
+  if (creature.moveCooldown <= 0) {
+    creature.moveCooldown = CREATURE_MOVE_INTERVAL_SECONDS;
+    chooseCreatureStep(state, creature);
+  }
+  moveCreatureTowardTile(creature, dt);
+}
+
+/** Selects the next step toward the player's current tile when a path exists. */
+function chooseCreatureStep(state: GameState, creature: Creature): void {
+  const direction = findDirectionToPlayer(
+    creature,
+    state.player,
+    state.grid,
+    state.filledLava,
+    state.mounds,
+    state.blocks,
+    state.creatures,
+  );
+  if (!direction) return;
+  creature.dir = direction;
+  const { dx, dy } = getDirDelta(direction);
+  creature.tileX += dx;
+  creature.tileY += dy;
+}
+
+/** Interpolates a creature toward its destination tile at its movement rate. */
+function moveCreatureTowardTile(creature: Creature, dt: number): void {
+  const remainingX = creature.tileX - creature.x;
+  const remainingY = creature.tileY - creature.y;
+  const remainingDistance = Math.hypot(remainingX, remainingY);
+  const movementDistance = dt / CREATURE_MOVE_INTERVAL_SECONDS;
+  if (remainingDistance <= movementDistance) {
+    creature.x = creature.tileX;
+    creature.y = creature.tileY;
+    return;
+  }
+  if (remainingDistance === 0) return;
+  creature.x += (remainingX / remainingDistance) * movementDistance;
+  creature.y += (remainingY / remainingDistance) * movementDistance;
+}
+
+/** Applies one hit and respawns the player when a creature reaches them. */
+function hurtPlayerOnContact(state: GameState, creature: Creature): void {
+  const player = state.player;
+  if (player.invincibleTimer > 0 || player.action === "hit") return;
+  if (Math.hypot(creature.x - player.x, creature.y - player.y) >= 0.7) return;
+  player.lives--;
+  player.action = "hit";
+  player.actionTimer = 0.8;
+  player.invincibleTimer = 2.0;
+  playHurt();
+  respawnPlayer(state);
+}
+
+/** Sets game over at zero lives or returns the player to the starting tile. */
+function respawnPlayer(state: GameState): void {
+  const player = state.player;
+  if (player.lives <= 0) {
+    state.status = "game_over";
+    return;
+  }
+  player.x = state.startPlayerPos.x;
+  player.y = state.startPlayerPos.y;
+  player.tileX = state.startPlayerPos.x;
+  player.tileY = state.startPlayerPos.y;
+  player.moving = false;
+}

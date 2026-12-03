@@ -11,6 +11,15 @@ export const DEFAULT_LEVEL_TIME_LIMIT_SECONDS = 90;
 export type Direction = "up" | "down" | "left" | "right";
 export type { TabernicleVisualStyleId } from "./visualStyles";
 
+export const HAMMER_MARKER_ROTATIONS: Record<string, number> = {
+  H: 0,
+  I: 90,
+  J: 180,
+  K: 270,
+};
+
+export const HAMMER_MARKERS = ["H", "I", "J", "K"] as const;
+
 export type CellType = "empty" | "wall" | "lava" | "volcano" | "spring" | "hammer" | "rough";
 
 export interface DinoEgg {
@@ -99,6 +108,8 @@ export interface HammerRotationAnimation {
   rotationDelta: number;
   elapsedSeconds: number;
   durationSeconds: number;
+  sourceBlockId?: string;
+  sourceBlockCleared?: boolean;
 }
 
 export interface Hammer {

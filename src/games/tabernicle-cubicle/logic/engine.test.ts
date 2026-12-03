@@ -145,6 +145,31 @@ describe("Tabernicle Cubicle Engine", () => {
     expect(state.hammers[0]).toMatchObject({ centerX: 4, centerY: 4 });
   });
 
+  it("initializes each hammer marker in the selected direction", () => {
+    const cases = [
+      { marker: "H", rotation: 0 },
+      { marker: "I", rotation: 90 },
+      { marker: "J", rotation: 180 },
+      { marker: "K", rotation: 270 },
+    ];
+
+    for (const { marker, rotation } of cases) {
+      const hammerMap = Array.from({ length: 8 }, (_, y) =>
+        Array.from({ length: 8 }, (_, x) =>
+          x === 0 || x === 7 || y === 0 || y === 7 ? "#" : ".",
+        ).join(""),
+      );
+      hammerMap[1] = "#P....E#";
+      for (let row = 3; row <= 5; row++) {
+        hammerMap[row] = `${hammerMap[row]!.slice(0, 3)}HHH${hammerMap[row]!.slice(6)}`;
+      }
+      hammerMap[4] = `${hammerMap[4]!.slice(0, 4)}${marker}${hammerMap[4]!.slice(5)}`;
+
+      const state = initLevel(0, 3, 0, [{ ...LEVELS[0]!, columns: 8, rows: 8, map: hammerMap }]);
+      expect(state.hammers[0]?.rotation).toBe(rotation);
+    }
+  });
+
   it("keeps the selected level visual style in game state", () => {
     const level = {
       ...LEVELS[0]!,
@@ -444,10 +469,10 @@ describe("Tabernicle Cubicle Engine", () => {
     ).toBe(false);
   });
 
-  it("faces the hammer toward a block arriving from above", () => {
+  it("stops a block on hammer impact and launches it only when the head strikes it", () => {
     let state = initLevel(11);
     const hammer = state.hammers[0]!;
-    hammer.rotation = 270;
+    hammer.rotation = 0;
     const startX = hammer.centerX;
     const startY = hammer.centerY - 2;
     state.blocks = [
@@ -465,7 +490,7 @@ describe("Tabernicle Cubicle Engine", () => {
     state.creatures = [];
     state.volcanoes = [];
 
-    for (let i = 0; i < 10 && state.blocks[0]!.hammerPauseSeconds === undefined; i++) {
+    for (let i = 0; i < 10 && !state.hammers[0]?.rotationAnimation; i++) {
       state = stepGame(state, 0.05, {
         direction: null,
         firePressed: false,
@@ -475,48 +500,45 @@ describe("Tabernicle Cubicle Engine", () => {
 
     const block = state.blocks[0]!;
     expect(state.hammers[0]?.rotationAnimation).toBeDefined();
-    expect(block.hammerPauseSeconds).toBeGreaterThan(0);
+    expect(state.hammers[0]?.rotationAnimation?.rotationDelta).toBe(360);
+    expect(block.sliding).toBe(false);
+    expect(block.slideDir).toBeNull();
     const stoppedX = block.x;
     const stoppedY = block.y;
-    state = stepGame(state, 0.2, {
+    state = stepGame(state, 0.1, {
       direction: null,
       firePressed: false,
       clubPressed: false,
     });
 
     expect(state.hammers[0]?.rotationAnimation?.elapsedSeconds).toBeGreaterThan(0);
-    expect(state.hammers[0]?.rotationAnimation?.elapsedSeconds).toBeLessThan(0.42);
     expect(state.blocks[0]?.x).toBe(stoppedX);
     expect(state.blocks[0]?.y).toBe(stoppedY);
-    state = stepGame(state, 0.25, {
-      direction: null,
-      firePressed: false,
-      clubPressed: false,
-    });
 
-    expect(state.hammers[0]?.rotation).toBe(0);
-    expect(state.blocks[0]?.tileX).toBe(hammer.centerX);
-    expect(state.blocks[0]?.tileY).toBe(hammer.centerY - 1);
-    expect(state.blocks[0]?.slideDir).toBe("left");
+    for (let i = 0; i < 10 && state.hammers[0]?.rotationAnimation; i++) {
+      state = stepGame(state, 0.05, {
+        direction: null,
+        firePressed: false,
+        clubPressed: false,
+      });
+    }
+
+    expect(state.hammers[0]?.rotationAnimation).toBeUndefined();
+    expect(state.hammers[0]?.rotation).toBe(90);
+    expect(state.blocks[0]?.slideDir).toBe("down");
     expect(state.blocks[0]?.sliding).toBe(true);
-
-    state = stepGame(state, 0.05, {
-      direction: null,
-      firePressed: false,
-      clubPressed: false,
-    });
-    expect(state.blocks[0]?.x).toBeLessThan(hammer.centerX);
   });
 
-  it("catches a block arriving above the hammer along its left-side head", () => {
+  it("lets a different block interrupt the swing without launching its source block", () => {
     let state = initLevel(11);
     const hammer = state.hammers[0]!;
-    hammer.rotation = 270;
-    const startX = hammer.centerX - 1;
+    hammer.rotation = 0;
+    const startX = hammer.centerX;
     const startY = hammer.centerY - 2;
+    state.grid[hammer.centerY + 1]![hammer.centerX + 1] = "empty";
     state.blocks = [
       {
-        id: "hammer-test-block-left-head",
+        id: "hammer-test-block",
         x: startX,
         y: startY,
         tileX: startX,
@@ -525,11 +547,21 @@ describe("Tabernicle Cubicle Engine", () => {
         slideDir: "down",
         speed: 8.5,
       },
+      {
+        id: "hammer-interrupting-block",
+        x: hammer.centerX + 1,
+        y: hammer.centerY,
+        tileX: hammer.centerX + 1,
+        tileY: hammer.centerY,
+        sliding: false,
+        slideDir: null,
+        speed: 8.5,
+      },
     ];
     state.creatures = [];
     state.volcanoes = [];
 
-    for (let i = 0; i < 10 && state.blocks[0]!.hammerPauseSeconds === undefined; i++) {
+    for (let i = 0; i < 10 && !state.hammers[0]?.rotationAnimation; i++) {
       state = stepGame(state, 0.05, {
         direction: null,
         firePressed: false,
@@ -537,26 +569,27 @@ describe("Tabernicle Cubicle Engine", () => {
       });
     }
 
-    const block = state.blocks[0]!;
-    expect(block.tileX).toBe(startX);
-    expect(block.tileY).toBe(hammer.centerY - 1);
-    expect(state.hammers[0]?.rotationAnimation).toBeDefined();
-    state = stepGame(state, 0.45, {
-      direction: null,
-      firePressed: false,
-      clubPressed: false,
-    });
+    for (let i = 0; i < 10 && state.hammers[0]?.rotationAnimation; i++) {
+      state = stepGame(state, 0.05, {
+        direction: null,
+        firePressed: false,
+        clubPressed: false,
+      });
+    }
 
-    expect(state.hammers[0]?.rotation).toBe(0);
-    expect(state.blocks[0]?.tileX).toBe(startX);
-    expect(state.blocks[0]?.tileY).toBe(hammer.centerY - 1);
-    expect(state.blocks[0]?.slideDir).toBe("left");
+    expect(state.hammers[0]?.rotationAnimation).toBeUndefined();
+    expect(state.hammers[0]?.rotation).toBe(180);
+    expect(state.blocks.find((block) => block.id === "hammer-test-block")?.sliding).toBe(false);
+    expect(state.blocks.find((block) => block.id === "hammer-test-block")?.slideDir).toBeNull();
+    expect(state.blocks.find((block) => block.id === "hammer-interrupting-block")?.slideDir).toBe(
+      "right",
+    );
   });
 
-  it("faces the hammer toward a block arriving from below", () => {
+  it("chooses the launch direction from the hammer orientation for a block arriving from below", () => {
     let state = initLevel(11);
     const hammer = state.hammers[0]!;
-    hammer.rotation = 270;
+    hammer.rotation = 180;
     const startX = hammer.centerX;
     const startY = hammer.centerY + 2;
     state.grid[startY]![startX] = "empty";
@@ -575,7 +608,7 @@ describe("Tabernicle Cubicle Engine", () => {
     state.creatures = [];
     state.volcanoes = [];
 
-    for (let i = 0; i < 10 && state.blocks[0]!.hammerPauseSeconds === undefined; i++) {
+    for (let i = 0; i < 10 && !state.hammers[0]?.rotationAnimation; i++) {
       state = stepGame(state, 0.05, {
         direction: null,
         firePressed: false,
@@ -583,21 +616,89 @@ describe("Tabernicle Cubicle Engine", () => {
       });
     }
 
-    const block = state.blocks[0]!;
-    expect(block.tileX).toBe(hammer.centerX);
-    expect(block.tileY).toBe(hammer.centerY + 1);
-    expect(state.hammers[0]?.rotationAnimation).toBeDefined();
-    state = stepGame(state, 0.45, {
+    for (let i = 0; i < 10 && state.hammers[0]?.rotationAnimation; i++) {
+      state = stepGame(state, 0.05, {
+        direction: null,
+        firePressed: false,
+        clubPressed: false,
+      });
+    }
+
+    expect(state.hammers[0]?.rotationAnimation).toBeUndefined();
+    expect(state.hammers[0]?.rotation).toBe(270);
+    expect(state.blocks[0]?.slideDir).toBe("up");
+    expect(state.blocks[0]?.sliding).toBe(true);
+  });
+
+  it("destroys a block that reaches the hammer handle", () => {
+    let state = initLevel(11);
+    const hammer = state.hammers[0]!;
+    hammer.rotation = 270;
+    state.blocks = [
+      {
+        id: "hammer-handle-block",
+        x: hammer.centerX,
+        y: hammer.centerY - 0.6,
+        tileX: hammer.centerX,
+        tileY: hammer.centerY - 1,
+        sliding: true,
+        slideDir: "down",
+        speed: 8.5,
+      },
+    ];
+    state.creatures = [];
+    state.volcanoes = [];
+
+    for (let i = 0; i < 10 && state.blocks.length > 0; i++) {
+      state = stepGame(state, 0.05, {
+        direction: null,
+        firePressed: false,
+        clubPressed: false,
+      });
+    }
+
+    expect(state.blocks).toHaveLength(0);
+    expect(state.hammers[0]?.rotationAnimation).toBeUndefined();
+  });
+
+  it("stops a block that hits another block and launches the struck block in the same direction", () => {
+    let state = initLevel(0);
+    state.player.invincibleTimer = 1;
+    state.creatures = [];
+    state.volcanoes = [];
+    state.blocks = [
+      {
+        id: "incoming-block",
+        x: 2,
+        y: 3,
+        tileX: 2,
+        tileY: 3,
+        sliding: true,
+        slideDir: "right",
+        speed: 8.5,
+      },
+      {
+        id: "struck-block",
+        x: 4,
+        y: 3,
+        tileX: 4,
+        tileY: 3,
+        sliding: false,
+        slideDir: null,
+        speed: 8.5,
+      },
+    ];
+
+    state = stepGame(state, 0.1, {
       direction: null,
       firePressed: false,
       clubPressed: false,
     });
 
-    expect(state.hammers[0]?.rotation).toBe(180);
-    expect(state.blocks[0]?.tileX).toBe(hammer.centerX);
-    expect(state.blocks[0]?.tileY).toBe(hammer.centerY + 1);
-    expect(state.blocks[0]?.slideDir).toBe("right");
-    expect(state.blocks[0]?.sliding).toBe(true);
+    const incomingBlock = state.blocks.find((block) => block.id === "incoming-block");
+    const struckBlock = state.blocks.find((block) => block.id === "struck-block");
+    expect(incomingBlock).toMatchObject({ x: 3, sliding: false, slideDir: null });
+    expect(struckBlock).toMatchObject({ x: 4, sliding: true, slideDir: "right" });
   });
 
   it("does not allow creatures to enter unfilled lava", () => {
