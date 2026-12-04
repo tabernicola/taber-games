@@ -8,6 +8,7 @@ import {
   findSpringAtMechanism,
   getHammerImpactRotation,
   getHammerLaunchDirection,
+  findHammerAtCell,
 } from "./hammers";
 import {
   SPRING_ANIMATION_DURATION_SECONDS,
@@ -349,17 +350,19 @@ function handleHammerImpact(
     : undefined;
   if (hammer) {
     stopBlockAtHammer(block, tileX, tileY);
-    if (hammer.rotationAnimation) {
-      hammer.rotation = normalizeRotation(Math.round(getCurrentHammerRotation(hammer) / 90) * 90);
-      hammer.rotationAnimation = undefined;
-      launchBlockFromHammer(block, hammer.rotation);
+    if (findHammerAtCell(state.hammers, tileX, tileY) ){
+      if (hammer.rotationAnimation) {
+        hammer.rotation = normalizeRotation(Math.round(getCurrentHammerRotation(hammer) / 90) * 90);
+        hammer.rotationAnimation = undefined;
+        launchBlockFromHammer(block, hammer);
+        return true;
+      }
+
+      startHammerSwing(hammer, block.id, incomingDirection);
       return true;
     }
-
-    startHammerSwing(hammer, block.id, incomingDirection);
-    return true;
   }
-
+  
   const handleHammer = state.hammers.find(
     (candidate) =>
       distanceToSegment(

@@ -27,9 +27,7 @@ export function getHammerHeadPosition(hammer: Hammer): { x: number; y: number } 
  */
 export function getHammerLaunchDirection(hammer: Hammer, x: number, y: number ): Direction {
   const rotation = hammer.rotation;
-  console.log("Hammer :", hammer, x, y);
   const orientation = Math.round((((rotation % 360) + 360) % 360) / 90) % 4;
-  console.log("Orientation:", orientation);
   switch (orientation) {
     case 0: // head up
       return x > hammer.centerX ? "right" : "left";
