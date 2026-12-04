@@ -35,9 +35,40 @@ function renderWallCell(
   ctx.stroke();
 }
 
+/** Draws a seamless flowing wave segment using coordinates shared across adjacent cells. */
+function renderLavaWave(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  cellW: number,
+  cellH: number,
+  t: number,
+  column: number,
+  row: number,
+  layer: number,
+  color: string,
+  lineWidth: number,
+): void {
+  ctx.beginPath();
+  for (let step = 0; step <= 8; step++) {
+    const progress = step / 8;
+    const worldX = column + progress;
+    const wave =
+      Math.sin(worldX * 1.3 - t * 1.1 + row * 0.65 + layer) * 0.075 +
+      Math.sin(worldX * 2.2 + t * 0.7 + row + layer) * 0.025;
+    const waveY = y + cellH * (0.25 + layer * 0.24 + wave);
+    const waveX = x + cellW * progress;
+    if (step === 0) ctx.moveTo(waveX, waveY);
+    else ctx.lineTo(waveX, waveY);
+  }
+  ctx.strokeStyle = color;
+  ctx.lineWidth = lineWidth;
+  ctx.lineCap = "round";
+  ctx.stroke();
+}
+
 /**
- * Renders an active lava cell with bubbling animation.
- * Includes pulsating glow gradient, floating crust islands, and magma bubbles.
+ * Renders active lava like an animated molten sea, with layered swells and glowing currents.
  */
 function renderLavaCell(
   ctx: CanvasRenderingContext2D,
@@ -49,30 +80,42 @@ function renderLavaCell(
   c: number,
   r: number,
 ) {
-  const glow = Math.sin(t * 3 + c * 0.7 + r * 0.5) * 0.15 + 0.85;
-  const grad = ctx.createLinearGradient(x, y, x, y + cellH);
-  grad.addColorStop(0, `rgba(255, ${Math.floor(70 * glow)}, 0, 1)`);
-  grad.addColorStop(1, `rgba(200, ${Math.floor(30 * glow)}, 0, 1)`);
-
-  ctx.fillStyle = grad;
+  const gradient = ctx.createLinearGradient(x, y, x + cellW * 0.3, y + cellH);
+  gradient.addColorStop(0, "#40100d");
+  gradient.addColorStop(0.48, "#9d1c0c");
+  gradient.addColorStop(1, "#4d100a");
+  ctx.fillStyle = gradient;
   ctx.fillRect(x, y, cellW, cellH);
 
-  ctx.fillStyle = "rgba(80, 20, 5, 0.4)";
+  ctx.save();
   ctx.beginPath();
-  ctx.arc(
-    x + cellW * 0.5 + Math.sin(t + c) * 3,
-    y + cellH * 0.5 + Math.cos(t + r) * 3,
-    cellW * 0.2,
-    0,
-    Math.PI * 2,
-  );
-  ctx.fill();
+  ctx.rect(x, y, cellW, cellH);
+  ctx.clip();
+  renderLavaWave(ctx, x, y, cellW, cellH, t, c, r, 0, "rgba(255, 75, 12, 0.2)", cellH * 0.36);
+  renderLavaWave(ctx, x, y, cellW, cellH, t, c, r, 0.5, "rgba(255, 110, 20, 0.2)", cellH * 0.25);
+  renderLavaWave(ctx, x, y, cellW, cellH, t, c, r, 1, "rgba(255, 65, 8, 0.22)", cellH * 0.32);
+  renderLavaWave(ctx, x, y, cellW, cellH, t, c, r, 0.52, "rgba(255, 205, 72, 0.42)", cellH * 0.045);
 
-  const bubbleR = ((t * 2 + c + r * 2) % 3) / 3;
-  ctx.fillStyle = "rgba(255, 230, 120, 0.7)";
+  const pulse = (Math.sin(t * 2.2 + c * 1.7 + r * 2.3) + 1) / 2;
+  const bubbleX = x + cellW * (0.25 + ((c * 0.37 + r * 0.19) % 0.5));
+  const bubbleY = y + cellH * (0.35 + ((r * 0.23 + c * 0.13) % 0.4));
+  const bubbleRadius = Math.min(cellW, cellH) * (0.035 + pulse * 0.045);
+  const bubbleGradient = ctx.createRadialGradient(
+    bubbleX - bubbleRadius * 0.3,
+    bubbleY - bubbleRadius * 0.3,
+    0,
+    bubbleX,
+    bubbleY,
+    bubbleRadius,
+  );
+  bubbleGradient.addColorStop(0, "rgba(255, 228, 125, 0.85)");
+  bubbleGradient.addColorStop(0.45, "rgba(255, 118, 20, 0.65)");
+  bubbleGradient.addColorStop(1, "rgba(106, 19, 8, 0)");
+  ctx.fillStyle = bubbleGradient;
   ctx.beginPath();
-  ctx.arc(x + cellW * 0.7, y + cellH * 0.4, cellW * 0.12 * bubbleR, 0, Math.PI * 2);
+  ctx.arc(bubbleX, bubbleY, bubbleRadius, 0, Math.PI * 2);
   ctx.fill();
+  ctx.restore();
 }
 
 /**

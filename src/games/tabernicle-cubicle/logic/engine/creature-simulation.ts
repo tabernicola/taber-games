@@ -1,10 +1,12 @@
 import type { Direction, GameState } from "../types";
 import { getDirDelta } from "./dir";
-import { findDirectionToPlayer } from "./collision";
+import { isWalkableForCreature } from "./collision";
+import { rotateDirCW } from "./hammers";
 import { CREATURE_MOVE_INTERVAL_SECONDS } from "./constants";
 import { playCalcine, playCreatureSpawn, playHurt } from "../audio";
 
 type Creature = GameState["creatures"][number];
+const CREATURE_RETARGET_INTERVAL_MOVES = 3;
 
 /** Moves flames and removes them after their first terrain or creature collision. */
 export function updateFlames(
@@ -208,32 +210,58 @@ export function updateCreatures(
   }
 }
 
-/** Updates one creature's pathfinding, cooldown, and interpolated position. */
+/** Updates one creature's direct chase attempts, cooldown, and interpolated position. */
 function advanceCreature(state: GameState, creature: Creature, dt: number): void {
   creature.moveCooldown -= dt;
   if (creature.moveCooldown <= 0) {
     creature.moveCooldown = CREATURE_MOVE_INTERVAL_SECONDS;
-    chooseCreatureStep(state, creature);
+    attemptCreatureStep(state, creature);
   }
   moveCreatureTowardTile(creature, dt);
 }
 
-/** Selects the next step toward the player's current tile when a path exists. */
-function chooseCreatureStep(state: GameState, creature: Creature): void {
-  const direction = findDirectionToPlayer(
-    creature,
-    state.player,
-    state.grid,
-    state.filledLava,
-    state.mounds,
-    state.blocks,
-    state.creatures,
+/** Tries one tile toward the player and retargets after every three movement attempts. */
+function attemptCreatureStep(state: GameState, creature: Creature): void {
+  const movesSinceRetarget = creature.movesSinceRetarget ?? CREATURE_RETARGET_INTERVAL_MOVES;
+  if (movesSinceRetarget >= CREATURE_RETARGET_INTERVAL_MOVES) {
+    creature.dir = getDirectChaseDirection(creature, state.player.tileX, state.player.tileY);
+    creature.movesSinceRetarget = 0;
+  }
+
+  const { dx, dy } = getDirDelta(creature.dir);
+  const nextX = creature.tileX + dx;
+  const nextY = creature.tileY + dy;
+  const occupiedByCreature = state.creatures.some(
+    (other) =>
+      other.alive && other.id !== creature.id && other.tileX === nextX && other.tileY === nextY,
   );
-  if (!direction) return;
-  creature.dir = direction;
-  const { dx, dy } = getDirDelta(direction);
-  creature.tileX += dx;
-  creature.tileY += dy;
+  const canMove =
+    !occupiedByCreature &&
+    isWalkableForCreature(nextX, nextY, state.grid, state.filledLava, state.mounds, state.blocks);
+  if (!canMove) {
+    creature.dir = rotateDirCW(creature.dir);
+    creature.movesSinceRetarget = 0;
+    return;
+  }
+
+  creature.tileX = nextX;
+  creature.tileY = nextY;
+  creature.movesSinceRetarget = (creature.movesSinceRetarget ?? 0) + 1;
+}
+
+/** Chooses the cardinal direction that most directly reduces distance to the player. */
+function getDirectChaseDirection(
+  creature: Creature,
+  playerTileX: number,
+  playerTileY: number,
+): Direction {
+  const deltaX = playerTileX - creature.tileX;
+  const deltaY = playerTileY - creature.tileY;
+  if (Math.abs(deltaX) >= Math.abs(deltaY) && deltaX !== 0) {
+    return deltaX > 0 ? "right" : "left";
+  }
+  if (deltaY !== 0) return deltaY > 0 ? "down" : "up";
+  return creature.dir;
 }
 
 /** Interpolates a creature toward its destination tile at its movement rate. */

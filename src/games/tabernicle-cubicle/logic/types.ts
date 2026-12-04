@@ -82,6 +82,7 @@ export interface LavaCreature {
   tileY: number;
   dir: Direction;
   moveCooldown: number;
+  movesSinceRetarget?: number;
   alive: boolean;
 }
 

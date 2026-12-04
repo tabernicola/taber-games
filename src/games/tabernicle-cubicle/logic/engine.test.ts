@@ -469,7 +469,7 @@ describe("Tabernicle Cubicle Engine", () => {
     ).toBe(false);
   });
 
-  it("stops a block on hammer impact and launches it only when the head strikes it", () => {
+  it("keeps a block stopped when it contacts the outer side of the hammer head", () => {
     let state = initLevel(11);
     const hammer = state.hammers[0]!;
     hammer.rotation = 0;
@@ -525,8 +525,8 @@ describe("Tabernicle Cubicle Engine", () => {
 
     expect(state.hammers[0]?.rotationAnimation).toBeUndefined();
     expect(state.hammers[0]?.rotation).toBe(0);
-    expect(state.blocks[0]?.slideDir).toBe("left");
-    expect(state.blocks[0]?.sliding).toBe(true);
+    expect(state.blocks[0]?.slideDir).toBeNull();
+    expect(state.blocks[0]?.sliding).toBe(false);
   });
 
   it("lets a different block interrupt the swing without launching its source block", () => {
@@ -586,7 +586,7 @@ describe("Tabernicle Cubicle Engine", () => {
     );
   });
 
-  it("chooses the launch direction from the hammer orientation for a block arriving from below", () => {
+  it("keeps a block stopped when it contacts the outer side from below", () => {
     let state = initLevel(11);
     const hammer = state.hammers[0]!;
     hammer.rotation = 180;
@@ -626,8 +626,8 @@ describe("Tabernicle Cubicle Engine", () => {
 
     expect(state.hammers[0]?.rotationAnimation).toBeUndefined();
     expect(state.hammers[0]?.rotation).toBe(180);
-    expect(state.blocks[0]?.slideDir).toBe("right");
-    expect(state.blocks[0]?.sliding).toBe(true);
+    expect(state.blocks[0]?.slideDir).toBeNull();
+    expect(state.blocks[0]?.sliding).toBe(false);
   });
 
   it("destroys a block that reaches the hammer handle", () => {
@@ -714,7 +714,7 @@ describe("Tabernicle Cubicle Engine", () => {
     ).toBe(true);
   });
 
-  it("chases the player along a walkable route at a slower pace", () => {
+  it("keeps attempting the direct chase direction when an obstacle blocks it", () => {
     let state = initLevel(1);
     const creature = state.creatures[0];
     expect(creature).toBeDefined();
@@ -738,7 +738,8 @@ describe("Tabernicle Cubicle Engine", () => {
     });
 
     expect(state.creatures[0].tileX).toBe(10);
-    expect(state.creatures[0].tileY).toBe(4);
+    expect(state.creatures[0].tileY).toBe(5);
+    expect(state.creatures[0].dir).toBe("up");
 
     state = stepGame(state, 0.5, {
       direction: null,
@@ -746,7 +747,7 @@ describe("Tabernicle Cubicle Engine", () => {
       clubPressed: false,
     });
     expect(state.creatures[0].tileX).toBe(10);
-    expect(state.creatures[0].tileY).toBe(4);
+    expect(state.creatures[0].tileY).toBe(5);
   });
 
   it("moves creatures at a steady pace across the full 0.9-second step", () => {
@@ -788,7 +789,7 @@ describe("Tabernicle Cubicle Engine", () => {
     expect(secondStep.creatures[0].x).toBeCloseTo(5 + 2 / 3);
   });
 
-  it("avoids occupied enemy cells and turns to take another route", () => {
+  it("attempts the direct direction even when another creature blocks the cell", () => {
     const state = initLevel(1);
     state.player.tileX = 9;
     state.player.tileY = 5;
@@ -827,13 +828,99 @@ describe("Tabernicle Cubicle Engine", () => {
 
     const [chaser, blocker] = nextState.creatures;
     expect(chaser.tileX).toBe(5);
-    expect(chaser.tileY).toBe(4);
-    expect(chaser.dir).toBe("up");
+    expect(chaser.tileY).toBe(5);
+    expect(chaser.dir).toBe("down");
     expect(blocker.tileX).toBe(6);
     expect(blocker.tileY).toBe(5);
     expect(
       nextState.creatures.map((creature) => `${creature.tileX},${creature.tileY}`),
     ).toHaveLength(new Set(nextState.creatures.map((c) => `${c.tileX},${c.tileY}`)).size);
+  });
+
+  it("recalculates the direct chase direction every three movement attempts", () => {
+    let state = initLevel(1);
+    state.player.tileX = 9;
+    state.player.tileY = 5;
+    state.player.x = 9;
+    state.player.y = 5;
+    state.player.invincibleTimer = 10;
+    state.volcanoes = [];
+    state.blocks = [];
+    state.mounds = [];
+    state.grid[6]![8] = "empty";
+    state.creatures = [
+      {
+        id: "retargeting-creature",
+        x: 5,
+        y: 5,
+        tileX: 5,
+        tileY: 5,
+        dir: "up",
+        moveCooldown: 0,
+        alive: true,
+      },
+    ];
+
+    state = stepGame(state, 0.9, { direction: null, firePressed: false, clubPressed: false });
+    expect(state.creatures[0]).toMatchObject({ tileX: 6, tileY: 5, dir: "right" });
+
+    state.player.tileX = 6;
+    state.player.tileY = 9;
+    state.player.x = 6;
+    state.player.y = 9;
+    state = stepGame(state, 0.9, { direction: null, firePressed: false, clubPressed: false });
+    expect(state.creatures[0]).toMatchObject({ tileX: 7, tileY: 5, dir: "right" });
+
+    state = stepGame(state, 0.9, { direction: null, firePressed: false, clubPressed: false });
+    expect(state.creatures[0]).toMatchObject({ tileX: 8, tileY: 5, dir: "right" });
+
+    state = stepGame(state, 0.9, { direction: null, firePressed: false, clubPressed: false });
+    expect(state.creatures[0]).toMatchObject({ tileX: 8, tileY: 6, dir: "down" });
+  });
+
+  it("turns 90 degrees when blocked and treats the turn as a direction recalculation", () => {
+    let state = initLevel(1);
+    state.player.tileX = 9;
+    state.player.tileY = 5;
+    state.player.x = 9;
+    state.player.y = 5;
+    state.player.invincibleTimer = 10;
+    state.volcanoes = [];
+    state.blocks = [];
+    state.mounds = [];
+    state.grid[5]![6] = "wall";
+    state.creatures = [
+      {
+        id: "turning-creature",
+        x: 5,
+        y: 5,
+        tileX: 5,
+        tileY: 5,
+        dir: "up",
+        moveCooldown: 0,
+        alive: true,
+      },
+    ];
+
+    state = stepGame(state, 0.9, { direction: null, firePressed: false, clubPressed: false });
+    expect(state.creatures[0]).toMatchObject({
+      tileX: 5,
+      tileY: 5,
+      dir: "down",
+      movesSinceRetarget: 0,
+    });
+
+    state.player.tileX = 5;
+    state.player.tileY = 9;
+    state.player.x = 5;
+    state.player.y = 9;
+    state = stepGame(state, 0.9, { direction: null, firePressed: false, clubPressed: false });
+    expect(state.creatures[0]).toMatchObject({
+      tileX: 5,
+      tileY: 6,
+      dir: "down",
+      movesSinceRetarget: 1,
+    });
   });
 
   it("ends the level when the 90-second time limit expires", () => {
