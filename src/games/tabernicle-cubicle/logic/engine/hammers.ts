@@ -25,10 +25,23 @@ export function getHammerHeadPosition(hammer: Hammer): { x: number; y: number } 
 /**
  * Returns the block's launch direction from the hammer's current orientation.
  */
-export function getHammerLaunchDirection(rotation: number): Direction {
+export function getHammerLaunchDirection(hammer: Hammer, x: number, y: number ): Direction {
+  const rotation = hammer.rotation;
+  console.log("Hammer :", hammer, x, y);
   const orientation = Math.round((((rotation % 360) + 360) % 360) / 90) % 4;
+  console.log("Orientation:", orientation);
+  switch (orientation) {
+    case 0: // head up
+      return x > hammer.centerX ? "right" : "left";
+    case 1: // head right
+      return y < hammer.centerY ? "up" : "down";
+    case 2: // head down
+      return x < hammer.centerX ? "left" : "right";
+    case 3: // head left
+      return y > hammer.centerY ? "down" : "up";
+  }
   const directions = ["left", "down", "right", "up"] as const;
-  return directions[orientation]!;
+  return directions[orientation];
 }
 
 /**
@@ -59,7 +72,7 @@ export function findHammerAtCell(hammers: Hammer[], x: number, y: number): Hamme
 }
 
 /**
- * Finds a hammer hit on the side the moving block is entering from.
+ * Finds a hit on the hammer head on the side the moving block is entering from.
  */
 export function findHammerImpactAt(
   hammers: Hammer[],
@@ -68,15 +81,16 @@ export function findHammerImpactAt(
   direction: Direction,
 ): Hammer | undefined {
   return hammers.find((hammer) => {
+    let head = getHammerHeadPosition(hammer);
     switch (direction) {
-      case "down":
-        return y === hammer.centerY - 1 && Math.abs(x - hammer.centerX) <= 1;
-      case "up":
-        return y === hammer.centerY + 1 && Math.abs(x - hammer.centerX) <= 1;
-      case "right":
-        return x === hammer.centerX - 1 && Math.abs(y - hammer.centerY) <= 1;
       case "left":
-        return x === hammer.centerX + 1 && Math.abs(y - hammer.centerY) <= 1;
+        return y === head.y  && Math.abs(x - head.x) == 1;
+      case "right":
+        return y === head.y  && Math.abs(x - head.x) == 1;
+      case "up":
+        return x === head.x  && Math.abs(y - head.y) == 1;
+      case "down":
+        return x === head.x  && Math.abs(y - head.y) == 1;
     }
   });
 }

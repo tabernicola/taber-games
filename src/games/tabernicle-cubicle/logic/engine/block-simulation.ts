@@ -1,4 +1,4 @@
-import type { Direction, GameState } from "../types";
+import type { Direction, GameState, Hammer } from "../types";
 import { getDirDelta } from "./dir";
 import { HAMMER_SWING_DURATION_SECONDS } from "./constants";
 import {
@@ -69,7 +69,7 @@ export function updateHammerSwings(state: GameState, dt: number): void {
     if (hit) {
       hammer.rotation = getRotationBeforeImpact(hit.rotation, animation.rotationDelta);
       hammer.rotationAnimation = undefined;
-      launchBlockFromHammer(hit.block, hammer.rotation);
+      launchBlockFromHammer(hit.block, hammer);
       continue;
     }
 
@@ -83,7 +83,7 @@ export function updateHammerSwings(state: GameState, dt: number): void {
 /** Stops the hammer on the cardinal angle 90 degrees farther along its swing. */
 function getRotationBeforeImpact(hitRotation: number, rotationDelta: number): number {
   const impactRotation = Math.round(hitRotation / 90) * 90;
-  return normalizeRotation(impactRotation );
+  return normalizeRotation(impactRotation);
 }
 
 /** Finds the first block touched during the hammer head's swept arc. */
@@ -207,7 +207,19 @@ function advanceBlock(
   const tileX = Math.round(block.x);
   const tileY = Math.round(block.y);
   if (handleSpringContact(state, block, tileX, tileY, dx, dy, dt)) return;
-  if (handleHammerImpact(state, block, blockIndex, previousTileX, previousTileY, tileX, tileY)) {
+  if (
+    handleHammerImpact(
+      state,
+      block,
+      blockIndex,
+      previousX,
+      previousY,
+      previousTileX,
+      previousTileY,
+      tileX,
+      tileY,
+    )
+  ) {
     return;
   }
   removeHitCreatures(state, block);
@@ -322,36 +334,49 @@ function handleHammerImpact(
   state: GameState,
   block: StoneBlock,
   blockIndex: number,
+  previousX: number,
+  previousY: number,
   previousTileX: number,
   previousTileY: number,
   tileX: number,
   tileY: number,
 ): boolean {
   const incomingDirection = block.slideDir;
-  if (!incomingDirection || (previousTileX === tileX && previousTileY === tileY)) {
-    return false;
+  if (!incomingDirection) return false;
+  const changedTile = previousTileX !== tileX || previousTileY !== tileY;
+  const hammer = changedTile
+    ? findHammerImpactAt(state.hammers, tileX, tileY, incomingDirection)
+    : undefined;
+  if (hammer) {
+    stopBlockAtHammer(block, tileX, tileY);
+    if (hammer.rotationAnimation) {
+      hammer.rotation = normalizeRotation(Math.round(getCurrentHammerRotation(hammer) / 90) * 90);
+      hammer.rotationAnimation = undefined;
+      launchBlockFromHammer(block, hammer.rotation);
+      return true;
+    }
+
+    startHammerSwing(hammer, block.id, incomingDirection);
+    return true;
   }
+
   const handleHammer = state.hammers.find(
-    (candidate) => candidate.centerX === tileX && candidate.centerY === tileY,
+    (candidate) =>
+      distanceToSegment(
+        candidate.centerX,
+        candidate.centerY,
+        previousX,
+        previousY,
+        block.x,
+        block.y,
+      ) < 0.5,
   );
   if (handleHammer) {
     state.blocks.splice(blockIndex, 1);
     return true;
   }
 
-  const hammer = findHammerImpactAt(state.hammers, tileX, tileY, incomingDirection);
-  if (!hammer) return false;
-
-  stopBlockAtHammer(block, tileX, tileY);
-  if (hammer.rotationAnimation) {
-    hammer.rotation = normalizeRotation(Math.round(getCurrentHammerRotation(hammer) / 90) * 90);
-    hammer.rotationAnimation = undefined;
-    launchBlockFromHammer(block, hammer.rotation);
-    return true;
-  }
-
-  startHammerSwing(hammer, block.id, incomingDirection);
-  return true;
+  return false;
 }
 
 /** Parks a block at the point where it struck the hammer. */
@@ -386,10 +411,10 @@ function startHammerSwing(
 }
 
 /** Launches a struck block in the direction selected by the hammer's orientation. */
-function launchBlockFromHammer(block: StoneBlock, rotation: number): void {
+function launchBlockFromHammer(block: StoneBlock, hammer: Hammer): void {
   block.tileX = Math.round(block.x);
   block.tileY = Math.round(block.y);
-  block.slideDir = getHammerLaunchDirection(rotation);
+  block.slideDir = getHammerLaunchDirection(hammer, block.tileX, block.tileY);
   block.sliding = true;
   block.hammerPauseSeconds = undefined;
 }

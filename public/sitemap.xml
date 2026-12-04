@@ -4,218 +4,272 @@
         xsi:schemaLocation="http://www.sitemaps.org/schemas/sitemap/0.9 ">
   <url>
     <loc>https://taber-games.lovable.app/eus</loc>
-    <lastmod>2026-10-06</lastmod>
+    <lastmod>2026-11-25</lastmod>
     <changefreq>weekly</changefreq>
     <priority>1.0</priority>
-    <xhtml:link rel="alternate" hreflang="eu" href="https://taber-games.lovable.app/eus"/>
-    <xhtml:link rel="alternate" hreflang="es" href="https://taber-games.lovable.app/es"/>
-    <xhtml:link rel="alternate" hreflang="en" href="https://taber-games.lovable.app/en"/>
+    <xhtml:link rel="alternate" hrefLang="eu" href="https://taber-games.lovable.app/eus"/>
+    <xhtml:link rel="alternate" hrefLang="es" href="https://taber-games.lovable.app/es"/>
+    <xhtml:link rel="alternate" hrefLang="en" href="https://taber-games.lovable.app/en"/>
   </url>
   <url>
     <loc>https://taber-games.lovable.app/es</loc>
-    <lastmod>2026-10-06</lastmod>
+    <lastmod>2026-11-25</lastmod>
     <changefreq>weekly</changefreq>
     <priority>1.0</priority>
-    <xhtml:link rel="alternate" hreflang="eu" href="https://taber-games.lovable.app/eus"/>
-    <xhtml:link rel="alternate" hreflang="es" href="https://taber-games.lovable.app/es"/>
-    <xhtml:link rel="alternate" hreflang="en" href="https://taber-games.lovable.app/en"/>
+    <xhtml:link rel="alternate" hrefLang="eu" href="https://taber-games.lovable.app/eus"/>
+    <xhtml:link rel="alternate" hrefLang="es" href="https://taber-games.lovable.app/es"/>
+    <xhtml:link rel="alternate" hrefLang="en" href="https://taber-games.lovable.app/en"/>
   </url>
   <url>
     <loc>https://taber-games.lovable.app/en</loc>
-    <lastmod>2026-10-06</lastmod>
+    <lastmod>2026-11-25</lastmod>
     <changefreq>weekly</changefreq>
     <priority>1.0</priority>
-    <xhtml:link rel="alternate" hreflang="eu" href="https://taber-games.lovable.app/eus"/>
-    <xhtml:link rel="alternate" hreflang="es" href="https://taber-games.lovable.app/es"/>
-    <xhtml:link rel="alternate" hreflang="en" href="https://taber-games.lovable.app/en"/>
+    <xhtml:link rel="alternate" hrefLang="eu" href="https://taber-games.lovable.app/eus"/>
+    <xhtml:link rel="alternate" hrefLang="es" href="https://taber-games.lovable.app/es"/>
+    <xhtml:link rel="alternate" hrefLang="en" href="https://taber-games.lovable.app/en"/>
   </url>
   <url>
     <loc>https://taber-games.lovable.app/eus/eternity-ii</loc>
-    <lastmod>2026-08-26</lastmod>
+    <lastmod>2026-11-25</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
-    <xhtml:link rel="alternate" hreflang="eu" href="https://taber-games.lovable.app/eus/eternity-ii"/>
-    <xhtml:link rel="alternate" hreflang="es" href="https://taber-games.lovable.app/es/eternity-ii"/>
-    <xhtml:link rel="alternate" hreflang="en" href="https://taber-games.lovable.app/en/eternity-ii"/>
+    <xhtml:link rel="alternate" hrefLang="eu" href="https://taber-games.lovable.app/eus/eternity-ii"/>
+    <xhtml:link rel="alternate" hrefLang="es" href="https://taber-games.lovable.app/es/eternity-ii"/>
+    <xhtml:link rel="alternate" hrefLang="en" href="https://taber-games.lovable.app/en/eternity-ii"/>
   </url>
   <url>
     <loc>https://taber-games.lovable.app/es/eternity-ii</loc>
-    <lastmod>2026-08-26</lastmod>
+    <lastmod>2026-11-25</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
-    <xhtml:link rel="alternate" hreflang="eu" href="https://taber-games.lovable.app/eus/eternity-ii"/>
-    <xhtml:link rel="alternate" hreflang="es" href="https://taber-games.lovable.app/es/eternity-ii"/>
-    <xhtml:link rel="alternate" hreflang="en" href="https://taber-games.lovable.app/en/eternity-ii"/>
+    <xhtml:link rel="alternate" hrefLang="eu" href="https://taber-games.lovable.app/eus/eternity-ii"/>
+    <xhtml:link rel="alternate" hrefLang="es" href="https://taber-games.lovable.app/es/eternity-ii"/>
+    <xhtml:link rel="alternate" hrefLang="en" href="https://taber-games.lovable.app/en/eternity-ii"/>
   </url>
   <url>
     <loc>https://taber-games.lovable.app/en/eternity-ii</loc>
-    <lastmod>2026-08-26</lastmod>
+    <lastmod>2026-11-25</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
-    <xhtml:link rel="alternate" hreflang="eu" href="https://taber-games.lovable.app/eus/eternity-ii"/>
-    <xhtml:link rel="alternate" hreflang="es" href="https://taber-games.lovable.app/es/eternity-ii"/>
-    <xhtml:link rel="alternate" hreflang="en" href="https://taber-games.lovable.app/en/eternity-ii"/>
+    <xhtml:link rel="alternate" hrefLang="eu" href="https://taber-games.lovable.app/eus/eternity-ii"/>
+    <xhtml:link rel="alternate" hrefLang="es" href="https://taber-games.lovable.app/es/eternity-ii"/>
+    <xhtml:link rel="alternate" hrefLang="en" href="https://taber-games.lovable.app/en/eternity-ii"/>
   </url>
   <url>
     <loc>https://taber-games.lovable.app/eus/taberdoku</loc>
-    <lastmod>2026-10-06</lastmod>
+    <lastmod>2026-11-25</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
-    <xhtml:link rel="alternate" hreflang="eu" href="https://taber-games.lovable.app/eus/taberdoku"/>
-    <xhtml:link rel="alternate" hreflang="es" href="https://taber-games.lovable.app/es/taberdoku"/>
-    <xhtml:link rel="alternate" hreflang="en" href="https://taber-games.lovable.app/en/taberdoku"/>
+    <xhtml:link rel="alternate" hrefLang="eu" href="https://taber-games.lovable.app/eus/taberdoku"/>
+    <xhtml:link rel="alternate" hrefLang="es" href="https://taber-games.lovable.app/es/taberdoku"/>
+    <xhtml:link rel="alternate" hrefLang="en" href="https://taber-games.lovable.app/en/taberdoku"/>
   </url>
   <url>
     <loc>https://taber-games.lovable.app/es/taberdoku</loc>
-    <lastmod>2026-10-06</lastmod>
+    <lastmod>2026-11-25</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
-    <xhtml:link rel="alternate" hreflang="eu" href="https://taber-games.lovable.app/eus/taberdoku"/>
-    <xhtml:link rel="alternate" hreflang="es" href="https://taber-games.lovable.app/es/taberdoku"/>
-    <xhtml:link rel="alternate" hreflang="en" href="https://taber-games.lovable.app/en/taberdoku"/>
+    <xhtml:link rel="alternate" hrefLang="eu" href="https://taber-games.lovable.app/eus/taberdoku"/>
+    <xhtml:link rel="alternate" hrefLang="es" href="https://taber-games.lovable.app/es/taberdoku"/>
+    <xhtml:link rel="alternate" hrefLang="en" href="https://taber-games.lovable.app/en/taberdoku"/>
   </url>
   <url>
     <loc>https://taber-games.lovable.app/en/taberdoku</loc>
-    <lastmod>2026-10-06</lastmod>
+    <lastmod>2026-11-25</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
-    <xhtml:link rel="alternate" hreflang="eu" href="https://taber-games.lovable.app/eus/taberdoku"/>
-    <xhtml:link rel="alternate" hreflang="es" href="https://taber-games.lovable.app/es/taberdoku"/>
-    <xhtml:link rel="alternate" hreflang="en" href="https://taber-games.lovable.app/en/taberdoku"/>
+    <xhtml:link rel="alternate" hrefLang="eu" href="https://taber-games.lovable.app/eus/taberdoku"/>
+    <xhtml:link rel="alternate" hrefLang="es" href="https://taber-games.lovable.app/es/taberdoku"/>
+    <xhtml:link rel="alternate" hrefLang="en" href="https://taber-games.lovable.app/en/taberdoku"/>
   </url>
   <url>
     <loc>https://taber-games.lovable.app/eus/taberdoku/murdoku</loc>
-    <lastmod>2026-10-06</lastmod>
+    <lastmod>2026-11-25</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.6</priority>
-    <xhtml:link rel="alternate" hreflang="eu" href="https://taber-games.lovable.app/eus/taberdoku/murdoku"/>
-    <xhtml:link rel="alternate" hreflang="es" href="https://taber-games.lovable.app/es/taberdoku/murdoku"/>
-    <xhtml:link rel="alternate" hreflang="en" href="https://taber-games.lovable.app/en/taberdoku/murdoku"/>
+    <xhtml:link rel="alternate" hrefLang="eu" href="https://taber-games.lovable.app/eus/taberdoku/murdoku"/>
+    <xhtml:link rel="alternate" hrefLang="es" href="https://taber-games.lovable.app/es/taberdoku/murdoku"/>
+    <xhtml:link rel="alternate" hrefLang="en" href="https://taber-games.lovable.app/en/taberdoku/murdoku"/>
   </url>
   <url>
     <loc>https://taber-games.lovable.app/es/taberdoku/murdoku</loc>
-    <lastmod>2026-10-06</lastmod>
+    <lastmod>2026-11-25</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.6</priority>
-    <xhtml:link rel="alternate" hreflang="eu" href="https://taber-games.lovable.app/eus/taberdoku/murdoku"/>
-    <xhtml:link rel="alternate" hreflang="es" href="https://taber-games.lovable.app/es/taberdoku/murdoku"/>
-    <xhtml:link rel="alternate" hreflang="en" href="https://taber-games.lovable.app/en/taberdoku/murdoku"/>
+    <xhtml:link rel="alternate" hrefLang="eu" href="https://taber-games.lovable.app/eus/taberdoku/murdoku"/>
+    <xhtml:link rel="alternate" hrefLang="es" href="https://taber-games.lovable.app/es/taberdoku/murdoku"/>
+    <xhtml:link rel="alternate" hrefLang="en" href="https://taber-games.lovable.app/en/taberdoku/murdoku"/>
   </url>
   <url>
     <loc>https://taber-games.lovable.app/en/taberdoku/murdoku</loc>
-    <lastmod>2026-10-06</lastmod>
+    <lastmod>2026-11-25</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.6</priority>
-    <xhtml:link rel="alternate" hreflang="eu" href="https://taber-games.lovable.app/eus/taberdoku/murdoku"/>
-    <xhtml:link rel="alternate" hreflang="es" href="https://taber-games.lovable.app/es/taberdoku/murdoku"/>
-    <xhtml:link rel="alternate" hreflang="en" href="https://taber-games.lovable.app/en/taberdoku/murdoku"/>
+    <xhtml:link rel="alternate" hrefLang="eu" href="https://taber-games.lovable.app/eus/taberdoku/murdoku"/>
+    <xhtml:link rel="alternate" hrefLang="es" href="https://taber-games.lovable.app/es/taberdoku/murdoku"/>
+    <xhtml:link rel="alternate" hrefLang="en" href="https://taber-games.lovable.app/en/taberdoku/murdoku"/>
+  </url>
+  <url>
+    <loc>https://taber-games.lovable.app/eus/taberdoku/murdoku/boards.create</loc>
+    <lastmod>2026-11-25</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.6</priority>
+    <xhtml:link rel="alternate" hrefLang="eu" href="https://taber-games.lovable.app/eus/taberdoku/murdoku/boards.create"/>
+    <xhtml:link rel="alternate" hrefLang="es" href="https://taber-games.lovable.app/es/taberdoku/murdoku/boards.create"/>
+    <xhtml:link rel="alternate" hrefLang="en" href="https://taber-games.lovable.app/en/taberdoku/murdoku/boards.create"/>
+  </url>
+  <url>
+    <loc>https://taber-games.lovable.app/es/taberdoku/murdoku/boards.create</loc>
+    <lastmod>2026-11-25</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.6</priority>
+    <xhtml:link rel="alternate" hrefLang="eu" href="https://taber-games.lovable.app/eus/taberdoku/murdoku/boards.create"/>
+    <xhtml:link rel="alternate" hrefLang="es" href="https://taber-games.lovable.app/es/taberdoku/murdoku/boards.create"/>
+    <xhtml:link rel="alternate" hrefLang="en" href="https://taber-games.lovable.app/en/taberdoku/murdoku/boards.create"/>
+  </url>
+  <url>
+    <loc>https://taber-games.lovable.app/en/taberdoku/murdoku/boards.create</loc>
+    <lastmod>2026-11-25</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.6</priority>
+    <xhtml:link rel="alternate" hrefLang="eu" href="https://taber-games.lovable.app/eus/taberdoku/murdoku/boards.create"/>
+    <xhtml:link rel="alternate" hrefLang="es" href="https://taber-games.lovable.app/es/taberdoku/murdoku/boards.create"/>
+    <xhtml:link rel="alternate" hrefLang="en" href="https://taber-games.lovable.app/en/taberdoku/murdoku/boards.create"/>
   </url>
   <url>
     <loc>https://taber-games.lovable.app/eus/taberdoku/star-battle</loc>
-    <lastmod>2026-10-06</lastmod>
+    <lastmod>2026-11-25</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.6</priority>
-    <xhtml:link rel="alternate" hreflang="eu" href="https://taber-games.lovable.app/eus/taberdoku/star-battle"/>
-    <xhtml:link rel="alternate" hreflang="es" href="https://taber-games.lovable.app/es/taberdoku/star-battle"/>
-    <xhtml:link rel="alternate" hreflang="en" href="https://taber-games.lovable.app/en/taberdoku/star-battle"/>
+    <xhtml:link rel="alternate" hrefLang="eu" href="https://taber-games.lovable.app/eus/taberdoku/star-battle"/>
+    <xhtml:link rel="alternate" hrefLang="es" href="https://taber-games.lovable.app/es/taberdoku/star-battle"/>
+    <xhtml:link rel="alternate" hrefLang="en" href="https://taber-games.lovable.app/en/taberdoku/star-battle"/>
   </url>
   <url>
     <loc>https://taber-games.lovable.app/es/taberdoku/star-battle</loc>
-    <lastmod>2026-10-06</lastmod>
+    <lastmod>2026-11-25</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.6</priority>
-    <xhtml:link rel="alternate" hreflang="eu" href="https://taber-games.lovable.app/eus/taberdoku/star-battle"/>
-    <xhtml:link rel="alternate" hreflang="es" href="https://taber-games.lovable.app/es/taberdoku/star-battle"/>
-    <xhtml:link rel="alternate" hreflang="en" href="https://taber-games.lovable.app/en/taberdoku/star-battle"/>
+    <xhtml:link rel="alternate" hrefLang="eu" href="https://taber-games.lovable.app/eus/taberdoku/star-battle"/>
+    <xhtml:link rel="alternate" hrefLang="es" href="https://taber-games.lovable.app/es/taberdoku/star-battle"/>
+    <xhtml:link rel="alternate" hrefLang="en" href="https://taber-games.lovable.app/en/taberdoku/star-battle"/>
   </url>
   <url>
     <loc>https://taber-games.lovable.app/en/taberdoku/star-battle</loc>
-    <lastmod>2026-10-06</lastmod>
+    <lastmod>2026-11-25</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.6</priority>
-    <xhtml:link rel="alternate" hreflang="eu" href="https://taber-games.lovable.app/eus/taberdoku/star-battle"/>
-    <xhtml:link rel="alternate" hreflang="es" href="https://taber-games.lovable.app/es/taberdoku/star-battle"/>
-    <xhtml:link rel="alternate" hreflang="en" href="https://taber-games.lovable.app/en/taberdoku/star-battle"/>
+    <xhtml:link rel="alternate" hrefLang="eu" href="https://taber-games.lovable.app/eus/taberdoku/star-battle"/>
+    <xhtml:link rel="alternate" hrefLang="es" href="https://taber-games.lovable.app/es/taberdoku/star-battle"/>
+    <xhtml:link rel="alternate" hrefLang="en" href="https://taber-games.lovable.app/en/taberdoku/star-battle"/>
   </url>
   <url>
     <loc>https://taber-games.lovable.app/eus/taberdoku/tabers-sudoku</loc>
-    <lastmod>2026-10-06</lastmod>
+    <lastmod>2026-11-25</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.6</priority>
-    <xhtml:link rel="alternate" hreflang="eu" href="https://taber-games.lovable.app/eus/taberdoku/tabers-sudoku"/>
-    <xhtml:link rel="alternate" hreflang="es" href="https://taber-games.lovable.app/es/taberdoku/tabers-sudoku"/>
-    <xhtml:link rel="alternate" hreflang="en" href="https://taber-games.lovable.app/en/taberdoku/tabers-sudoku"/>
+    <xhtml:link rel="alternate" hrefLang="eu" href="https://taber-games.lovable.app/eus/taberdoku/tabers-sudoku"/>
+    <xhtml:link rel="alternate" hrefLang="es" href="https://taber-games.lovable.app/es/taberdoku/tabers-sudoku"/>
+    <xhtml:link rel="alternate" hrefLang="en" href="https://taber-games.lovable.app/en/taberdoku/tabers-sudoku"/>
   </url>
   <url>
     <loc>https://taber-games.lovable.app/es/taberdoku/tabers-sudoku</loc>
-    <lastmod>2026-10-06</lastmod>
+    <lastmod>2026-11-25</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.6</priority>
-    <xhtml:link rel="alternate" hreflang="eu" href="https://taber-games.lovable.app/eus/taberdoku/tabers-sudoku"/>
-    <xhtml:link rel="alternate" hreflang="es" href="https://taber-games.lovable.app/es/taberdoku/tabers-sudoku"/>
-    <xhtml:link rel="alternate" hreflang="en" href="https://taber-games.lovable.app/en/taberdoku/tabers-sudoku"/>
+    <xhtml:link rel="alternate" hrefLang="eu" href="https://taber-games.lovable.app/eus/taberdoku/tabers-sudoku"/>
+    <xhtml:link rel="alternate" hrefLang="es" href="https://taber-games.lovable.app/es/taberdoku/tabers-sudoku"/>
+    <xhtml:link rel="alternate" hrefLang="en" href="https://taber-games.lovable.app/en/taberdoku/tabers-sudoku"/>
   </url>
   <url>
     <loc>https://taber-games.lovable.app/en/taberdoku/tabers-sudoku</loc>
-    <lastmod>2026-10-06</lastmod>
+    <lastmod>2026-11-25</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.6</priority>
-    <xhtml:link rel="alternate" hreflang="eu" href="https://taber-games.lovable.app/eus/taberdoku/tabers-sudoku"/>
-    <xhtml:link rel="alternate" hreflang="es" href="https://taber-games.lovable.app/es/taberdoku/tabers-sudoku"/>
-    <xhtml:link rel="alternate" hreflang="en" href="https://taber-games.lovable.app/en/taberdoku/tabers-sudoku"/>
+    <xhtml:link rel="alternate" hrefLang="eu" href="https://taber-games.lovable.app/eus/taberdoku/tabers-sudoku"/>
+    <xhtml:link rel="alternate" hrefLang="es" href="https://taber-games.lovable.app/es/taberdoku/tabers-sudoku"/>
+    <xhtml:link rel="alternate" hrefLang="en" href="https://taber-games.lovable.app/en/taberdoku/tabers-sudoku"/>
+  </url>
+  <url>
+    <loc>https://taber-games.lovable.app/eus/tabernicle-cubicle</loc>
+    <lastmod>2026-11-25</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+    <xhtml:link rel="alternate" hrefLang="eu" href="https://taber-games.lovable.app/eus/tabernicle-cubicle"/>
+    <xhtml:link rel="alternate" hrefLang="es" href="https://taber-games.lovable.app/es/tabernicle-cubicle"/>
+    <xhtml:link rel="alternate" hrefLang="en" href="https://taber-games.lovable.app/en/tabernicle-cubicle"/>
+  </url>
+  <url>
+    <loc>https://taber-games.lovable.app/es/tabernicle-cubicle</loc>
+    <lastmod>2026-11-25</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+    <xhtml:link rel="alternate" hrefLang="eu" href="https://taber-games.lovable.app/eus/tabernicle-cubicle"/>
+    <xhtml:link rel="alternate" hrefLang="es" href="https://taber-games.lovable.app/es/tabernicle-cubicle"/>
+    <xhtml:link rel="alternate" hrefLang="en" href="https://taber-games.lovable.app/en/tabernicle-cubicle"/>
+  </url>
+  <url>
+    <loc>https://taber-games.lovable.app/en/tabernicle-cubicle</loc>
+    <lastmod>2026-11-25</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+    <xhtml:link rel="alternate" hrefLang="eu" href="https://taber-games.lovable.app/eus/tabernicle-cubicle"/>
+    <xhtml:link rel="alternate" hrefLang="es" href="https://taber-games.lovable.app/es/tabernicle-cubicle"/>
+    <xhtml:link rel="alternate" hrefLang="en" href="https://taber-games.lovable.app/en/tabernicle-cubicle"/>
   </url>
   <url>
     <loc>https://taber-games.lovable.app/eus/the-taber-square</loc>
-    <lastmod>2026-08-26</lastmod>
+    <lastmod>2026-11-25</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
-    <xhtml:link rel="alternate" hreflang="eu" href="https://taber-games.lovable.app/eus/the-taber-square"/>
-    <xhtml:link rel="alternate" hreflang="es" href="https://taber-games.lovable.app/es/the-taber-square"/>
-    <xhtml:link rel="alternate" hreflang="en" href="https://taber-games.lovable.app/en/the-taber-square"/>
+    <xhtml:link rel="alternate" hrefLang="eu" href="https://taber-games.lovable.app/eus/the-taber-square"/>
+    <xhtml:link rel="alternate" hrefLang="es" href="https://taber-games.lovable.app/es/the-taber-square"/>
+    <xhtml:link rel="alternate" hrefLang="en" href="https://taber-games.lovable.app/en/the-taber-square"/>
   </url>
   <url>
     <loc>https://taber-games.lovable.app/es/the-taber-square</loc>
-    <lastmod>2026-08-26</lastmod>
+    <lastmod>2026-11-25</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
-    <xhtml:link rel="alternate" hreflang="eu" href="https://taber-games.lovable.app/eus/the-taber-square"/>
-    <xhtml:link rel="alternate" hreflang="es" href="https://taber-games.lovable.app/es/the-taber-square"/>
-    <xhtml:link rel="alternate" hreflang="en" href="https://taber-games.lovable.app/en/the-taber-square"/>
+    <xhtml:link rel="alternate" hrefLang="eu" href="https://taber-games.lovable.app/eus/the-taber-square"/>
+    <xhtml:link rel="alternate" hrefLang="es" href="https://taber-games.lovable.app/es/the-taber-square"/>
+    <xhtml:link rel="alternate" hrefLang="en" href="https://taber-games.lovable.app/en/the-taber-square"/>
   </url>
   <url>
     <loc>https://taber-games.lovable.app/en/the-taber-square</loc>
-    <lastmod>2026-08-26</lastmod>
+    <lastmod>2026-11-25</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
-    <xhtml:link rel="alternate" hreflang="eu" href="https://taber-games.lovable.app/eus/the-taber-square"/>
-    <xhtml:link rel="alternate" hreflang="es" href="https://taber-games.lovable.app/es/the-taber-square"/>
-    <xhtml:link rel="alternate" hreflang="en" href="https://taber-games.lovable.app/en/the-taber-square"/>
+    <xhtml:link rel="alternate" hrefLang="eu" href="https://taber-games.lovable.app/eus/the-taber-square"/>
+    <xhtml:link rel="alternate" hrefLang="es" href="https://taber-games.lovable.app/es/the-taber-square"/>
+    <xhtml:link rel="alternate" hrefLang="en" href="https://taber-games.lovable.app/en/the-taber-square"/>
   </url>
   <url>
     <loc>https://taber-games.lovable.app/eus/the-tabers-star</loc>
-    <lastmod>2026-08-26</lastmod>
+    <lastmod>2026-11-25</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
-    <xhtml:link rel="alternate" hreflang="eu" href="https://taber-games.lovable.app/eus/the-tabers-star"/>
-    <xhtml:link rel="alternate" hreflang="es" href="https://taber-games.lovable.app/es/the-tabers-star"/>
-    <xhtml:link rel="alternate" hreflang="en" href="https://taber-games.lovable.app/en/the-tabers-star"/>
+    <xhtml:link rel="alternate" hrefLang="eu" href="https://taber-games.lovable.app/eus/the-tabers-star"/>
+    <xhtml:link rel="alternate" hrefLang="es" href="https://taber-games.lovable.app/es/the-tabers-star"/>
+    <xhtml:link rel="alternate" hrefLang="en" href="https://taber-games.lovable.app/en/the-tabers-star"/>
   </url>
   <url>
     <loc>https://taber-games.lovable.app/es/the-tabers-star</loc>
-    <lastmod>2026-08-26</lastmod>
+    <lastmod>2026-11-25</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
-    <xhtml:link rel="alternate" hreflang="eu" href="https://taber-games.lovable.app/eus/the-tabers-star"/>
-    <xhtml:link rel="alternate" hreflang="es" href="https://taber-games.lovable.app/es/the-tabers-star"/>
-    <xhtml:link rel="alternate" hreflang="en" href="https://taber-games.lovable.app/en/the-tabers-star"/>
+    <xhtml:link rel="alternate" hrefLang="eu" href="https://taber-games.lovable.app/eus/the-tabers-star"/>
+    <xhtml:link rel="alternate" hrefLang="es" href="https://taber-games.lovable.app/es/the-tabers-star"/>
+    <xhtml:link rel="alternate" hrefLang="en" href="https://taber-games.lovable.app/en/the-tabers-star"/>
   </url>
   <url>
     <loc>https://taber-games.lovable.app/en/the-tabers-star</loc>
-    <lastmod>2026-08-26</lastmod>
+    <lastmod>2026-11-25</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
-    <xhtml:link rel="alternate" hreflang="eu" href="https://taber-games.lovable.app/eus/the-tabers-star"/>
-    <xhtml:link rel="alternate" hreflang="es" href="https://taber-games.lovable.app/es/the-tabers-star"/>
-    <xhtml:link rel="alternate" hreflang="en" href="https://taber-games.lovable.app/en/the-tabers-star"/>
+    <xhtml:link rel="alternate" hrefLang="eu" href="https://taber-games.lovable.app/eus/the-tabers-star"/>
+    <xhtml:link rel="alternate" hrefLang="es" href="https://taber-games.lovable.app/es/the-tabers-star"/>
+    <xhtml:link rel="alternate" hrefLang="en" href="https://taber-games.lovable.app/en/the-tabers-star"/>
   </url>
 </urlset>

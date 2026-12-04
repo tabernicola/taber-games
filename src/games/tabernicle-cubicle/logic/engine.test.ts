@@ -524,8 +524,8 @@ describe("Tabernicle Cubicle Engine", () => {
     }
 
     expect(state.hammers[0]?.rotationAnimation).toBeUndefined();
-    expect(state.hammers[0]?.rotation).toBe(90);
-    expect(state.blocks[0]?.slideDir).toBe("down");
+    expect(state.hammers[0]?.rotation).toBe(0);
+    expect(state.blocks[0]?.slideDir).toBe("left");
     expect(state.blocks[0]?.sliding).toBe(true);
   });
 
@@ -578,11 +578,11 @@ describe("Tabernicle Cubicle Engine", () => {
     }
 
     expect(state.hammers[0]?.rotationAnimation).toBeUndefined();
-    expect(state.hammers[0]?.rotation).toBe(180);
+    expect(state.hammers[0]?.rotation).toBe(90);
     expect(state.blocks.find((block) => block.id === "hammer-test-block")?.sliding).toBe(false);
     expect(state.blocks.find((block) => block.id === "hammer-test-block")?.slideDir).toBeNull();
     expect(state.blocks.find((block) => block.id === "hammer-interrupting-block")?.slideDir).toBe(
-      "right",
+      "down",
     );
   });
 
@@ -625,8 +625,8 @@ describe("Tabernicle Cubicle Engine", () => {
     }
 
     expect(state.hammers[0]?.rotationAnimation).toBeUndefined();
-    expect(state.hammers[0]?.rotation).toBe(270);
-    expect(state.blocks[0]?.slideDir).toBe("up");
+    expect(state.hammers[0]?.rotation).toBe(180);
+    expect(state.blocks[0]?.slideDir).toBe("right");
     expect(state.blocks[0]?.sliding).toBe(true);
   });
 
@@ -638,9 +638,9 @@ describe("Tabernicle Cubicle Engine", () => {
       {
         id: "hammer-handle-block",
         x: hammer.centerX,
-        y: hammer.centerY - 0.6,
+        y: hammer.centerY - 2,
         tileX: hammer.centerX,
-        tileY: hammer.centerY - 1,
+        tileY: hammer.centerY - 2,
         sliding: true,
         slideDir: "down",
         speed: 8.5,
@@ -649,13 +649,11 @@ describe("Tabernicle Cubicle Engine", () => {
     state.creatures = [];
     state.volcanoes = [];
 
-    for (let i = 0; i < 10 && state.blocks.length > 0; i++) {
-      state = stepGame(state, 0.05, {
-        direction: null,
-        firePressed: false,
-        clubPressed: false,
-      });
-    }
+    state = stepGame(state, 0.3, {
+      direction: null,
+      firePressed: false,
+      clubPressed: false,
+    });
 
     expect(state.blocks).toHaveLength(0);
     expect(state.hammers[0]?.rotationAnimation).toBeUndefined();

@@ -10,7 +10,7 @@
  *  - Pure redirects are never listed: the language-prefixed URL is the one in
  *    the sitemap, the short alias only bounces the visitor.
  *  - `/$lang/...` is expanded into one URL per supported language, each one
- *    carrying the full `hreflang` cluster.
+ *    carrying the full `hrefLang` cluster.
  *  - `lastmod` comes from the last commit that touched the route file, falling
  *    back to its modification date when git is unavailable.
  *
@@ -62,8 +62,8 @@ function readLanguages() {
     );
   }
   // Both lists are declared in the same order, so index i pairs slug i with
-  // hreflang code i (the Basque slug "eus" is the hreflang "eu").
-  return slugs.map((slug, index) => ({ slug, hreflang: langs[index] }));
+  // hrefLang code i (the Basque slug "eus" is the hrefLang "eu").
+  return slugs.map((slug, index) => ({ slug, hrefLang: langs[index] }));
 }
 
 function extractStringList(source, pattern) {
@@ -185,9 +185,9 @@ function buildSitemap(paths, languages) {
   const urls = paths
     .flatMap(({ template, file }) =>
       expandLangs(template, languages).map((path) => {
-        const alternates = languages.map(({ slug, hreflang }) => {
+        const alternates = languages.map(({ slug, hrefLang }) => {
           const href = `${SITE_URL}${template.replaceAll(LANG_PARAM, slug)}`;
-          return `    <xhtml:link rel="alternate" hreflang="${hreflang}" href="${escapeXml(href)}"/>`;
+          return `    <xhtml:link rel="alternate" hrefLang="${hrefLang}" href="${escapeXml(href)}"/>`;
         });
         return [
           `  <url>`,
@@ -259,7 +259,7 @@ function main() {
   console.log(`Sitemap written to ${relative(ROOT, OUTPUT)}`);
   console.log(`  base URL    ${SITE_URL}`);
   console.log(
-    `  languages   ${languages.map(({ slug, hreflang }) => `${slug} (${hreflang})`).join(", ")}`,
+    `  languages   ${languages.map(({ slug, hrefLang }) => `${slug} (${hrefLang})`).join(", ")}`,
   );
   console.log(`  paths       ${paths.length}`);
   console.log(`  urls        ${generatedUrls}`);

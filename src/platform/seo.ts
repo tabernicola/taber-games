@@ -1,18 +1,18 @@
 import { coreTranslations } from "@/platform/i18n";
 import type { Lang, LangSlug } from "@/platform/i18n/engine";
 
-/** Canonical URL base (used for canonical + hreflang alternates). */
+/** Canonical URL base (used for canonical + hrefLang alternates). */
 const SITE_URL = "https://taber-games.lovable.app";
 
-/** Build canonical (Spanish) + hreflang alternate links for a page path. */
+/** Build canonical (Spanish) + hrefLang alternate links for a page path. */
 export function seoLinks({ lang, path }: { lang: LangSlug; path: string }) {
-  const links: { rel: string; href: string; hreflang?: string }[] = [
+  const links: { rel: string; href: string; hrefLang?: string }[] = [
     { rel: "canonical", href: `${SITE_URL}/es${path}` },
   ];
   for (const slug of ["eus", "es", "en"] as const) {
     links.push({
       rel: "alternate",
-      hreflang: slug === "eus" ? "eu" : slug,
+      hrefLang: slug === "eus" ? "eu" : slug,
       href: `${SITE_URL}/${slug}${path}`,
     });
   }
