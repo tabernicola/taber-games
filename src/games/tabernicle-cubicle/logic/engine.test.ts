@@ -129,6 +129,35 @@ describe("Tabernicle Cubicle Engine", () => {
     ).toBe(false);
   });
 
+  it("keeps terrain under starting objects when initializing layered levels", () => {
+    const terrainMap = Array.from({ length: 8 }, (_, y) =>
+      Array.from({ length: 8 }, (_, x) =>
+        x === 0 || x === 7 || y === 0 || y === 7 ? "#" : ".",
+      ).join(""),
+    );
+    const elements = Array.from({ length: 8 }, () => Array.from({ length: 8 }, () => "."));
+    terrainMap[1] = `${terrainMap[1]!.slice(0, 1)}S${terrainMap[1]!.slice(2)}`;
+    terrainMap[2] = `${terrainMap[2]!.slice(0, 1)}~${terrainMap[2]!.slice(2)}`;
+    elements[1]![1] = "P";
+    elements[2]![1] = "E";
+    const level = {
+      ...LEVELS[0]!,
+      columns: 8,
+      rows: 8,
+      map: terrainMap,
+      terrainMap,
+      elementsMap: elements.map((row) => row.join("")),
+    };
+
+    const state = initLevel(0, 3, 0, [level]);
+
+    expect(state.player.tileX).toBe(1);
+    expect(state.player.tileY).toBe(1);
+    expect(state.grid[1]?.[1]).toBe("rough");
+    expect(state.eggs[0]).toMatchObject({ x: 1, y: 2 });
+    expect(state.grid[2]?.[1]).toBe("lava");
+  });
+
   it("initializes a complete hammer footprint from the editor map", () => {
     const hammerMap = Array.from({ length: 8 }, (_, y) =>
       Array.from({ length: 8 }, (_, x) =>

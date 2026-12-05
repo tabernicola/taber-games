@@ -25,12 +25,15 @@ import {
   useTabernicleLevels,
   validateLevelDef,
 } from "../logic/levelStore";
+import { composeLegacyMap, getLevelElementsMap, getLevelTerrainMap } from "../logic/levelMaps";
 import { isTabernicleVisualStyleId, TABERNICLE_VISUAL_STYLES } from "../logic/visualStyles";
 import { LevelEditorGrid } from "./LevelEditorGrid";
 
 function cloneLevel(lvl: LevelDef): LevelDef {
   const columns = lvl.columns ?? GRID_COLS;
   const rows = lvl.rows ?? GRID_ROWS;
+  const terrainMap = getLevelTerrainMap(lvl, columns, rows);
+  const elementsMap = getLevelElementsMap(lvl, columns, rows);
   return {
     ...lvl,
     name: { ...lvl.name },
@@ -42,17 +45,10 @@ function cloneLevel(lvl: LevelDef): LevelDef {
     timeLimitSeconds: lvl.timeLimitSeconds ?? DEFAULT_LEVEL_TIME_LIMIT_SECONDS,
     columns,
     rows,
-    map: resizeMap(lvl.map, columns, rows),
+    terrainMap,
+    elementsMap,
+    map: composeLegacyMap(terrainMap, elementsMap),
   };
-}
-
-/**
- * Resizes a map while preserving every tile that remains within its new bounds.
- */
-function resizeMap(map: string[], columns: number, rows: number): string[] {
-  return Array.from({ length: rows }, (_, row) =>
-    (map[row] ?? "").padEnd(columns, ".").slice(0, columns),
-  );
 }
 
 /**
@@ -126,7 +122,7 @@ export function LevelEditor({ lang }: LevelEditorProps) {
     setIsNewDraft(true);
   };
   /**
-   * Updates one dimension and resizes the draft map while preserving existing tiles.
+   * Updates one dimension and resizes both layers while preserving in-bounds tiles.
    */
   const updateDimension = (key: "columns" | "rows", value: number) => {
     const min = key === "columns" ? MIN_GRID_COLS : MIN_GRID_ROWS;
@@ -135,11 +131,15 @@ export function LevelEditor({ lang }: LevelEditorProps) {
     setDraft((current) => {
       const columns = key === "columns" ? dimension : (current.columns ?? GRID_COLS);
       const rows = key === "rows" ? dimension : (current.rows ?? GRID_ROWS);
+      const terrainMap = getLevelTerrainMap(current, columns, rows);
+      const elementsMap = getLevelElementsMap(current, columns, rows);
       return {
         ...current,
         columns,
         rows,
-        map: resizeMap(current.map, columns, rows),
+        terrainMap,
+        elementsMap,
+        map: composeLegacyMap(terrainMap, elementsMap),
       };
     });
   };
@@ -297,12 +297,26 @@ export function LevelEditor({ lang }: LevelEditorProps) {
         </label>
 
         <LevelEditorGrid
-          map={draft.map}
+          terrainMap={draft.terrainMap ?? []}
+          elementsMap={draft.elementsMap ?? []}
           columns={draft.columns ?? GRID_COLS}
           rows={draft.rows ?? GRID_ROWS}
           selectedTool={selectedTool}
           onSelectTool={setSelectedTool}
-          onChangeMap={(nextMap) => setDraft((prev) => ({ ...prev, map: nextMap }))}
+          onChangeTerrainMap={(terrainMap) =>
+            setDraft((prev) => ({
+              ...prev,
+              terrainMap,
+              map: composeLegacyMap(terrainMap, prev.elementsMap ?? []),
+            }))
+          }
+          onChangeElementsMap={(elementsMap) =>
+            setDraft((prev) => ({
+              ...prev,
+              elementsMap,
+              map: composeLegacyMap(prev.terrainMap ?? [], elementsMap),
+            }))
+          }
         />
 
         <div className="grid gap-4 rounded-xl border border-border bg-card p-4 sm:grid-cols-3">

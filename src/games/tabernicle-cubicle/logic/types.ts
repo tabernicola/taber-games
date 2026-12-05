@@ -152,7 +152,10 @@ export interface LevelDef {
     en: string;
     eu: string;
   };
+  /** Legacy combined layer; terrainMap and elementsMap take precedence when present. */
   map: string[];
+  terrainMap?: string[];
+  elementsMap?: string[];
   columns?: number;
   rows?: number;
   maxCreatures: number;

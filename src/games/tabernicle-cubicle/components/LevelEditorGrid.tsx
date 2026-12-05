@@ -10,10 +10,20 @@ interface TileTool {
   cellClass: string;
 }
 
-const TILE_TOOLS: TileTool[] = [
+const TERRAIN_TOOLS: TileTool[] = [
   { char: "#", label: "Muro", symbol: "🧱", cellClass: "bg-stone-700 text-stone-200" },
   { char: ".", label: "Suelo", symbol: "·", cellClass: "bg-amber-950/40 text-stone-500" },
   { char: "~", label: "Lava", symbol: "🔥", cellClass: "bg-orange-600/80 text-yellow-100" },
+  { char: "S", label: "Suelo rocoso", symbol: "🧊", cellClass: "bg-stone-600 text-stone-200" },
+];
+const LEGACY_SPRING_TOOL: TileTool = {
+  char: "M",
+  label: "Muelle",
+  symbol: "🌀",
+  cellClass: "bg-yellow-800 text-yellow-100",
+};
+const ELEMENT_TOOLS: TileTool[] = [
+  { char: ".", label: "Borrar elemento", symbol: "⌫", cellClass: "bg-stone-800 text-stone-300" },
   { char: "V", label: "Volcán", symbol: "🌋", cellClass: "bg-red-800 text-amber-200" },
   { char: "P", label: "Taber", symbol: "🧔", cellClass: "bg-amber-500 text-stone-950" },
   { char: "E", label: "Huevo", symbol: "🥚", cellClass: "bg-cyan-700 text-cyan-100" },
@@ -27,25 +37,23 @@ const TILE_TOOLS: TileTool[] = [
   { char: "I", label: "Martillo →", symbol: "🔨", cellClass: "bg-orange-800 text-orange-100" },
   { char: "J", label: "Martillo ↓", symbol: "🔨", cellClass: "bg-orange-800 text-orange-100" },
   { char: "K", label: "Martillo ←", symbol: "🔨", cellClass: "bg-orange-800 text-orange-100" },
-  { char: "S", label: "Suelo rocoso", symbol: "🧊", cellClass: "bg-stone-600 text-stone-200" },
   { char: "O", label: "Montículo", symbol: "⛰️", cellClass: "bg-emerald-800 text-emerald-100" },
+  LEGACY_SPRING_TOOL,
 ];
-
-const LEGACY_SPRING_TOOL: TileTool = {
-  char: "M",
-  label: "Muelle",
-  symbol: "🌀",
-  cellClass: "bg-yellow-800 text-yellow-100",
-};
-const TOOL_BY_CHAR = new Map([...TILE_TOOLS, LEGACY_SPRING_TOOL].map((t) => [t.char, t]));
+const TERRAIN_TOOL_BY_CHAR = new Map(TERRAIN_TOOLS.map((tool) => [tool.char, tool]));
+const ELEMENT_TOOL_BY_CHAR = new Map(ELEMENT_TOOLS.map((tool) => [tool.char, tool]));
 interface LevelEditorGridProps {
-  map: string[];
+  terrainMap: string[];
+  elementsMap: string[];
   columns: number;
   rows: number;
   selectedTool: string;
   onSelectTool: (char: string) => void;
-  onChangeMap: (nextMap: string[]) => void;
+  onChangeTerrainMap: (nextMap: string[]) => void;
+  onChangeElementsMap: (nextMap: string[]) => void;
 }
+
+type EditorLayer = "terrain" | "elements";
 
 /**
  * Replaces one cell while keeping map rows at the configured width.
@@ -86,7 +94,9 @@ function paintCell(
   const isHammerAt = (centerX: number, centerY: number) =>
     Array.from({ length: 3 }, (_, dy) =>
       Array.from({ length: 3 }, (_, dx) =>
-        HAMMER_MARKERS.includes(cells[centerY - 1 + dy]?.[centerX - 1 + dx] as (typeof HAMMER_MARKERS)[number]),
+        HAMMER_MARKERS.includes(
+          cells[centerY - 1 + dy]?.[centerX - 1 + dx] as (typeof HAMMER_MARKERS)[number],
+        ),
       ),
     ).every((rowCells) => rowCells.every(Boolean));
   const clearHammerAt = (x: number, y: number) => {
@@ -100,7 +110,10 @@ function paintCell(
         }
       }
     }
-    if (!clearedHammer && HAMMER_MARKERS.includes(cells[y]?.[x] as (typeof HAMMER_MARKERS)[number])) {
+    if (
+      !clearedHammer &&
+      HAMMER_MARKERS.includes(cells[y]?.[x] as (typeof HAMMER_MARKERS)[number])
+    ) {
       cells[y]![x] = ".";
     }
   };
@@ -159,37 +172,69 @@ function paintCell(
 }
 
 /**
- * Returns the map character displayed in a tile, including a spring's mechanism tile.
+ * Paints a terrain tile without changing the independent element layer.
  */
-function getDisplayChar(map: string[], row: number, col: number, columns: number): string {
-  const directChar = (map[row] ?? "").padEnd(columns, ".")[col] ?? ".";
+function paintTerrainCell(
+  map: string[],
+  row: number,
+  col: number,
+  char: string,
+  columns: number,
+  rows: number,
+): string[] {
+  const cells = Array.from({ length: rows }, (_, r) =>
+    (map[r] ?? "").padEnd(columns, ".").slice(0, columns).split(""),
+  );
+  cells[row]![col] = char;
+  return cells.map((cellsRow) => cellsRow.join(""));
+}
+
+/**
+ * Returns the visible character, preferring objects and their spring mechanisms over terrain.
+ */
+function getDisplayChar(
+  terrainMap: string[],
+  elementsMap: string[],
+  row: number,
+  col: number,
+  columns: number,
+): string {
+  const directChar = (elementsMap[row] ?? "").padEnd(columns, ".")[col] ?? ".";
   if (directChar !== ".") return directChar;
   for (const marker of SPRING_MARKERS) {
     const delta = getSpringMarkerDelta(marker);
     if (!delta) continue;
     const baseX = col - delta.x;
     const baseY = row - delta.y;
-    if ((map[baseY] ?? "").padEnd(columns, ".")[baseX] === marker) return marker;
+    if ((elementsMap[baseY] ?? "").padEnd(columns, ".")[baseX] === marker) return marker;
   }
-  return directChar;
+  return (terrainMap[row] ?? "").padEnd(columns, ".")[col] ?? ".";
 }
 
 /**
  * Interactive tile palette and configurable grid for editing Tabernicle Cubicle maps.
  */
 export function LevelEditorGrid({
-  map,
+  terrainMap,
+  elementsMap,
   columns,
   rows,
   selectedTool,
   onSelectTool,
-  onChangeMap,
+  onChangeTerrainMap,
+  onChangeElementsMap,
 }: LevelEditorGridProps) {
   const [painting, setPainting] = useState(false);
+  const [activeLayer, setActiveLayer] = useState<EditorLayer>("terrain");
 
   const applyAt = (row: number, col: number) => {
-    onChangeMap(paintCell(map, row, col, selectedTool, columns, rows));
+    if (activeLayer === "terrain") {
+      onChangeTerrainMap(paintTerrainCell(terrainMap, row, col, selectedTool, columns, rows));
+    } else {
+      onChangeElementsMap(paintCell(elementsMap, row, col, selectedTool, columns, rows));
+    }
   };
+  const tools = activeLayer === "terrain" ? TERRAIN_TOOLS : ELEMENT_TOOLS;
 
   return (
     <div
@@ -197,8 +242,35 @@ export function LevelEditorGrid({
       onPointerUp={() => setPainting(false)}
       onPointerLeave={() => setPainting(false)}
     >
-      <div className="flex flex-wrap gap-1.5" role="toolbar" aria-label="Herramientas de mapa">
-        {TILE_TOOLS.map((tool) => {
+      <div className="flex gap-2" role="tablist" aria-label="Capas del nivel">
+        {(["terrain", "elements"] as const).map((layer) => (
+          <button
+            key={layer}
+            type="button"
+            role="tab"
+            aria-selected={activeLayer === layer}
+            onClick={() => {
+              setActiveLayer(layer);
+              onSelectTool(layer === "terrain" ? "#" : ".");
+            }}
+            className={`rounded-md border px-3 py-1.5 text-xs font-semibold ${
+              activeLayer === layer
+                ? "border-primary bg-primary text-primary-foreground"
+                : "border-border bg-card text-foreground hover:border-primary"
+            }`}
+          >
+            {layer === "terrain" ? "1. Terreno" : "2. Elementos"}
+          </button>
+        ))}
+      </div>
+      <div
+        className="flex flex-wrap gap-1.5"
+        role="toolbar"
+        aria-label={
+          activeLayer === "terrain" ? "Herramientas de terreno" : "Herramientas de elementos"
+        }
+      >
+        {tools.map((tool) => {
           const active = selectedTool === tool.char;
           return (
             <button
@@ -228,13 +300,19 @@ export function LevelEditorGrid({
         >
           {Array.from({ length: rows }).map((_, r) => {
             return Array.from({ length: columns }).map((__, c) => {
-              const ch = getDisplayChar(map, r, c, columns);
-              const tool = TOOL_BY_CHAR.get(ch) ?? TILE_TOOLS[1]!;
+              const elementChar = getDisplayChar(elementsMap, elementsMap, r, c, columns);
+              const terrainChar = (terrainMap[r] ?? "").padEnd(columns, ".")[c] ?? ".";
+              const terrainTool = TERRAIN_TOOL_BY_CHAR.get(terrainChar) ?? TERRAIN_TOOLS[1]!;
+              const elementTool =
+                elementChar === "." ? undefined : ELEMENT_TOOL_BY_CHAR.get(elementChar);
+              const cellLabel = elementTool
+                ? `${terrainTool.label}, ${elementTool.label}`
+                : terrainTool.label;
               return (
                 <button
                   key={`${r}-${c}`}
                   type="button"
-                  aria-label={`Fila ${r + 1}, columna ${c + 1}: ${tool.label}`}
+                  aria-label={`Fila ${r + 1}, columna ${c + 1}: ${cellLabel}`}
                   onPointerDown={(e) => {
                     e.preventDefault();
                     setPainting(true);
@@ -243,15 +321,22 @@ export function LevelEditorGrid({
                   onPointerEnter={() => {
                     if (
                       painting &&
+                      activeLayer === "elements" &&
                       !HAMMER_MARKERS.includes(selectedTool as (typeof HAMMER_MARKERS)[number]) &&
                       !SPRING_MARKERS.some((marker) => marker === selectedTool)
                     ) {
                       applyAt(r, c);
                     }
                   }}
-                  className={`flex aspect-square items-center justify-center rounded-sm text-xs leading-none transition-transform hover:scale-105 ${tool.cellClass}`}
+                  className={`flex aspect-square items-center justify-center rounded-sm text-xs leading-none transition-transform hover:scale-105 ${terrainTool.cellClass}`}
                 >
-                  {tool.symbol}
+                  {elementTool ? (
+                    <span className={`rounded px-0.5 ${elementTool.cellClass}`}>
+                      {elementTool.symbol}
+                    </span>
+                  ) : (
+                    terrainTool.symbol
+                  )}
                 </button>
               );
             });

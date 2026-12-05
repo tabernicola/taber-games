@@ -15,7 +15,27 @@ import {
 } from "./types";
 import { getSpringMarkerDelta } from "./springs";
 import { isTabernicleVisualStyleId, TABERNICLE_VISUAL_STYLES } from "./visualStyles";
+import { composeLegacyMap, getLevelElementsMap, getLevelTerrainMap } from "./levelMaps";
 
+export const ALLOWED_TERRAIN_CHARS = new Set(["#", ".", "~", "S"]);
+export const ALLOWED_ELEMENT_CHARS = new Set([
+  ".",
+  "V",
+  "P",
+  "E",
+  "B",
+  "C",
+  "M",
+  "R",
+  "L",
+  "U",
+  "D",
+  "H",
+  "I",
+  "J",
+  "K",
+  "O",
+]);
 export const ALLOWED_MAP_CHARS = new Set([
   "#",
   ".",
@@ -79,38 +99,61 @@ export function validateLevelDef(def: LevelDef): string[] {
   if (!Number.isInteger(columns) || columns < MIN_GRID_COLS || columns > MAX_GRID_COLS) {
     errors.push(`El ancho debe estar entre ${MIN_GRID_COLS} y ${MAX_GRID_COLS} columnas.`);
   }
-  if (def.map.length !== rows) {
+  const acceptsLegacyShortRows =
+    !def.terrainMap && !def.elementsMap && def.columns === undefined && def.rows === undefined;
+  const terrainMap = getLevelTerrainMap(def, columns, rows);
+  const elementsMap = getLevelElementsMap(def, columns, rows);
+  if (!def.terrainMap && !def.elementsMap) {
+    def.map.forEach((row, r) =>
+      [...row].forEach((char, c) => {
+        if (!ALLOWED_MAP_CHARS.has(char)) {
+          errors.push(`Carácter no válido "${char}" en (${r + 1}, ${c + 1}).`);
+        }
+      }),
+    );
+  }
+  validateLayerShape(
+    def.terrainMap ?? def.map,
+    rows,
+    columns,
+    acceptsLegacyShortRows,
+    "terreno",
+    errors,
+  );
+  if (def.elementsMap) {
+    validateLayerShape(def.elementsMap, rows, columns, false, "elementos", errors);
+  } else if (def.map.length !== rows) {
     errors.push(`El mapa debe tener exactamente ${rows} filas.`);
-    return errors;
   }
 
-  const acceptsLegacyShortRows = def.columns === undefined && def.rows === undefined;
   let players = 0;
   let eggs = 0;
   const hammerCells: { x: number; y: number }[] = [];
   for (let r = 0; r < rows; r++) {
-    const row = def.map[r] ?? "";
-    if (row.length > columns || (!acceptsLegacyShortRows && row.length !== columns)) {
-      errors.push(`La fila ${r + 1} debe tener ${columns} columnas.`);
-      continue;
-    }
     for (let c = 0; c < columns; c++) {
-      const ch = row[c] ?? ".";
-      if (!ALLOWED_MAP_CHARS.has(ch)) {
-        errors.push(`Carácter no válido "${ch}" en (${r + 1}, ${c + 1}).`);
-      } else if (ch === "P") {
+      const terrainChar = terrainMap[r]?.[c] ?? ".";
+      const elementChar = elementsMap[r]?.[c] ?? ".";
+      if (!ALLOWED_TERRAIN_CHARS.has(terrainChar)) {
+        errors.push(`Terreno no válido "${terrainChar}" en (${r + 1}, ${c + 1}).`);
+      }
+      if (!ALLOWED_ELEMENT_CHARS.has(elementChar)) {
+        errors.push(`Elemento no válido "${elementChar}" en (${r + 1}, ${c + 1}).`);
+      } else if (elementChar === "P") {
         players++;
-      } else if (ch === "E") {
+      } else if (elementChar === "E") {
         eggs++;
       }
-      if (HAMMER_MARKERS.includes(ch as (typeof HAMMER_MARKERS)[number])) {
+      if (HAMMER_MARKERS.includes(elementChar as (typeof HAMMER_MARKERS)[number])) {
         hammerCells.push({ x: c, y: r });
       }
-      const springDelta = getSpringMarkerDelta(ch);
+      const springDelta = getSpringMarkerDelta(elementChar);
       if (springDelta) {
         const mechanismX = c + springDelta.x;
         const mechanismY = r + springDelta.y;
-        const mechanismChar = def.map[mechanismY]?.[mechanismX] ?? ".";
+        const mechanismChar =
+          !def.terrainMap && !def.elementsMap
+            ? (def.map[mechanismY]?.[mechanismX] ?? ".")
+            : (elementsMap[mechanismY]?.[mechanismX] ?? ".");
         if (mechanismX < 0 || mechanismX >= columns || mechanismY < 0 || mechanismY >= rows) {
           errors.push(`El muelle de (${r + 1}, ${c + 1}) no cabe en el tablero.`);
         } else if (mechanismChar !== ".") {
@@ -123,7 +166,7 @@ export function validateLevelDef(def: LevelDef): string[] {
   }
 
   for (const cell of hammerCells) {
-    if (!isPartOfCompleteHammer(def.map, cell.x, cell.y, columns, rows)) {
+    if (!isPartOfCompleteHammer(elementsMap, cell.x, cell.y, columns, rows)) {
       errors.push(
         `El martillo en (${cell.y + 1}, ${cell.x + 1}) debe ocupar un área completa de 3x3.`,
       );
@@ -137,6 +180,27 @@ export function validateLevelDef(def: LevelDef): string[] {
     errors.push("Debe haber al menos 1 huevo de dinosaurio (E).");
   }
   return errors;
+}
+
+/**
+ * Adds validation errors for malformed map layer dimensions.
+ */
+function validateLayerShape(
+  map: string[],
+  rows: number,
+  columns: number,
+  acceptsShortRows: boolean,
+  label: string,
+  errors: string[],
+): void {
+  if (map.length !== rows) {
+    errors.push(`La capa de ${label} debe tener exactamente ${rows} filas.`);
+  }
+  map.forEach((row, index) => {
+    if (row.length > columns || (!acceptsShortRows && row.length !== columns)) {
+      errors.push(`La fila ${index + 1} de ${label} debe tener ${columns} columnas.`);
+    }
+  });
 }
 
 /**
@@ -155,7 +219,8 @@ function isPartOfCompleteHammer(
       const complete = Array.from({ length: 3 }, (_, dy) =>
         Array.from({ length: 3 }, (_, dx) =>
           HAMMER_MARKERS.includes(map[top + dy]?.[left + dx] as (typeof HAMMER_MARKERS)[number]),
-        ),      ).every((row) => row.every(Boolean));
+        ),
+      ).every((row) => row.every(Boolean));
       if (complete) return true;
     }
   }
@@ -184,20 +249,27 @@ export function getNextTabernicleLevelId(levels: LevelDef[]): number {
  * Builds a playable blank level draft with a bordered map and required start and egg.
  */
 export function createTabernicleLevelDraft(id: number): LevelDef {
-  const map: string[][] = Array.from({ length: GRID_ROWS }, (_, row) =>
+  const terrainMap: string[][] = Array.from({ length: GRID_ROWS }, (_, row) =>
     Array.from({ length: GRID_COLS }, (_, column) =>
       row === 0 || column === 0 || row === GRID_ROWS - 1 || column === GRID_COLS - 1 ? "#" : ".",
     ),
   );
-  map[1]![1] = "P";
-  map[GRID_ROWS - 2]![GRID_COLS - 2] = "E";
+  const elementsMap: string[][] = Array.from({ length: GRID_ROWS }, () =>
+    Array.from({ length: GRID_COLS }, () => "."),
+  );
+  elementsMap[1]![1] = "P";
+  elementsMap[GRID_ROWS - 2]![GRID_COLS - 2] = "E";
+  const terrainRows = terrainMap.map((row) => row.join(""));
+  const elementsRows = elementsMap.map((row) => row.join(""));
 
   const stageName = `Fase ${id}: Nuevo nivel`;
   return {
     id,
     name: { es: stageName, en: `Stage ${id}: New level`, eu: `${id}. fasea: Maila berria` },
     hint: { es: "", en: "", eu: "" },
-    map: map.map((row) => row.join("")),
+    map: composeLegacyMap(terrainRows, elementsRows),
+    terrainMap: terrainRows,
+    elementsMap: elementsRows,
     columns: GRID_COLS,
     rows: GRID_ROWS,
     maxCreatures: 0,

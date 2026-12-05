@@ -14,6 +14,7 @@ import { LEVELS } from "../levels";
 import { GRID_COLS, GRID_ROWS, DEFAULT_LEVEL_TIME_LIMIT_SECONDS } from "../types";
 import { getSpringDelta, getSpringDirection } from "../springs";
 import { HAMMER_MARKERS, HAMMER_MARKER_ROTATIONS } from "../types";
+import { getLevelElementsMap, getLevelTerrainMap } from "../levelMaps";
 
 export function initLevel(
   levelIndex: number,
@@ -28,6 +29,7 @@ export function initLevel(
   const gridRows = levelDef.rows ?? GRID_ROWS;
 
   const grid = buildGrid(levelDef, gridCols, gridRows);
+  const elementsMap = getLevelElementsMap(levelDef, gridCols, gridRows);
   const filledLava = buildFilledLava(gridRows, gridCols);
   const mounds: Mound[] = [];
   const blocks: StoneBlock[] = [];
@@ -41,11 +43,12 @@ export function initLevel(
   let eggCounter = 0;
 
   for (let r = 0; r < gridRows; r++) {
-    const rowStr = levelDef.map[r] || ".".repeat(gridCols);
+    const rowStr = elementsMap[r] || ".".repeat(gridCols);
     for (let c = 0; c < gridCols; c++) {
       const char = rowStr[c] || ".";
       switch (char) {
         case "V":
+          grid[r]![c] = "volcano";
           volcanoes.push({
             x: c,
             y: r,
@@ -96,23 +99,8 @@ export function initLevel(
     }
   }
 
-  const springs = detectSprings(grid, levelDef.map, gridRows, gridCols);
-  const hammers = detectHammers(levelDef.map, gridRows, gridCols);
-
-  // The hammer always sits on rough ground: enemies cannot walk on it,
-  // and no mound can be placed on it. Overwrite the grid cells so the
-  // ground underneath is rough while the hammer object is still tracked.
-  for (const hammer of hammers) {
-    for (let dr = -1; dr <= 1; dr++) {
-      for (let dc = -1; dc <= 1; dc++) {
-        const r = hammer.centerY + dr;
-        const c = hammer.centerX + dc;
-        if (r >= 0 && r < gridRows && c >= 0 && c < gridCols) {
-          grid[r][c] = "rough";
-        }
-      }
-    }
-  }
+  const springs = detectSprings(grid, elementsMap, gridRows, gridCols);
+  const hammers = detectHammers(elementsMap, gridRows, gridCols);
 
   const player: Player = createPlayer(startPlayerPos, lives);
 
@@ -143,10 +131,11 @@ export function initLevel(
 }
 
 function buildGrid(levelDef: LevelDef, gridCols: number, gridRows: number): CellType[][] {
+  const terrainMap = getLevelTerrainMap(levelDef, gridCols, gridRows);
   const grid: CellType[][] = [];
   for (let r = 0; r < gridRows; r++) {
     const rowCells: CellType[] = [];
-    const rowStr = levelDef.map[r] || ".".repeat(gridCols);
+    const rowStr = terrainMap[r] || ".".repeat(gridCols);
     for (let c = 0; c < gridCols; c++) {
       const char = rowStr[c] || ".";
       rowCells.push(charToCellType(char));
@@ -162,29 +151,6 @@ function charToCellType(char: string): CellType {
       return "wall";
     case "~":
       return "lava";
-    case "V":
-      return "volcano";
-    case "P":
-      return "empty";
-    case "E":
-      return "empty";
-    case "B":
-      return "empty";
-    case "C":
-      return "empty";
-    case "M":
-    case "R":
-    case "L":
-    case "U":
-    case "D":
-      return "spring";
-    case "O":
-      return "empty";
-    case "H":
-    case "I":
-    case "J":
-    case "K":
-      return "hammer";
     case "S":
       return "rough";
     default:
@@ -262,6 +228,7 @@ function detectSprings(
       });
       springUsed.add(`${r},${c}`);
       springUsed.add(`${mechanism.y},${mechanism.x}`);
+      grid[r]![c] = "spring";
       grid[mechanism.y]![mechanism.x] = "spring";
     }
   }
@@ -282,6 +249,8 @@ function detectSprings(
         });
         springUsed.add(key);
         springUsed.add(`${r},${c + 1}`);
+        grid[r]![c] = "spring";
+        grid[r]![c + 1] = "spring";
       } else if (r + 1 < gridRows && map[r + 1]?.[c] === "M" && !springUsed.has(`${r + 1},${c}`)) {
         const base = { x: c, y: r };
         const mechanism = { x: c, y: r + 1 };
@@ -294,6 +263,8 @@ function detectSprings(
         });
         springUsed.add(key);
         springUsed.add(`${r + 1},${c}`);
+        grid[r]![c] = "spring";
+        grid[r + 1]![c] = "spring";
       }
     }
   }

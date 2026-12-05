@@ -237,7 +237,15 @@ function attemptCreatureStep(state: GameState, creature: Creature): void {
   );
   const canMove =
     !occupiedByCreature &&
-    isWalkableForCreature(nextX, nextY, state.grid, state.filledLava, state.mounds, state.blocks);
+    isWalkableForCreature(
+      nextX,
+      nextY,
+      state.grid,
+      state.filledLava,
+      state.mounds,
+      state.blocks,
+      state.hammers,
+    );
   if (!canMove) {
     creature.dir = rotateDirCW(creature.dir);
     creature.movesSinceRetarget = 0;

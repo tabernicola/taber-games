@@ -194,6 +194,7 @@ function alterMoundAtTarget(state: GameState, targetX: number, targetY: number):
   const cell = state.grid[targetY][targetX];
   const isGround =
     cell !== "rough" &&
+    !findHammerAtCell(state.hammers, targetX, targetY) &&
     (cell === "empty" || (cell === "lava" && state.filledLava[targetY][targetX]));
   const hasBlock = state.blocks.some((block) => block.tileX === targetX && block.tileY === targetY);
   const hasEgg = state.eggs.some((egg) => !egg.collected && egg.x === targetX && egg.y === targetY);

@@ -66,6 +66,25 @@ describe("validateLevelDef", () => {
     expect(validateLevelDef(lvl)).toEqual([]);
   });
 
+  it("validates layered maps with objects placed over any terrain", () => {
+    const lvl = cloneFirst();
+    lvl.columns = 8;
+    lvl.rows = 8;
+    lvl.terrainMap = Array.from({ length: 8 }, (_, y) =>
+      Array.from({ length: 8 }, (_, x) =>
+        x === 0 || x === 7 || y === 0 || y === 7 ? "#" : ".",
+      ).join(""),
+    );
+    lvl.elementsMap = Array.from({ length: 8 }, () => "........");
+    lvl.terrainMap[1] = "#S.....#";
+    lvl.terrainMap[6] = "#....~.#";
+    lvl.elementsMap[1] = ".P......";
+    lvl.elementsMap[6] = "......E.";
+    lvl.map = lvl.terrainMap;
+
+    expect(validateLevelDef(lvl)).toEqual([]);
+  });
+
   it("rejects custom board dimensions that do not match the map", () => {
     const lvl = cloneFirst();
     lvl.columns = 12;

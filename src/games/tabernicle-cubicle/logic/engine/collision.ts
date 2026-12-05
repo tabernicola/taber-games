@@ -41,6 +41,7 @@ export function isWalkableForCreature(
   filledLava: boolean[][],
   mounds: Mound[],
   blocks: StoneBlock[],
+  hammers: Hammer[] = [],
 ): boolean {
   if (x < 0 || x >= (grid[0]?.length ?? 0) || y < 0 || y >= grid.length) return false;
   const cell = grid[y][x];
@@ -50,6 +51,11 @@ export function isWalkableForCreature(
   if (cell === "rough") return false;
   if (mounds.some((m) => m.x === x && m.y === y)) return false;
   if (blocks.some((b) => b.tileX === x && b.tileY === y)) return false;
+  if (
+    hammers.some((hammer) => Math.abs(hammer.centerX - x) <= 1 && Math.abs(hammer.centerY - y) <= 1)
+  ) {
+    return false;
+  }
 
   return true;
 }
@@ -62,6 +68,7 @@ export function findDirectionToPlayer(
   mounds: Mound[],
   blocks: StoneBlock[],
   creatures: LavaCreature[],
+  hammers: Hammer[] = [],
 ): Direction | null {
   const gridCols = grid[0]?.length ?? 0;
   const startIndex = creature.tileY * gridCols + creature.tileX;
@@ -87,7 +94,7 @@ export function findDirectionToPlayer(
       const { dx, dy } = getDirDelta(direction);
       const nextX = x + dx;
       const nextY = y + dy;
-      if (!isWalkableForCreature(nextX, nextY, grid, filledLava, mounds, blocks)) {
+      if (!isWalkableForCreature(nextX, nextY, grid, filledLava, mounds, blocks, hammers)) {
         continue;
       }
 
