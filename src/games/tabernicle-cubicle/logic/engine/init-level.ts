@@ -15,6 +15,7 @@ import { GRID_COLS, GRID_ROWS, DEFAULT_LEVEL_TIME_LIMIT_SECONDS } from "../types
 import { getSpringDelta, getSpringDirection } from "../springs";
 import { HAMMER_MARKERS, HAMMER_MARKER_ROTATIONS } from "../types";
 import { getLevelElementsMap, getLevelTerrainMap } from "../levelMaps";
+import { RUNNER_MOVE_INTERVAL_SECONDS } from "./constants";
 
 export function initLevel(
   levelIndex: number,
@@ -48,10 +49,12 @@ export function initLevel(
       const char = rowStr[c] || ".";
       switch (char) {
         case "V":
+        case "W":
           grid[r]![c] = "volcano";
           volcanoes.push({
             x: c,
             y: r,
+            kind: char === "W" ? "runner" : "ball",
             cooldown: levelDef.volcanoCooldown,
             timer: levelDef.volcanoCooldown,
             maxCreatures: levelDef.maxCreatures,
@@ -81,14 +84,16 @@ export function initLevel(
           });
           break;
         case "C":
+        case "N":
           creatures.push({
             id: `creature-${++creatureCounter}`,
+            kind: char === "N" ? "runner" : "ball",
             x: c,
             y: r,
             tileX: c,
             tileY: r,
             dir: (["left", "right", "up", "down"] as Direction[])[Math.floor(Math.random() * 4)],
-            moveCooldown: 0.4,
+            moveCooldown: char === "N" ? RUNNER_MOVE_INTERVAL_SECONDS : 0.4,
             alive: true,
           });
           break;

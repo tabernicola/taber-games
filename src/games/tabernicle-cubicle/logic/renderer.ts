@@ -20,8 +20,10 @@ export interface LoadedImages {
   spritesheet: HTMLImageElement | null;
   strikeSpritesheet: HTMLImageElement | null;
   enemySpritesheet: HTMLImageElement | null;
+  runnerSpritesheet: HTMLImageElement | null;
   springSpritesheet: HTMLImageElement | null;
   hammerSprite: HTMLImageElement | null;
+  lavaTexture: HTMLImageElement | null;
   petrifiedCracks5: HTMLImageElement | null;
   petrifiedCracks10: HTMLImageElement | null;
   petrifiedCracks15: HTMLImageElement | null;
@@ -36,6 +38,11 @@ export interface RenderEffects {
   paused?: boolean;
   pauseTitle?: string;
   pausePrompt?: string;
+  levelIntro?: {
+    levelNumber: number;
+    progress: number; // 0 to 1
+    lang: "es" | "en" | "eu";
+  };
 }
 
 /**
@@ -48,8 +55,10 @@ export function loadTaberImages(): LoadedImages {
       spritesheet: null,
       strikeSpritesheet: null,
       enemySpritesheet: null,
+      runnerSpritesheet: null,
       springSpritesheet: null,
       hammerSprite: null,
+      lavaTexture: null,
       petrifiedCracks5: null,
       petrifiedCracks10: null,
       petrifiedCracks15: null,
@@ -64,10 +73,14 @@ export function loadTaberImages(): LoadedImages {
   strikeSpritesheet.src = "/tabernicle-cubicle/sprites/taber-strike-128x128.png";
   const enemySpritesheet = new Image();
   enemySpritesheet.src = "/tabernicle-cubicle/sprites/enemy1-128x128.png";
+  const runnerSpritesheet = new Image();
+  runnerSpritesheet.src = "/tabernicle-cubicle/sprites/enemy2-128x128.png";
   const springSpritesheet = new Image();
   springSpritesheet.src = "/tabernicle-cubicle/sprites/spring.png";
   const hammerSprite = new Image();
   hammerSprite.src = "/tabernicle-cubicle/sprites/hammer.png";
+  const lavaTexture = new Image();
+  lavaTexture.src = "/tabernicle-cubicle/sprites/lava.png";
   const petrifiedCracks5 = new Image();
   petrifiedCracks5.src = "/tabernicle-cubicle/sprites/petrified-rock-5.svg";
   const petrifiedCracks10 = new Image();
@@ -83,8 +96,10 @@ export function loadTaberImages(): LoadedImages {
     spritesheet,
     strikeSpritesheet,
     enemySpritesheet,
+    runnerSpritesheet,
     springSpritesheet,
     hammerSprite,
+    lavaTexture,
     petrifiedCracks5,
     petrifiedCracks10,
     petrifiedCracks15,
@@ -113,7 +128,7 @@ export function renderGame(
   const cellH = height / (state.grid.length || 1);
   const t = timeMs / 1000;
 
-  renderGridBase(ctx, state, cellW, cellH, t);
+  renderGridBase(ctx, state, cellW, cellH, t, images.lavaTexture);
   renderVolcanoes(ctx, state, cellW, cellH, t);
   renderMounds(ctx, state, cellW, cellH);
   renderEggs(ctx, state, cellW, cellH, t);
@@ -132,7 +147,7 @@ export function renderGame(
   renderHammers(ctx, state, cellW, cellH, images.hammerSprite);
   renderBlockBreakEffects(ctx, state, cellW, cellH);
   renderPetrifiedSmoke(ctx, state, cellW, cellH, images.petrifiedSmoke);
-  renderCreatures(ctx, state, cellW, cellH, t, images.enemySpritesheet);
+  renderCreatures(ctx, state, cellW, cellH, t, images.enemySpritesheet, images.runnerSpritesheet);
   renderFlames(ctx, state, cellW, cellH);
   renderPlayer(
     ctx,
@@ -148,6 +163,10 @@ export function renderGame(
   if (effects.screenDarkness && effects.screenDarkness > 0) {
     ctx.fillStyle = `rgba(0, 0, 0, ${Math.min(1, effects.screenDarkness)})`;
     ctx.fillRect(0, 0, width, height);
+  }
+
+  if (effects.levelIntro) {
+    renderLevelIntro(ctx, width, height, effects.levelIntro);
   }
 
   if (effects.paused) {
@@ -203,5 +222,77 @@ export function renderGame(
       width / 2,
       height * 0.57,
     );
+  }
+}
+
+function getLevelTitle(levelNumber: number, lang: "es" | "en" | "eu"): string {
+  if (lang === "en") return `LEVEL ${levelNumber}`;
+  if (lang === "eu") return `MAILA ${levelNumber}`;
+  return `FASE ${levelNumber}`;
+}
+
+function renderLevelIntro(
+  ctx: CanvasRenderingContext2D,
+  width: number,
+  height: number,
+  intro: { levelNumber: number; progress: number; lang: "es" | "en" | "eu" },
+): void {
+  // Full black background
+  ctx.fillStyle = "rgba(0, 0, 0, 1)";
+  ctx.fillRect(0, 0, width, height);
+
+  // Fade in/out based on progress (0-1)
+  // First half: fade in, second half: fade out
+  const alpha = intro.progress < 0.5 ? intro.progress * 2 : (1 - intro.progress) * 2;
+
+  if (alpha <= 0) return;
+
+  const title = getLevelTitle(intro.levelNumber, intro.lang);
+  let titleFontSize = Math.max(48, width * 0.14);
+  ctx.font = `${titleFontSize}px Coiny, cursive`;
+  while (ctx.measureText(title).width > width * 0.9 && titleFontSize > 24) {
+    titleFontSize -= 2;
+    ctx.font = `${titleFontSize}px Coiny, cursive`;
+  }
+
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+
+  const letterColors = [
+    "#ff595e",
+    "#ffca3a",
+    "#8ac926",
+    "#52b7d8",
+    "#6a4c93",
+    "#ff924c",
+    "#f15bb5",
+    "#00bbf9",
+  ];
+
+  for (const [index, letter] of [...title].entries()) {
+    const letterWidth = ctx.measureText(letter).width;
+    const letterX = (width - ctx.measureText(title).width) / 2;
+    let letterPosX = letterX;
+    for (let i = 0; i < index; i++) {
+      letterPosX += ctx.measureText(title[i]).width;
+    }
+    const letterY = height * 0.5 + Math.sin(index * 0.9) * titleFontSize * 0.035;
+
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.lineJoin = "round";
+    ctx.lineWidth = titleFontSize * 0.18;
+    ctx.strokeStyle = "#45220f";
+    ctx.shadowColor = "rgba(0, 0, 0, 0.8)";
+    ctx.shadowBlur = titleFontSize * 0.18;
+    ctx.shadowOffsetY = titleFontSize * 0.15;
+    ctx.strokeText(letter, letterPosX, letterY);
+    ctx.shadowColor = "transparent";
+    ctx.lineWidth = titleFontSize * 0.08;
+    ctx.strokeStyle = "#fff2c2";
+    ctx.strokeText(letter, letterPosX, letterY);
+    ctx.fillStyle = letterColors[index % letterColors.length];
+    ctx.fillText(letter, letterPosX, letterY);
+    ctx.restore();
   }
 }

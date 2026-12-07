@@ -30,7 +30,7 @@ import { useTabernicleLevels } from "../logic/levelStore";
 import type { LangSlug } from "@/platform/i18n";
 
 const LOCAL_STORAGE_KEY = "tabernicle_max_level";
-const LEVEL_INTRO_DURATION_SECONDS = 1.3;
+const LEVEL_INTRO_DURATION_SECONDS = 2.0;
 const DAMAGE_DARKNESS_DURATION_SECONDS = 0.9;
 const DAMAGE_DARKNESS_MAX_OPACITY = 0.38;
 
@@ -83,8 +83,10 @@ export function TabernicleGame({ lang, initialLevel = 0 }: TabernicleGameProps) 
     spritesheet: null,
     strikeSpritesheet: null,
     enemySpritesheet: null,
+    runnerSpritesheet: null,
     springSpritesheet: null,
     hammerSprite: null,
+    lavaTexture: null,
     petrifiedCracks5: null,
     petrifiedCracks10: null,
     petrifiedCracks15: null,
@@ -462,6 +464,13 @@ export function TabernicleGame({ lang, initialLevel = 0 }: TabernicleGameProps) 
                   : lang === "eus"
                     ? "Sakatu P edo botoia jarraitzeko"
                     : "Pulsa P o el botón para continuar",
+              levelIntro: introActive
+                ? {
+                    levelNumber: gameStateRef.current.levelIndex + 1,
+                    progress: introProgress,
+                    lang: lang === "eus" ? "eu" : lang,
+                  }
+                : undefined,
             },
           );
         }

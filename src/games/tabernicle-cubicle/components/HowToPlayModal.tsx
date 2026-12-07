@@ -48,10 +48,10 @@ export function HowToPlayModal({ isOpen, onClose, lang }: HowToPlayModalProps) {
               </h4>
               <p className="mt-0.5 text-xs text-stone-300">
                 {isEu
-                  ? "Jaurti sua labako izakiei harrizko bloke bihurtzeko."
+                  ? "Bolei sua jaurti harrizko bloke bihurtzeko; runner-ak izoztu egingo dira eta gero berriro mugituko dira."
                   : isEn
-                    ? "Shoot fire at lava creatures to instantly freeze them into solid stone blocks."
-                    : "Dispara fuego a las criaturas de lava para convertirlas en bloques de piedra."}
+                    ? "Shoot fire at balls to turn them into stone blocks. Runners freeze temporarily, then start moving again."
+                    : "Dispara fuego a las bolas para convertirlas en bloques de piedra. Los runners se congelan temporalmente y luego vuelven a moverse."}
               </p>
             </div>
           </div>
@@ -90,10 +90,10 @@ export function HowToPlayModal({ isOpen, onClose, lang }: HowToPlayModalProps) {
               </h4>
               <p className="mt-0.5 text-xs text-stone-300">
                 {isEu
-                  ? "Kolpatu lurra porrarekin tontor bat altxatzeko; blokeak gelditu egingo dira norabidea aldatzeko. Berriro kolpatu kentzeko."
+                  ? "Kolpatu lurra porrarekin tontor bat altxatzeko; blokeak gelditu egingo dira norabidea aldatzeko. Runner-ak tontorretara joan eta hiru txandaren ondoren kendu egiten dituzte."
                   : isEn
-                    ? "Strike the ground with your club to raise an earthen mound that stops sliding blocks. Strike again to remove it."
-                    : "Golpea el suelo con el garrote para levantar un montículo que frena los bloques y te permite redirigirlos. Golpéalo de nuevo para retirarlo."}
+                    ? "Strike the ground with your club to raise a pivot mound that stops sliding blocks. Runners approach mounds and remove them after three turns."
+                    : "Golpea el suelo con el garrote para levantar un pivote que frena los bloques y te permite redirigirlos. Los runners se acercan y lo deshacen tras tres turnos."}
               </p>
             </div>
           </div>

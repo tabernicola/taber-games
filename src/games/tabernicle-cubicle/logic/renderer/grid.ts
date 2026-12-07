@@ -2,6 +2,10 @@ import type { GameState } from "../types";
 import { getTabernicleVisualStyle } from "../visualStyles";
 import type { TabernicleVisualStyle } from "../visualStyles";
 
+const LAVA_SPRITE_COLUMNS = 4;
+const LAVA_SPRITE_ROWS = 2;
+const LAVA_SPRITE_FRAMES_PER_SECOND = 8;
+
 /**
  * Renders a wall cell with chiseled rock appearance.
  * Includes top/bottom rim highlights, inner block, and diagonal crack.
@@ -68,7 +72,7 @@ function renderLavaWave(
 }
 
 /**
- * Renders active lava like an animated molten sea, with layered swells and glowing currents.
+ * Renders an animated frame from the lava spritesheet.
  */
 function renderLavaCell(
   ctx: CanvasRenderingContext2D,
@@ -79,43 +83,25 @@ function renderLavaCell(
   t: number,
   c: number,
   r: number,
+  lavaTexture: HTMLImageElement | null,
 ) {
+  if (lavaTexture?.complete && lavaTexture.naturalWidth > 0) {
+    const frameWidth = lavaTexture.naturalWidth / LAVA_SPRITE_COLUMNS;
+    const frameHeight = lavaTexture.naturalHeight / LAVA_SPRITE_ROWS;
+    const frameCount = LAVA_SPRITE_COLUMNS * LAVA_SPRITE_ROWS;
+    const frameIndex = Math.floor(t * LAVA_SPRITE_FRAMES_PER_SECOND) % frameCount;
+    const frameX = (frameIndex % LAVA_SPRITE_COLUMNS) * frameWidth;
+    const frameY = Math.floor(frameIndex / LAVA_SPRITE_COLUMNS) * frameHeight;
+    ctx.drawImage(lavaTexture, frameX, frameY, frameWidth, frameHeight, x, y, cellW, cellH);
+    return;
+  }
+
   const gradient = ctx.createLinearGradient(x, y, x + cellW * 0.3, y + cellH);
   gradient.addColorStop(0, "#40100d");
   gradient.addColorStop(0.48, "#9d1c0c");
   gradient.addColorStop(1, "#4d100a");
   ctx.fillStyle = gradient;
   ctx.fillRect(x, y, cellW, cellH);
-
-  ctx.save();
-  ctx.beginPath();
-  ctx.rect(x, y, cellW, cellH);
-  ctx.clip();
-  renderLavaWave(ctx, x, y, cellW, cellH, t, c, r, 0, "rgba(255, 75, 12, 0.2)", cellH * 0.36);
-  renderLavaWave(ctx, x, y, cellW, cellH, t, c, r, 0.5, "rgba(255, 110, 20, 0.2)", cellH * 0.25);
-  renderLavaWave(ctx, x, y, cellW, cellH, t, c, r, 1, "rgba(255, 65, 8, 0.22)", cellH * 0.32);
-  renderLavaWave(ctx, x, y, cellW, cellH, t, c, r, 0.52, "rgba(255, 205, 72, 0.42)", cellH * 0.045);
-
-  const pulse = (Math.sin(t * 2.2 + c * 1.7 + r * 2.3) + 1) / 2;
-  const bubbleX = x + cellW * (0.25 + ((c * 0.37 + r * 0.19) % 0.5));
-  const bubbleY = y + cellH * (0.35 + ((r * 0.23 + c * 0.13) % 0.4));
-  const bubbleRadius = Math.min(cellW, cellH) * (0.035 + pulse * 0.045);
-  const bubbleGradient = ctx.createRadialGradient(
-    bubbleX - bubbleRadius * 0.3,
-    bubbleY - bubbleRadius * 0.3,
-    0,
-    bubbleX,
-    bubbleY,
-    bubbleRadius,
-  );
-  bubbleGradient.addColorStop(0, "rgba(255, 228, 125, 0.85)");
-  bubbleGradient.addColorStop(0.45, "rgba(255, 118, 20, 0.65)");
-  bubbleGradient.addColorStop(1, "rgba(106, 19, 8, 0)");
-  ctx.fillStyle = bubbleGradient;
-  ctx.beginPath();
-  ctx.arc(bubbleX, bubbleY, bubbleRadius, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.restore();
 }
 
 /**
@@ -179,6 +165,7 @@ export function renderGridBase(
   cellW: number,
   cellH: number,
   t: number,
+  lavaTexture: HTMLImageElement | null,
 ) {
   const style = getTabernicleVisualStyle(state.visualStyleId);
   for (let r = 0; r < state.grid.length; r++) {
@@ -191,9 +178,9 @@ export function renderGridBase(
       if (cell === "wall") {
         renderWallCell(ctx, x, y, cellW, cellH, style.wall);
       } else if (cell === "lava" && !isFilledLava) {
-        renderLavaCell(ctx, x, y, cellW, cellH, t, c, r);
+        renderLavaCell(ctx, x, y, cellW, cellH, t, c, r, lavaTexture);
       } else if (cell === "lava" && isFilledLava) {
-        renderFilledLavaCell(ctx, x, y, cellW, cellH);
+        renderFloorCell(ctx, x, y, cellW, cellH, c, r, style.floor, style.floorBorder);
       } else if (cell === "rough") {
         ctx.fillStyle = style.rough.base;
         ctx.fillRect(x, y, cellW, cellH);

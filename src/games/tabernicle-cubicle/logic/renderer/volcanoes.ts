@@ -10,8 +10,9 @@ function renderVolcanoBase(
   vy: number,
   cellW: number,
   cellH: number,
+  kind: "ball" | "runner",
 ) {
-  ctx.fillStyle = "#382015";
+  ctx.fillStyle = kind === "runner" ? "#172c43" : "#382015";
   ctx.beginPath();
   ctx.moveTo(vx + cellW * 0.1, vy + cellH * 0.95);
   ctx.lineTo(vx + cellW * 0.35, vy + cellH * 0.25);
@@ -19,7 +20,7 @@ function renderVolcanoBase(
   ctx.lineTo(vx + cellW * 0.9, vy + cellH * 0.95);
   ctx.closePath();
   ctx.fill();
-  ctx.strokeStyle = "#1b0d07";
+  ctx.strokeStyle = kind === "runner" ? "#081522" : "#1b0d07";
   ctx.lineWidth = 2.5;
   ctx.stroke();
 }
@@ -35,9 +36,13 @@ function renderVolcanoCrater(
   cellW: number,
   cellH: number,
   t: number,
+  kind: "ball" | "runner",
 ) {
   const glowPulse = Math.sin(t * 5) * 0.2 + 0.8;
-  ctx.fillStyle = `rgb(255, ${Math.floor(120 * glowPulse)}, 0)`;
+  ctx.fillStyle =
+    kind === "runner"
+      ? `rgb(${Math.floor(60 * glowPulse)}, ${Math.floor(220 * glowPulse)}, 255)`
+      : `rgb(255, ${Math.floor(120 * glowPulse)}, 0)`;
   ctx.beginPath();
   ctx.ellipse(vx + cellW * 0.5, vy + cellH * 0.25, cellW * 0.22, cellH * 0.1, 0, 0, Math.PI * 2);
   ctx.fill();
@@ -54,9 +59,10 @@ function renderVolcanoSmoke(
   cellW: number,
   cellH: number,
   t: number,
+  kind: "ball" | "runner",
 ) {
   const smokeY = vy + cellH * 0.1 - ((t * 20) % 20);
-  ctx.fillStyle = "rgba(180, 160, 150, 0.35)";
+  ctx.fillStyle = kind === "runner" ? "rgba(100, 190, 245, 0.42)" : "rgba(180, 160, 150, 0.35)";
   ctx.beginPath();
   ctx.arc(vx + cellW * 0.5, smokeY, cellW * 0.15, 0, Math.PI * 2);
   ctx.fill();
@@ -77,8 +83,9 @@ export function renderVolcanoes(
     const vx = volcano.x * cellW;
     const vy = volcano.y * cellH;
 
-    renderVolcanoBase(ctx, vx, vy, cellW, cellH);
-    renderVolcanoCrater(ctx, vx, vy, cellW, cellH, t);
-    renderVolcanoSmoke(ctx, vx, vy, cellW, cellH, t);
+    const kind = volcano.kind ?? "ball";
+    renderVolcanoBase(ctx, vx, vy, cellW, cellH, kind);
+    renderVolcanoCrater(ctx, vx, vy, cellW, cellH, t, kind);
+    renderVolcanoSmoke(ctx, vx, vy, cellW, cellH, t, kind);
   }
 }

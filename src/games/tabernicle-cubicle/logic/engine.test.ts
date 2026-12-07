@@ -10,6 +10,8 @@ import { DEFAULT_LEVEL_TIME_LIMIT_SECONDS, GRID_COLS, GRID_ROWS } from "./types"
 import { SPRING_TRIGGER_DISTANCE_TILES } from "./springs";
 import { LEVELS } from "./levels";
 import type { LevelDef } from "./types";
+import { updateCreatures, updateFlames, updateVolcanoes } from "./engine/creature-simulation";
+import { RUNNER_FREEZE_DURATION_SECONDS, RUNNER_MOVE_INTERVAL_SECONDS } from "./engine/constants";
 
 /**
  * Creates a small valid board with one spring marker for engine tests.
@@ -30,7 +32,92 @@ function createSpringLevel(marker: string): LevelDef {
   };
 }
 
+/** Creates a compact level containing both enemy and volcano variants. */
+function createRunnerTestLevel(): LevelDef {
+  const map: string[][] = Array.from({ length: 8 }, (_, y) =>
+    Array.from({ length: 8 }, (_, x) => (x === 0 || x === 7 || y === 0 || y === 7 ? "#" : ".")),
+  );
+  map[1]![1] = "P";
+  map[6]![6] = "E";
+  map[3]![3] = "N";
+  map[1]![5] = "V";
+  map[5]![1] = "W";
+  return {
+    ...LEVELS[0]!,
+    columns: 8,
+    rows: 8,
+    maxCreatures: 6,
+    map: map.map((row) => row.join("")),
+  };
+}
+
 describe("Tabernicle Cubicle Engine", () => {
+  it("initializes ball and runner types with their matching volcanoes", () => {
+    const level = createRunnerTestLevel();
+    const map = level.map.map((row) => row.split(""));
+    map[4]![4] = "C";
+    level.map = map.map((row) => row.join(""));
+
+    const state = initLevel(0, 3, 0, [level]);
+
+    expect(state.creatures.map((creature) => creature.kind)).toEqual(["runner", "ball"]);
+    expect(state.volcanoes.map((volcano) => volcano.kind)).toEqual(["ball", "runner"]);
+    state.volcanoes.forEach((volcano) => {
+      volcano.timer = 0;
+    });
+    updateVolcanoes(state, 0, 8, 8);
+    expect(state.creatures.filter((creature) => creature.kind === "runner")).toHaveLength(2);
+    expect(state.creatures.filter((creature) => creature.kind === "ball")).toHaveLength(2);
+  });
+
+  it("moves runners at player speed toward pivots and removes a pivot after three turns", () => {
+    const state = initLevel(0, 3, 0, [createRunnerTestLevel()]);
+    const runner = state.creatures.find((creature) => creature.kind === "runner")!;
+    state.creatures = [runner];
+    runner.tileX = runner.x = 2;
+    runner.tileY = runner.y = 3;
+    runner.moveCooldown = RUNNER_MOVE_INTERVAL_SECONDS;
+    state.mounds = [{ x: 4, y: 3 }];
+    state.player.tileX = 6;
+    state.player.tileY = 6;
+
+    updateCreatures(state, RUNNER_MOVE_INTERVAL_SECONDS + 0.001, 8, 8);
+    expect(runner.tileX).toBe(3);
+
+    runner.tileX = runner.x = 3;
+    runner.tileY = runner.y = 3;
+    runner.targetPivotX = 4;
+    runner.targetPivotY = 3;
+    runner.turnsBesidePivot = 0;
+    runner.moveCooldown = RUNNER_MOVE_INTERVAL_SECONDS;
+    updateCreatures(state, 0.3, 8, 8);
+    updateCreatures(state, 0.3, 8, 8);
+    expect(state.mounds).toHaveLength(1);
+    updateCreatures(state, 0.3, 8, 8);
+    expect(state.mounds).toHaveLength(0);
+    expect(runner.tileX).toBe(3);
+  });
+
+  it("freezes runners for the petrified block lifetime, then resumes movement", () => {
+    const state = initLevel(0, 3, 0, [createRunnerTestLevel()]);
+    const runner = state.creatures.find((creature) => creature.kind === "runner")!;
+    state.creatures = [runner];
+    runner.x = runner.tileX = 3;
+    runner.y = runner.tileY = 3;
+    state.player.tileX = 5;
+    state.player.tileY = 3;
+    state.flames = [{ id: "test-flame", x: 3, y: 3, dir: "right", speed: 0, alive: true }];
+
+    updateFlames(state, 0, 8, 8);
+    expect(runner.frozenSecondsRemaining).toBe(RUNNER_FREEZE_DURATION_SECONDS);
+    expect(state.blocks).toHaveLength(0);
+    updateCreatures(state, RUNNER_FREEZE_DURATION_SECONDS, 8, 8);
+    expect(runner.frozenSecondsRemaining).toBe(0);
+    expect(runner.tileX).toBe(3);
+    updateCreatures(state, RUNNER_MOVE_INTERVAL_SECONDS + 0.001, 8, 8);
+    expect(runner.tileX).toBe(4);
+  });
+
   it("starts walking sooner after turning when direction is held", () => {
     let state = initLevel(0);
     let startX = -1;

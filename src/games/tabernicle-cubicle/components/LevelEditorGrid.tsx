@@ -24,11 +24,13 @@ const LEGACY_SPRING_TOOL: TileTool = {
 };
 const ELEMENT_TOOLS: TileTool[] = [
   { char: ".", label: "Borrar elemento", symbol: "⌫", cellClass: "bg-stone-800 text-stone-300" },
-  { char: "V", label: "Volcán", symbol: "🌋", cellClass: "bg-red-800 text-amber-200" },
+  { char: "V", label: "Volcán de bolas", symbol: "🌋", cellClass: "bg-red-800 text-amber-200" },
+  { char: "W", label: "Volcán de runners", symbol: "🌋🏃", cellClass: "bg-blue-800 text-cyan-100" },
   { char: "P", label: "Taber", symbol: "🧔", cellClass: "bg-amber-500 text-stone-950" },
   { char: "E", label: "Huevo", symbol: "🥚", cellClass: "bg-cyan-700 text-cyan-100" },
   { char: "B", label: "Bloque", symbol: "🪨", cellClass: "bg-stone-500 text-stone-100" },
-  { char: "C", label: "Criatura", symbol: "👾", cellClass: "bg-rose-700 text-rose-100" },
+  { char: "C", label: "Bola", symbol: "👾", cellClass: "bg-rose-700 text-rose-100" },
+  { char: "N", label: "Runner", symbol: "🏃", cellClass: "bg-orange-700 text-orange-100" },
   { char: "R", label: "Muelle →", symbol: "🌀", cellClass: "bg-yellow-800 text-yellow-100" },
   { char: "L", label: "Muelle ←", symbol: "🌀", cellClass: "bg-yellow-800 text-yellow-100" },
   { char: "U", label: "Muelle ↑", symbol: "🌀", cellClass: "bg-yellow-800 text-yellow-100" },

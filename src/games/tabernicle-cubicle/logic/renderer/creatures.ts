@@ -68,8 +68,47 @@ function renderCreatureEyes(
 }
 
 /**
+ * Draws a creature's current animation frame and adds a visible overlay while it is frozen.
+ */
+function renderCreatureSprite(
+  ctx: CanvasRenderingContext2D,
+  creature: GameState["creatures"][number],
+  sprite: HTMLImageElement,
+  cellW: number,
+  cellH: number,
+): void {
+  const frameW = sprite.naturalWidth / 8;
+  const frameH = sprite.naturalHeight / 4;
+  const frameRow =
+    creature.dir === "down" ? 0 : creature.dir === "up" ? 1 : creature.dir === "left" ? 2 : 3;
+  const distanceToTarget = Math.hypot(creature.tileX - creature.x, creature.tileY - creature.y);
+  const progress = Math.max(0, Math.min(1, 1 - distanceToTarget));
+  const frameCol = distanceToTarget > 0.02 ? Math.min(7, Math.floor(progress * 8)) : 0;
+  const drawW = cellW;
+  const drawH = drawW * (frameH / frameW);
+  const drawX = creature.x * cellW + (cellW - drawW) / 2;
+  const drawY = creature.y * cellH + (cellH - drawH) / 2;
+
+  ctx.drawImage(
+    sprite,
+    frameCol * frameW,
+    frameRow * frameH,
+    frameW,
+    frameH,
+    drawX,
+    drawY,
+    drawW,
+    drawH,
+  );
+  if ((creature.frozenSecondsRemaining ?? 0) > 0) {
+    ctx.fillStyle = "rgba(130, 225, 255, 0.38)";
+    ctx.fillRect(drawX, drawY, drawW, drawH);
+  }
+}
+
+/**
  * Renders all lava creatures in the game state.
- * Skips dead creatures. Each has body, flame tuft, and eyes.
+ * Selects the matching sprite sheet and skips dead creatures.
  */
 export function renderCreatures(
   ctx: CanvasRenderingContext2D,
@@ -78,35 +117,16 @@ export function renderCreatures(
   cellH: number,
   t: number,
   spritesheet: HTMLImageElement | null,
+  runnerSpritesheet: HTMLImageElement | null,
 ) {
   for (const cr of state.creatures) {
     if (!cr.alive) continue;
+    const creatureSprite = cr.kind === "runner" ? runnerSpritesheet : spritesheet;
     const cx = cr.x * cellW;
     const cy = cr.y * cellH;
 
-    if (spritesheet?.complete && spritesheet.naturalWidth > 0) {
-      const frameW = spritesheet.naturalWidth / 8;
-      const frameH = spritesheet.naturalHeight / 4;
-      const frameRow = cr.dir === "down" ? 0 : cr.dir === "up" ? 1 : cr.dir === "left" ? 2 : 3;
-      const distanceToTarget = Math.hypot(cr.tileX - cr.x, cr.tileY - cr.y);
-      const movementProgress = Math.max(0, Math.min(1, 1 - distanceToTarget));
-      const frameCol = distanceToTarget > 0.02 ? Math.min(7, Math.floor(movementProgress * 8)) : 0;
-      const drawW = cellW * 1.35;
-      const drawH = drawW * (frameH / frameW);
-      const drawX = cx + (cellW - drawW) / 2;
-      const drawY = cy + (cellH - drawH) / 2 - cellH * 0.12;
-
-      ctx.drawImage(
-        spritesheet,
-        frameCol * frameW,
-        frameRow * frameH,
-        frameW,
-        frameH,
-        drawX,
-        drawY,
-        drawW,
-        drawH,
-      );
+    if (creatureSprite?.complete && creatureSprite.naturalWidth > 0) {
+      renderCreatureSprite(ctx, cr, creatureSprite, cellW, cellH);
       continue;
     }
 

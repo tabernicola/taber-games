@@ -2,7 +2,11 @@ import type { Direction, GameState } from "../types";
 import { getDirDelta } from "./dir";
 import { isWalkableForCreature } from "./collision";
 import { rotateDirCW } from "./hammers";
-import { CREATURE_MOVE_INTERVAL_SECONDS } from "./constants";
+import {
+  CREATURE_MOVE_INTERVAL_SECONDS,
+  RUNNER_FREEZE_DURATION_SECONDS,
+  RUNNER_MOVE_INTERVAL_SECONDS,
+} from "./constants";
 import { playCalcine, playCreatureSpawn, playHurt } from "../audio";
 
 type Creature = GameState["creatures"][number];
@@ -80,10 +84,19 @@ function calcineTouchedCreature(
   for (let index = state.creatures.length - 1; index >= 0; index--) {
     const creature = state.creatures[index];
     if (!creature.alive || Math.hypot(x - creature.x, y - creature.y) >= 0.65) continue;
+    if (creature.kind === "runner") {
+      freezeRunner(creature);
+      return true;
+    }
     calcineCreature(state, creature, index, gridCols, gridRows);
     return true;
   }
   return false;
+}
+
+/** Freezes a runner for the lifetime of a petrified block. */
+function freezeRunner(creature: Creature): void {
+  creature.frozenSecondsRemaining = RUNNER_FREEZE_DURATION_SECONDS;
 }
 
 /** Converts a creature into a petrified block and awards the calcine score. */
@@ -157,7 +170,7 @@ function spawnVolcanoCreature(
     const x = volcano.x + dx;
     const y = volcano.y + dy;
     if (!canSpawnAt(state, x, y, gridCols, gridRows)) continue;
-    addVolcanoCreature(state, x, y, direction);
+    addVolcanoCreature(state, x, y, direction, volcano.kind ?? "ball");
     return true;
   }
   return false;
@@ -182,15 +195,22 @@ function canSpawnAt(
 }
 
 /** Adds a new creature at the selected volcano exit. */
-function addVolcanoCreature(state: GameState, x: number, y: number, direction: Direction): void {
+function addVolcanoCreature(
+  state: GameState,
+  x: number,
+  y: number,
+  direction: Direction,
+  kind: "ball" | "runner",
+): void {
   state.creatures.push({
     id: `creature-${Date.now()}-${Math.random()}`,
+    kind,
     x,
     y,
     tileX: x,
     tileY: y,
     dir: direction,
-    moveCooldown: CREATURE_MOVE_INTERVAL_SECONDS,
+    moveCooldown: kind === "runner" ? RUNNER_MOVE_INTERVAL_SECONDS : CREATURE_MOVE_INTERVAL_SECONDS,
     alive: true,
   });
   playCreatureSpawn();
@@ -205,26 +225,96 @@ export function updateCreatures(
 ): void {
   for (const creature of state.creatures) {
     if (!creature.alive) continue;
+    if (advanceFrozenTimer(creature, dt)) continue;
     advanceCreature(state, creature, dt);
     hurtPlayerOnContact(state, creature);
   }
 }
 
-/** Updates one creature's direct chase attempts, cooldown, and interpolated position. */
+/** Decreases a runner's freeze timer and reports whether it remains frozen. */
+function advanceFrozenTimer(creature: Creature, dt: number): boolean {
+  const remaining = creature.frozenSecondsRemaining ?? 0;
+  if (remaining <= 0) return false;
+  creature.frozenSecondsRemaining = Math.max(0, remaining - dt);
+  return true;
+}
+
+/** Updates one creature's target pursuit, cooldown, and interpolated position. */
 function advanceCreature(state: GameState, creature: Creature, dt: number): void {
   creature.moveCooldown -= dt;
   if (creature.moveCooldown <= 0) {
-    creature.moveCooldown = CREATURE_MOVE_INTERVAL_SECONDS;
-    attemptCreatureStep(state, creature);
+    creature.moveCooldown = getCreatureMoveInterval(creature);
+    if (creature.kind === "runner" && waitAtPivot(state, creature)) return;
+    attemptCreatureStep(state, creature, getCreatureTarget(state, creature));
   }
-  moveCreatureTowardTile(creature, dt);
+  moveCreatureTowardTile(creature, dt, getCreatureMoveInterval(creature));
 }
 
-/** Tries one tile toward the player and retargets after every three movement attempts. */
-function attemptCreatureStep(state: GameState, creature: Creature): void {
+/** Returns the movement interval for the ball or for a runner at player speed. */
+function getCreatureMoveInterval(creature: Creature): number {
+  return creature.kind === "runner" ? RUNNER_MOVE_INTERVAL_SECONDS : CREATURE_MOVE_INTERVAL_SECONDS;
+}
+
+/** Returns the targeted mound for a runner, or the player position otherwise. */
+function getCreatureTarget(state: GameState, creature: Creature): { x: number; y: number } {
+  if (creature.kind !== "runner") {
+    return { x: state.player.tileX, y: state.player.tileY };
+  }
+  const currentPivot = state.mounds.find(
+    (mound) => mound.x === creature.targetPivotX && mound.y === creature.targetPivotY,
+  );
+  const targetPivot =
+    currentPivot ??
+    [...state.mounds].sort(
+      (a, b) =>
+        Math.abs(a.x - creature.tileX) +
+        Math.abs(a.y - creature.tileY) -
+        (Math.abs(b.x - creature.tileX) + Math.abs(b.y - creature.tileY)),
+    )[0];
+  if (!targetPivot) {
+    creature.targetPivotX = undefined;
+    creature.targetPivotY = undefined;
+    creature.turnsBesidePivot = 0;
+    return { x: state.player.tileX, y: state.player.tileY };
+  }
+  if (!currentPivot) {
+    creature.targetPivotX = targetPivot.x;
+    creature.targetPivotY = targetPivot.y;
+    creature.turnsBesidePivot = 0;
+  }
+  return targetPivot;
+}
+
+/** Holds a runner beside its selected pivot and removes it after three turns. */
+function waitAtPivot(state: GameState, creature: Creature): boolean {
+  const target = getCreatureTarget(state, creature);
+  const distance = Math.abs(target.x - creature.tileX) + Math.abs(target.y - creature.tileY);
+  if (distance !== 1) {
+    creature.turnsBesidePivot = 0;
+    return false;
+  }
+  creature.turnsBesidePivot = (creature.turnsBesidePivot ?? 0) + 1;
+  if (creature.turnsBesidePivot > 2) {
+    const moundIndex = state.mounds.findIndex(
+      (mound) => mound.x === target.x && mound.y === target.y,
+    );
+    if (moundIndex >= 0) state.mounds.splice(moundIndex, 1);
+    creature.targetPivotX = undefined;
+    creature.targetPivotY = undefined;
+    creature.turnsBesidePivot = 0;
+  }
+  return true;
+}
+
+/** Tries one tile toward its selected target and retargets every three moves. */
+function attemptCreatureStep(
+  state: GameState,
+  creature: Creature,
+  target: { x: number; y: number },
+): void {
   const movesSinceRetarget = creature.movesSinceRetarget ?? CREATURE_RETARGET_INTERVAL_MOVES;
   if (movesSinceRetarget >= CREATURE_RETARGET_INTERVAL_MOVES) {
-    creature.dir = getDirectChaseDirection(creature, state.player.tileX, state.player.tileY);
+    creature.dir = getDirectChaseDirection(creature, target.x, target.y);
     creature.movesSinceRetarget = 0;
   }
 
@@ -273,11 +363,11 @@ function getDirectChaseDirection(
 }
 
 /** Interpolates a creature toward its destination tile at its movement rate. */
-function moveCreatureTowardTile(creature: Creature, dt: number): void {
+function moveCreatureTowardTile(creature: Creature, dt: number, moveInterval: number): void {
   const remainingX = creature.tileX - creature.x;
   const remainingY = creature.tileY - creature.y;
   const remainingDistance = Math.hypot(remainingX, remainingY);
-  const movementDistance = dt / CREATURE_MOVE_INTERVAL_SECONDS;
+  const movementDistance = dt / moveInterval;
   if (remainingDistance <= movementDistance) {
     creature.x = creature.tileX;
     creature.y = creature.tileY;

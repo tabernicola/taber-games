@@ -12,7 +12,11 @@ import {
   playFootstep,
   playStageClear,
 } from "../audio";
-import { DIRECTION_HOLD_TO_MOVE_SECONDS, HAMMER_SWING_DURATION_SECONDS } from "./constants";
+import {
+  DIRECTION_HOLD_TO_MOVE_SECONDS,
+  HAMMER_SWING_DURATION_SECONDS,
+  PLAYER_MOVE_TILES_PER_SECOND,
+} from "./constants";
 
 /** Reduces player cooldowns and returns completed actions to idle. */
 export function advancePlayerTimers(p: GameState["player"], dt: number): void {
@@ -227,7 +231,7 @@ export function advancePlayerMovement(
 
 /** Advances an active move and handles its arrival on a tile. */
 function advanceMovingPlayer(state: GameState, player: GameState["player"], dt: number): void {
-  player.moveProgress += 4.2 * dt;
+  player.moveProgress += PLAYER_MOVE_TILES_PER_SECOND * dt;
   if (player.moveProgress < 1) {
     player.x = player.startX + (player.targetX - player.startX) * player.moveProgress;
     player.y = player.startY + (player.targetY - player.startY) * player.moveProgress;

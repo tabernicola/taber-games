@@ -85,6 +85,23 @@ describe("validateLevelDef", () => {
     expect(validateLevelDef(lvl)).toEqual([]);
   });
 
+  it("accepts runner enemies and runner volcanoes in layered levels", () => {
+    const lvl = cloneFirst();
+    lvl.columns = 8;
+    lvl.rows = 8;
+    lvl.terrainMap = Array.from({ length: 8 }, (_, y) =>
+      Array.from({ length: 8 }, (_, x) =>
+        x === 0 || x === 7 || y === 0 || y === 7 ? "#" : ".",
+      ).join(""),
+    );
+    lvl.elementsMap = Array.from({ length: 8 }, () => "........");
+    lvl.elementsMap[1] = ".P......";
+    lvl.elementsMap[2] = "..N.WV..";
+    lvl.elementsMap[6] = "......E.";
+
+    expect(validateLevelDef(lvl)).toEqual([]);
+  });
+
   it("rejects custom board dimensions that do not match the map", () => {
     const lvl = cloneFirst();
     lvl.columns = 12;

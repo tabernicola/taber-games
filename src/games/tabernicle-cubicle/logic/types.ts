@@ -76,6 +76,7 @@ export interface PetrifiedSmokeEffect {
 
 export interface LavaCreature {
   id: string;
+  kind?: "ball" | "runner";
   x: number;
   y: number;
   tileX: number;
@@ -83,12 +84,17 @@ export interface LavaCreature {
   dir: Direction;
   moveCooldown: number;
   movesSinceRetarget?: number;
+  frozenSecondsRemaining?: number;
+  targetPivotX?: number;
+  targetPivotY?: number;
+  turnsBesidePivot?: number;
   alive: boolean;
 }
 
 export interface VolcanoSpawner {
   x: number;
   y: number;
+  kind?: "ball" | "runner";
   cooldown: number;
   timer: number;
   maxCreatures: number;

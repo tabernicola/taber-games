@@ -16,8 +16,8 @@ import {
   SPRING_TRIGGER_DISTANCE_TILES,
 } from "../springs";
 import { playBlockStop, playHurt, playLavaFill } from "../audio";
+import { PETRIFIED_ROCK_LIFETIME_SECONDS } from "./constants";
 
-const PETRIFIED_ROCK_LIFETIME_SECONDS = 25;
 const PETRIFIED_SMOKE_DURATION_SECONDS = 0.7;
 const HAMMER_HEAD_HIT_RADIUS = 0.58;
 const HAMMER_SWEEP_STEP_DEGREES = 3;
@@ -350,7 +350,7 @@ function handleHammerImpact(
     : undefined;
   if (hammer) {
     stopBlockAtHammer(block, tileX, tileY);
-    if (findHammerAtCell(state.hammers, tileX, tileY) ){
+    if (findHammerAtCell(state.hammers, tileX, tileY)) {
       if (hammer.rotationAnimation) {
         hammer.rotation = normalizeRotation(Math.round(getCurrentHammerRotation(hammer) / 90) * 90);
         hammer.rotationAnimation = undefined;
@@ -362,7 +362,7 @@ function handleHammerImpact(
       return true;
     }
   }
-  
+
   const handleHammer = state.hammers.find(
     (candidate) =>
       distanceToSegment(
