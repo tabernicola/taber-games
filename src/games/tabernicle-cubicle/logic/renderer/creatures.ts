@@ -1,4 +1,8 @@
 import type { GameState } from "../types";
+import { RUNNER_FREEZE_DURATION_SECONDS } from "../engine/constants";
+import { getPetrifiedFrameIndex } from "./blocks";
+
+const PETRIFIED_RUNNER_FRAMES = 8;
 
 /**
  * Renders the fiery body of a lava creature.
@@ -81,15 +85,39 @@ function renderBallCreature(
 }
 
 /**
- * Renders a runner creature sprite, 1.2x larger.
+ * Renders a runner creature sprite, using the 8-frame petrified runner sheet while frozen.
  */
 function renderRunnerCreature(
   ctx: CanvasRenderingContext2D,
   creature: GameState["creatures"][number],
   sprite: HTMLImageElement,
+  petrifiedRunner: HTMLImageElement | null,
   cellW: number,
   cellH: number,
 ): void {
+  const frozenRemaining = creature.frozenSecondsRemaining ?? 0;
+  if (frozenRemaining > 0 && petrifiedRunner?.complete && petrifiedRunner.naturalWidth > 0) {
+    const ageSeconds = Math.max(0, RUNNER_FREEZE_DURATION_SECONDS - frozenRemaining);
+    const frameW = petrifiedRunner.naturalWidth / PETRIFIED_RUNNER_FRAMES;
+    const frameH = petrifiedRunner.naturalHeight;
+    const frameIndex = getPetrifiedFrameIndex(ageSeconds);
+    const drawW = cellW * 1.5;
+    const drawH = drawW * (frameH / frameW);
+    const drawX = creature.x * cellW + (cellW - drawW) / 2;
+    const drawY = creature.y * cellH + (cellH - drawH) / 2 - cellH * 0.15;
+    ctx.drawImage(
+      petrifiedRunner,
+      frameIndex * frameW,
+      0,
+      frameW,
+      frameH,
+      drawX,
+      drawY,
+      drawW,
+      drawH,
+    );
+    return;
+  }
   renderCreatureSprite(ctx, creature, sprite, cellW, cellH, 1.5);
 }
 
@@ -145,6 +173,7 @@ export function renderCreatures(
   t: number,
   spritesheet: HTMLImageElement | null,
   runnerSpritesheet: HTMLImageElement | null,
+  petrifiedRunner: HTMLImageElement | null,
 ) {
   for (const cr of state.creatures) {
     if (!cr.alive) continue;
@@ -152,7 +181,7 @@ export function renderCreatures(
 
     if (creatureSprite?.complete && creatureSprite.naturalWidth > 0) {
       if (cr.kind === "runner") {
-        renderRunnerCreature(ctx, cr, creatureSprite, cellW, cellH);
+        renderRunnerCreature(ctx, cr, creatureSprite, petrifiedRunner, cellW, cellH);
       } else {
         renderBallCreature(ctx, cr, creatureSprite, cellW, cellH);
       }

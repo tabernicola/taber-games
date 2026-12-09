@@ -87,11 +87,8 @@ export function TabernicleGame({ lang, initialLevel = 0 }: TabernicleGameProps) 
     springSpritesheet: null,
     hammerSprite: null,
     lavaTexture: null,
-    petrifiedCracks5: null,
-    petrifiedCracks10: null,
-    petrifiedCracks15: null,
-    petrifiedCracks20: null,
-    petrifiedSmoke: null,
+    petrifiedRock: null,
+    petrifiedRunner: null,
   });
 
   // Update max level in localStorage

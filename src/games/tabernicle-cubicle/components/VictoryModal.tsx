@@ -41,10 +41,10 @@ export function VictoryModal({ state, lang, onRetryLevel, onRestartGame }: Victo
 
           <p className="mt-2 text-sm text-stone-300">
             {isEu
-              ? "10 faseak gainditu dituzu eta dinosauro arrautza guztiak erreskatatu dituzu!"
+              ? "10 faseak gainditu dituzu eta urrezko eraztun guztiak bildu dituzu!"
               : isEn
-                ? "You cleared all 10 stages and rescued every prehistoric dinosaur egg!"
-                : "¡Has superado las 10 fases y rescatado todos los huevos prehistóricos!"}
+                ? "You cleared all 10 stages and collected every golden ring!"
+                : "¡Has superado las 10 fases y recogido todos los anillos dorados!"}
           </p>
 
           <div className="my-5 rounded-xl border border-yellow-800/40 bg-yellow-950/30 p-3">

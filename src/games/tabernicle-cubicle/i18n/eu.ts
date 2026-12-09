@@ -2,11 +2,11 @@ export const eu = {
   "home.card.tabernicle.tag": "Arcade · Puzleak",
   "home.card.tabernicle.title": "Tabernicle Cubicle",
   "home.card.tabernicle.desc":
-    "Kickle Cubicle klasikoan oinarritua: Taber-ek labako izakiak harrizko bloke bihurtzen ditu, labara bultzatzen ditu bideak egiteko eta dinosauro arrautzak erreskatatzen ditu.",
+    "Kickle Cubicle klasikoan oinarritua: Taber-ek labako izakiak harrizko bloke bihurtzen ditu, labara bultzatzen ditu bideak egiteko eta urrezko eraztunak biltzen ditu.",
 
   "tabernicle.title": "Tabernicle Cubicle",
   "tabernicle.desc":
-    "Lagundu Taberri sumendi-abentura honetan. Jaurti sua labako munstroak petrifikatzeko, bultzatu blokeak laba zeharkatzeko zubiak eraikitzeko, altxatu tontorrak zure porrarekin eta bildu dinosauro arrautza guztiak.",
+    "Lagundu Taberri sumendi-abentura honetan. Jaurti sua labako munstroak petrifikatzeko, bultzatu blokeak laba zeharkatzeko zubiak eraikitzeko, altxatu tontorrak zure porrarekin eta bildu urrezko eraztun guztiak.",
   "tabernicle.playNow": "Hasi Jolasten!",
   "tabernicle.resumeStage": "Jarraitu Fasea",
   "tabernicle.selectStage": "Hautatu Fasea",
@@ -19,7 +19,7 @@ export const eu = {
   "tabernicle.rule3":
     "Kolpatu lurra zure porrarekin tontor bat altxatzeko; blokeak gelditu egingo dira norabidea 90° aldatzeko. Berriro jo kentzeko.",
   "tabernicle.rule4":
-    "Saihestu labako izaki biziak ukitzea (bizitza bat galduko duzu). Bildu dinosauro arrautza guztiak fasea osatzeko!",
+    "Saihestu labako izaki biziak ukitzea (bizitza bat galduko duzu). Bildu urrezko eraztun guztiak fasea osatzeko!",
 
   "tabernicle.controls.title": "Kontrolak",
   "tabernicle.controls.move": "Geziek edo W, A, S, D teklek Taber mugitzen dute.",

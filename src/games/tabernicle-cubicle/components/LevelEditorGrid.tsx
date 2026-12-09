@@ -27,7 +27,7 @@ const ELEMENT_TOOLS: TileTool[] = [
   { char: "V", label: "Volcán de bolas", symbol: "🌋", cellClass: "bg-red-800 text-amber-200" },
   { char: "W", label: "Volcán de runners", symbol: "🌋🏃", cellClass: "bg-blue-800 text-cyan-100" },
   { char: "P", label: "Taber", symbol: "🧔", cellClass: "bg-amber-500 text-stone-950" },
-  { char: "E", label: "Huevo", symbol: "🥚", cellClass: "bg-cyan-700 text-cyan-100" },
+  { char: "E", label: "Anillo", symbol: "🪙", cellClass: "bg-amber-700 text-amber-100" },
   { char: "B", label: "Bloque", symbol: "🪨", cellClass: "bg-stone-500 text-stone-100" },
   { char: "C", label: "Bola", symbol: "👾", cellClass: "bg-rose-700 text-rose-100" },
   { char: "N", label: "Runner", symbol: "🏃", cellClass: "bg-orange-700 text-orange-100" },

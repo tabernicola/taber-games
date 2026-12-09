@@ -95,42 +95,71 @@ function renderBlockSpeedLines(
   ctx.stroke();
 }
 
+const PETRIFIED_ROCK_FRAMES = 8;
+const PETRIFY_FREEZE_DURATION_SECONDS = 0.32;
+
+/** Returns the 0-based sprite frame index (0..6) for a petrified rock or frozen runner at its current age. */
+export function getPetrifiedFrameIndex(ageSeconds: number): number {
+  if (ageSeconds < PETRIFY_FREEZE_DURATION_SECONDS) {
+    return Math.min(3, Math.max(0, Math.floor((ageSeconds / PETRIFY_FREEZE_DURATION_SECONDS) * 4)));
+  }
+  if (ageSeconds >= 20) return 6;
+  if (ageSeconds >= 15) return 5;
+  if (ageSeconds >= 10) return 4;
+  return 3;
+}
+
+/**
+ * Renders a petrified creature block using the 8-frame spritesheet
+ * (frames 0-3: freezing animation, frame 3: resting block, frames 4-6: cracking stages).
+ */
+function renderPetrifiedBlockSprite(
+  ctx: CanvasRenderingContext2D,
+  petrifiedRock: HTMLImageElement,
+  bx: number,
+  by: number,
+  cellW: number,
+  cellH: number,
+  ageSeconds: number,
+): void {
+  const frameW = petrifiedRock.naturalWidth / PETRIFIED_ROCK_FRAMES;
+  const frameH = petrifiedRock.naturalHeight;
+  const frameIndex = getPetrifiedFrameIndex(ageSeconds);
+  ctx.drawImage(petrifiedRock, frameIndex * frameW, 0, frameW, frameH, bx, by, cellW, cellH);
+}
+
 /**
  * Renders all stone blocks in the game state.
- * Each block has shadow, face, glyph, and optional speed lines when sliding.
+ * Petrified creatures use the 8-frame spritesheet; regular blocks use the procedural stone face.
  */
 export function renderBlocks(
   ctx: CanvasRenderingContext2D,
   state: GameState,
   cellW: number,
   cellH: number,
-  petrifiedCracks5: HTMLImageElement | null,
-  petrifiedCracks10: HTMLImageElement | null,
-  petrifiedCracks15: HTMLImageElement | null,
-  petrifiedCracks20: HTMLImageElement | null,
+  petrifiedRock: HTMLImageElement | null,
 ) {
+  const hasSprite = Boolean(petrifiedRock?.complete && petrifiedRock.naturalWidth > 0);
+
   for (const block of state.blocks) {
     const bx = block.x * cellW;
     const by = block.y * cellH;
 
     renderBlockShadow(ctx, bx, by, cellW, cellH);
-    renderBlockFace(ctx, bx, by, cellW, cellH);
-    renderBlockGlyph(ctx, bx, by, cellW, cellH);
 
-    if (block.isPetrifiedCreature && block.petrifiedAgeSeconds !== undefined) {
-      const agingImage =
-        block.petrifiedAgeSeconds >= 20
-          ? petrifiedCracks20
-          : block.petrifiedAgeSeconds >= 15
-            ? petrifiedCracks15
-            : block.petrifiedAgeSeconds >= 10
-              ? petrifiedCracks10
-              : block.petrifiedAgeSeconds >= 5
-                ? petrifiedCracks5
-                : null;
-      if (agingImage?.complete && agingImage.naturalWidth > 0) {
-        ctx.drawImage(agingImage, bx, by, cellW, cellH);
-      }
+    if (block.isPetrifiedCreature && hasSprite && petrifiedRock) {
+      renderPetrifiedBlockSprite(
+        ctx,
+        petrifiedRock,
+        bx,
+        by,
+        cellW,
+        cellH,
+        block.petrifiedAgeSeconds ?? 0,
+      );
+    } else {
+      renderBlockFace(ctx, bx, by, cellW, cellH);
+      renderBlockGlyph(ctx, bx, by, cellW, cellH);
     }
 
     if (block.sliding && block.slideDir && (block.hammerPauseSeconds ?? 0) <= 0) {

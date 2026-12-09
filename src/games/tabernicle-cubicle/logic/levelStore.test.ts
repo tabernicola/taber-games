@@ -37,7 +37,7 @@ describe("validateLevelDef", () => {
     const lvl = cloneFirst();
     lvl.map = lvl.map.map((row) => row.replace("E", "."));
     const errors = validateLevelDef(lvl);
-    expect(errors.some((e) => e.includes("huevo"))).toBe(true);
+    expect(errors.some((e) => e.includes("anillo"))).toBe(true);
   });
 
   it("rejects negative maxCreatures and invalid map dimensions", () => {

@@ -24,11 +24,8 @@ export interface LoadedImages {
   springSpritesheet: HTMLImageElement | null;
   hammerSprite: HTMLImageElement | null;
   lavaTexture: HTMLImageElement | null;
-  petrifiedCracks5: HTMLImageElement | null;
-  petrifiedCracks10: HTMLImageElement | null;
-  petrifiedCracks15: HTMLImageElement | null;
-  petrifiedCracks20: HTMLImageElement | null;
-  petrifiedSmoke: HTMLImageElement | null;
+  petrifiedRock: HTMLImageElement | null;
+  petrifiedRunner: HTMLImageElement | null;
 }
 
 export interface RenderEffects {
@@ -59,11 +56,8 @@ export function loadTaberImages(): LoadedImages {
       springSpritesheet: null,
       hammerSprite: null,
       lavaTexture: null,
-      petrifiedCracks5: null,
-      petrifiedCracks10: null,
-      petrifiedCracks15: null,
-      petrifiedCracks20: null,
-      petrifiedSmoke: null,
+      petrifiedRock: null,
+      petrifiedRunner: null,
     };
   }
 
@@ -81,16 +75,10 @@ export function loadTaberImages(): LoadedImages {
   hammerSprite.src = "/tabernicle-cubicle/sprites/hammer.png";
   const lavaTexture = new Image();
   lavaTexture.src = "/tabernicle-cubicle/sprites/lava.png";
-  const petrifiedCracks5 = new Image();
-  petrifiedCracks5.src = "/tabernicle-cubicle/sprites/petrified-rock-5.svg";
-  const petrifiedCracks10 = new Image();
-  petrifiedCracks10.src = "/tabernicle-cubicle/sprites/petrified-rock-10.svg";
-  const petrifiedCracks15 = new Image();
-  petrifiedCracks15.src = "/tabernicle-cubicle/sprites/petrified-rock-15.svg";
-  const petrifiedCracks20 = new Image();
-  petrifiedCracks20.src = "/tabernicle-cubicle/sprites/petrified-rock-20.svg";
-  const petrifiedSmoke = new Image();
-  petrifiedSmoke.src = "/tabernicle-cubicle/sprites/petrified-rock-smoke.svg";
+  const petrifiedRock = new Image();
+  petrifiedRock.src = "/tabernicle-cubicle/sprites/petrified-rock.png";
+  const petrifiedRunner = new Image();
+  petrifiedRunner.src = "/tabernicle-cubicle/sprites/petrified-runner.png";
 
   return {
     spritesheet,
@@ -100,11 +88,8 @@ export function loadTaberImages(): LoadedImages {
     springSpritesheet,
     hammerSprite,
     lavaTexture,
-    petrifiedCracks5,
-    petrifiedCracks10,
-    petrifiedCracks15,
-    petrifiedCracks20,
-    petrifiedSmoke,
+    petrifiedRock,
+    petrifiedRunner,
   };
 }
 
@@ -133,21 +118,21 @@ export function renderGame(
   renderMounds(ctx, state, cellW, cellH);
   renderEggs(ctx, state, cellW, cellH, t);
   renderRoughGround(ctx, state, cellW, cellH);
-  renderBlocks(
+  renderBlocks(ctx, state, cellW, cellH, images.petrifiedRock);
+  renderSprings(ctx, state, cellW, cellH, images.springSpritesheet);
+  renderHammers(ctx, state, cellW, cellH, images.hammerSprite);
+  renderBlockBreakEffects(ctx, state, cellW, cellH);
+  renderPetrifiedSmoke(ctx, state, cellW, cellH, images.petrifiedRock, images.petrifiedRunner);
+  renderCreatures(
     ctx,
     state,
     cellW,
     cellH,
-    images.petrifiedCracks5,
-    images.petrifiedCracks10,
-    images.petrifiedCracks15,
-    images.petrifiedCracks20,
+    t,
+    images.enemySpritesheet,
+    images.runnerSpritesheet,
+    images.petrifiedRunner,
   );
-  renderSprings(ctx, state, cellW, cellH, images.springSpritesheet);
-  renderHammers(ctx, state, cellW, cellH, images.hammerSprite);
-  renderBlockBreakEffects(ctx, state, cellW, cellH);
-  renderPetrifiedSmoke(ctx, state, cellW, cellH, images.petrifiedSmoke);
-  renderCreatures(ctx, state, cellW, cellH, t, images.enemySpritesheet, images.runnerSpritesheet);
   renderFlames(ctx, state, cellW, cellH);
   renderPlayer(
     ctx,

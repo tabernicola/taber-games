@@ -2,11 +2,11 @@ export const en = {
   "home.card.tabernicle.tag": "Arcade · Puzzle",
   "home.card.tabernicle.title": "Tabernicle Cubicle",
   "home.card.tabernicle.desc":
-    "Inspired by Kickle Cubicle: Taber calcinates lava monsters into stone blocks, kicks them into lava to pave paths, and rescues dino eggs.",
+    "Inspired by Kickle Cubicle: Taber calcinates lava monsters into stone blocks, kicks them into lava to pave paths, and collects golden rings.",
 
   "tabernicle.title": "Tabernicle Cubicle",
   "tabernicle.desc":
-    "Join Taber on his prehistoric volcanic adventure. Shoot flame breath to petrify lava creatures into stone, slide blocks into magma to build bridges, raise earthen pivots with your club, and collect every dinosaur egg.",
+    "Join Taber on his prehistoric volcanic adventure. Shoot flame breath to petrify lava creatures into stone, slide blocks into magma to build bridges, raise earthen pivots with your club, and collect every golden ring.",
   "tabernicle.playNow": "Play Now!",
   "tabernicle.resumeStage": "Resume Stage",
   "tabernicle.selectStage": "Select Stage",
@@ -20,7 +20,7 @@ export const en = {
   "tabernicle.rule3":
     "Strike the ground with your club to raise an earthen mound that stops sliding blocks and lets you redirect them. Hit it again to clear it.",
   "tabernicle.rule4":
-    "Avoid touching living lava monsters (you will lose a life). Collect every dinosaur egg to clear the stage!",
+    "Avoid touching living lava monsters (you will lose a life). Collect every golden ring to clear the stage!",
 
   "tabernicle.controls.title": "Controls",
   "tabernicle.controls.move": "Arrow keys or W, A, S, D to move Taber.",

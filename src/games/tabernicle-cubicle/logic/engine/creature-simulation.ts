@@ -2,6 +2,7 @@ import type { Direction, GameState } from "../types";
 import { getDirDelta } from "./dir";
 import { isWalkableForCreature } from "./collision";
 import { rotateDirCW } from "./hammers";
+import { displaceEggAt } from "./egg-displacement";
 import {
   CREATURE_MOVE_INTERVAL_SECONDS,
   RUNNER_FREEZE_DURATION_SECONDS,
@@ -90,6 +91,13 @@ function calcineTouchedCreature(
     if (creature.kind === "runner") {
       if ((creature.frozenSecondsRemaining ?? 0) > 0) {
         state.creatures.splice(index, 1);
+        state.petrifiedSmokeEffects.push({
+          x: creature.x,
+          y: creature.y,
+          timeRemaining: 0.7,
+          duration: 0.7,
+          kind: "runner",
+        });
         playCalcine();
         state.score += 75;
         return true;
@@ -361,9 +369,12 @@ function attemptCreatureStep(
     return;
   }
 
+  const prevX = creature.tileX;
+  const prevY = creature.tileY;
   creature.tileX = nextX;
   creature.tileY = nextY;
   creature.movesSinceRetarget = (creature.movesSinceRetarget ?? 0) + 1;
+  displaceEggAt(state, nextX, nextY, prevX, prevY);
 }
 
 /** Chooses the cardinal direction that most directly reduces distance to the player. */

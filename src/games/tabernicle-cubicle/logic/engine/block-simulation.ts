@@ -17,6 +17,7 @@ import {
 } from "../springs";
 import { playBlockStop, playHurt, playLavaFill } from "../audio";
 import { PETRIFIED_ROCK_LIFETIME_SECONDS } from "./constants";
+import { displaceEggAt } from "./egg-displacement";
 
 const PETRIFIED_SMOKE_DURATION_SECONDS = 0.7;
 const HAMMER_HEAD_HIT_RADIUS = 0.58;
@@ -208,6 +209,9 @@ function advanceBlock(
   const tileX = Math.round(block.x);
   const tileY = Math.round(block.y);
   if (handleSpringContact(state, block, tileX, tileY, dx, dy, dt)) return;
+  if (tileX !== previousTileX || tileY !== previousTileY) {
+    displaceEggAt(state, tileX, tileY, tileX - dx, tileY - dy);
+  }
   if (
     handleHammerImpact(
       state,

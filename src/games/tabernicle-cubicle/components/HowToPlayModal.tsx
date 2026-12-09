@@ -98,23 +98,19 @@ export function HowToPlayModal({ isOpen, onClose, lang }: HowToPlayModalProps) {
             </div>
           </div>
 
-          {/* Rule 4: Eggs Objective */}
-          <div className="flex items-start gap-3 rounded-xl border border-cyan-900/40 bg-cyan-950/20 p-3">
-            <span className="text-2xl">🥚</span>
+          {/* Rule 4: Golden Rings Objective */}
+          <div className="flex items-start gap-3 rounded-xl border border-amber-900/40 bg-amber-950/20 p-3">
+            <span className="text-2xl">🪙</span>
             <div>
-              <h4 className="font-bold text-cyan-300">
-                {isEu
-                  ? "4. Dinosauro Arrautzak"
-                  : isEn
-                    ? "4. Dinosaur Eggs"
-                    : "4. Huevos de Dinosaurio"}
+              <h4 className="font-bold text-amber-300">
+                {isEu ? "4. Urrezko Eraztunak" : isEn ? "4. Golden Rings" : "4. Anillos Dorados"}
               </h4>
               <p className="mt-0.5 text-xs text-stone-300">
                 {isEu
-                  ? "Bildu faseko arrautza guztiak hurrengo fasera igarotzeko. Kontuz labako izakiekin!"
+                  ? "Bildu faseko eraztun guztiak hurrengo fasera igarotzeko. Kontuz labako izakiekin!"
                   : isEn
-                    ? "Collect all dinosaur eggs to clear the stage. Watch out for living lava creatures!"
-                    : "Recoge todos los huevos de dinosaurio para completar la fase. ¡Cuidado con tocar criaturas vivas!"}
+                    ? "Collect all golden rings to clear the stage. Watch out for living lava creatures!"
+                    : "Recoge todos los anillos dorados para completar la fase. ¡Cuidado con tocar criaturas vivas!"}
               </p>
             </div>
           </div>

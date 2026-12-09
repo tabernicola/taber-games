@@ -3,6 +3,7 @@ import type { InputState } from "./dir";
 import { getDirDelta } from "./dir";
 import { findHammerAt, findHammerAtCell } from "./hammers";
 import { isWalkableForPlayer } from "./collision";
+import { isEggFlying } from "./egg-displacement";
 import {
   playBlockBreak,
   playBlockSlide,
@@ -251,10 +252,13 @@ function advanceMovingPlayer(state: GameState, player: GameState["player"], dt: 
 }
 
 /** Collects the egg on the player's tile and checks for a level win. */
-function collectEggAtPlayer(state: GameState, player: GameState["player"]): void {
+export function collectEggAtPlayer(state: GameState, player: GameState["player"]): void {
   const egg = state.eggs.find(
     (candidate) =>
-      !candidate.collected && candidate.x === player.tileX && candidate.y === player.tileY,
+      !candidate.collected &&
+      !isEggFlying(candidate) &&
+      candidate.x === player.tileX &&
+      candidate.y === player.tileY,
   );
   if (!egg) return;
   egg.collected = true;

@@ -181,7 +181,7 @@ export function validateLevelDef(def: LevelDef): string[] {
     errors.push(`Debe haber exactamente 1 posición de inicio de Taber (hay ${players}).`);
   }
   if (eggs < 1) {
-    errors.push("Debe haber al menos 1 huevo de dinosaurio (E).");
+    errors.push("Debe haber al menos 1 anillo dorado (E).");
   }
   return errors;
 }

@@ -107,7 +107,9 @@ describe("Tabernicle Cubicle Engine", () => {
     runner.y = runner.tileY = 3;
     state.player.tileX = 5;
     state.player.tileY = 3;
-    state.flames = [{ id: "test-flame", x: 3, y: 3, dir: "right", speed: 0, alive: true, originX: 3, originY: 3 }];
+    state.flames = [
+      { id: "test-flame", x: 3, y: 3, dir: "right", speed: 0, alive: true, originX: 3, originY: 3 },
+    ];
 
     updateFlames(state, 0, 8, 8);
     expect(runner.frozenSecondsRemaining).toBe(RUNNER_FREEZE_DURATION_SECONDS);
@@ -1305,7 +1307,18 @@ describe("Tabernicle Cubicle Engine", () => {
         speed: 8.5,
       },
     ];
-    state.flames = [{ id: "reset-flame", x: 4.5, y: 5, dir: "right", speed: 10, alive: true, originX: 4.5, originY: 5 }];
+    state.flames = [
+      {
+        id: "reset-flame",
+        x: 4.5,
+        y: 5,
+        dir: "right",
+        speed: 10,
+        alive: true,
+        originX: 4.5,
+        originY: 5,
+      },
+    ];
 
     state = stepGame(state, 0.05, {
       direction: null,
@@ -1514,5 +1527,138 @@ describe("Tabernicle Cubicle Engine", () => {
 
     expect(next.levelTimeSeconds).toBe(90);
     expect(next.score).toBe(50);
+  });
+
+  it("launches a ring in a flying spin to the creature's previous tile when a creature steps on it", () => {
+    let state = initLevel(0);
+    state.eggs = [{ id: "ring-1", x: 5, y: 5, collected: false }];
+    state.totalEggs = 1;
+    state.creatures = [
+      {
+        id: "cr-1",
+        kind: "ball",
+        x: 4,
+        y: 5,
+        tileX: 4,
+        tileY: 5,
+        dir: "right",
+        moveCooldown: 0.01,
+        movesSinceRetarget: 0,
+        alive: true,
+      },
+    ];
+    state.player.tileX = 18;
+    state.player.tileY = 12;
+    state.player.x = 18;
+    state.player.y = 12;
+
+    state = stepGame(state, 0.02, {
+      direction: null,
+      firePressed: false,
+      clubPressed: false,
+      directionChanged: false,
+    });
+
+    expect(state.creatures[0].tileX).toBe(5);
+    expect(state.eggs[0].x).toBe(4);
+    expect(state.eggs[0].y).toBe(5);
+    expect(state.eggs[0].flyFromX).toBe(5);
+    expect(state.eggs[0].flyFromY).toBe(5);
+    expect(state.eggs[0].flyDurationSeconds).toBeGreaterThan(0);
+
+    // Advance until flight completes
+    for (let i = 0; i < 10; i++) {
+      state = stepGame(state, 0.05, {
+        direction: null,
+        firePressed: false,
+        clubPressed: false,
+        directionChanged: false,
+      });
+    }
+
+    expect(state.eggs[0].flyDurationSeconds).toBeUndefined();
+    expect(state.eggs[0].x).toBe(4);
+    expect(state.eggs[0].y).toBe(5);
+  });
+
+  it("launches a ring in a flying spin to the block's previous tile when a sliding block passes over it", () => {
+    let state = initLevel(0);
+    state.eggs = [{ id: "ring-1", x: 6, y: 5, collected: false }];
+    state.totalEggs = 1;
+    state.blocks = [
+      {
+        id: "blk-1",
+        x: 5,
+        y: 5,
+        tileX: 5,
+        tileY: 5,
+        sliding: true,
+        slideDir: "right",
+        speed: 10,
+      },
+    ];
+
+    // Step enough for block to cross from tile 5 to tile 6
+    state = stepGame(state, 0.06, {
+      direction: null,
+      firePressed: false,
+      clubPressed: false,
+      directionChanged: false,
+    });
+
+    expect(state.eggs[0].x).toBe(5);
+    expect(state.eggs[0].y).toBe(5);
+    expect(state.eggs[0].flyFromX).toBe(6);
+    expect(state.eggs[0].flyFromY).toBe(5);
+    expect(state.eggs[0].flyDurationSeconds).toBeGreaterThan(0);
+  });
+
+  it("collects a displaced ring only after it lands on the player's tile", () => {
+    let state = initLevel(0);
+    state.eggs = [{ id: "ring-1", x: 6, y: 5, collected: false }];
+    state.totalEggs = 1;
+    state.player.tileX = 5;
+    state.player.tileY = 5;
+    state.player.x = 5;
+    state.player.y = 5;
+    state.creatures = [
+      {
+        id: "cr-1",
+        kind: "ball",
+        x: 5,
+        y: 5,
+        tileX: 5,
+        tileY: 5,
+        dir: "right",
+        moveCooldown: 0.01,
+        movesSinceRetarget: 0,
+        alive: true,
+      },
+    ];
+    state.player.invincibleTimer = 2.0;
+
+    state = stepGame(state, 0.02, {
+      direction: null,
+      firePressed: false,
+      clubPressed: false,
+      directionChanged: false,
+    });
+
+    // Mid-flight: not yet collected
+    expect(state.eggs[0].collected).toBe(false);
+    expect(state.status).toBe("playing");
+
+    // Advance until flight finishes
+    for (let i = 0; i < 10; i++) {
+      state = stepGame(state, 0.05, {
+        direction: null,
+        firePressed: false,
+        clubPressed: false,
+        directionChanged: false,
+      });
+    }
+
+    expect(state.eggs[0].collected).toBe(true);
+    expect(state.status).toBe("level_won");
   });
 });

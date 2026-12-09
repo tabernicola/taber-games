@@ -27,6 +27,10 @@ export interface DinoEgg {
   x: number; // grid col (0..20)
   y: number; // grid row (0..13)
   collected: boolean;
+  flyFromX?: number;
+  flyFromY?: number;
+  flyElapsedSeconds?: number;
+  flyDurationSeconds?: number;
 }
 
 export interface Mound {
@@ -74,6 +78,7 @@ export interface PetrifiedSmokeEffect {
   y: number;
   timeRemaining: number;
   duration: number;
+  kind?: "rock" | "runner";
 }
 
 export interface LavaCreature {

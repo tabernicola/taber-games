@@ -4,11 +4,13 @@ import type { InputState } from "./dir";
 import {
   advancePlayerMovement,
   advancePlayerTimers,
+  collectEggAtPlayer,
   handleClubSmash,
   handlePlayerActions,
 } from "./player-actions";
 import { advancePetrifiedBlocks, updateBlocks, updateHammerSwings } from "./block-simulation";
 import { updateCreatures, updateFlames, updateVolcanoes } from "./creature-simulation";
+import { advanceFlyingEggs } from "./egg-displacement";
 
 export {
   advancePlayerTimers,
@@ -95,4 +97,8 @@ function advanceWorld(
   updateBlocks(state, dt, gridCols, gridRows);
   updateVolcanoes(state, dt, gridCols, gridRows);
   updateCreatures(state, dt, gridCols, gridRows);
+  advanceFlyingEggs(state, dt);
+  if (!state.player.moving) {
+    collectEggAtPlayer(state, state.player);
+  }
 }
