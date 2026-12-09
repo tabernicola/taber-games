@@ -57,6 +57,8 @@ export interface Flame {
   dir: Direction;
   speed: number;
   alive: boolean;
+  originX: number;
+  originY: number;
 }
 
 export interface BlockBreakEffect {

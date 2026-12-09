@@ -1,12 +1,12 @@
 import type { CellType } from "../types";
 import type { Direction } from "../types";
-import type { Hammer } from "../types";
-import type { LavaCreature } from "../types";
-import type { Mound } from "../types";
+import type { Hammer } from "../types";import type { Mound } from "../types";
 import type { Player } from "../types";
 import type { StoneBlock } from "../types";
 import { getDirDelta } from "./dir";
 import { isHammerOccupiedAt } from "./hammers";
+
+import type { LavaCreature } from "../types";
 
 export function isWalkableForPlayer(
   x: number,
@@ -16,6 +16,7 @@ export function isWalkableForPlayer(
   mounds: Mound[],
   blocks: StoneBlock[],
   hammers: Hammer[] = [],
+  creatures: LavaCreature[] = [],
 ): boolean {
   if (x < 0 || x >= (grid[0]?.length ?? 0) || y < 0 || y >= grid.length) return false;
   const cell = grid[y][x];
@@ -28,6 +29,7 @@ export function isWalkableForPlayer(
 
   // StoneBlock blocks Taber from directly walking onto it (he pushes it instead)
   if (blocks.some((b) => b.tileX === x && b.tileY === y)) return false;
+  if (creatures.some((c) => c.alive && c.kind === "runner" && (c.frozenSecondsRemaining ?? 0) > 0 && c.tileX === x && c.tileY === y)) return false;
   // Only the hammer's moving head and central handle block the player.
   if (hammers.some((hammer) => isHammerOccupiedAt(hammer, x, y))) return false;
 
@@ -42,6 +44,7 @@ export function isWalkableForCreature(
   mounds: Mound[],
   blocks: StoneBlock[],
   hammers: Hammer[] = [],
+  creatures: LavaCreature[] = [],
 ): boolean {
   if (x < 0 || x >= (grid[0]?.length ?? 0) || y < 0 || y >= grid.length) return false;
   const cell = grid[y][x];
@@ -51,6 +54,7 @@ export function isWalkableForCreature(
   if (cell === "rough") return false;
   if (mounds.some((m) => m.x === x && m.y === y)) return false;
   if (blocks.some((b) => b.tileX === x && b.tileY === y)) return false;
+  if (creatures.some((c) => c.alive && c.kind === "runner" && (c.frozenSecondsRemaining ?? 0) > 0 && c.tileX === x && c.tileY === y)) return false;
   if (
     hammers.some((hammer) => Math.abs(hammer.centerX - x) <= 1 && Math.abs(hammer.centerY - y) <= 1)
   ) {

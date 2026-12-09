@@ -136,6 +136,8 @@ export function handlePlayerShootFlame(
     dir: p.dir,
     speed: 13.0,
     alive: true,
+    originX: p.x + dx * 0.7,
+    originY: p.y + dy * 0.7,
   });
 }
 
@@ -277,6 +279,7 @@ function beginPlayerMovement(state: GameState, player: GameState["player"]): voi
     state.mounds,
     state.blocks,
     state.hammers,
+    state.creatures,
   );
   if (!canWalk) return;
   player.moving = true;

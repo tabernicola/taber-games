@@ -68,6 +68,32 @@ function renderCreatureEyes(
 }
 
 /**
+ * Renders a lava creature sprite.
+ */
+function renderBallCreature(
+  ctx: CanvasRenderingContext2D,
+  creature: GameState["creatures"][number],
+  sprite: HTMLImageElement,
+  cellW: number,
+  cellH: number,
+): void {
+  renderCreatureSprite(ctx, creature, sprite, cellW, cellH, 1);
+}
+
+/**
+ * Renders a runner creature sprite, 1.2x larger.
+ */
+function renderRunnerCreature(
+  ctx: CanvasRenderingContext2D,
+  creature: GameState["creatures"][number],
+  sprite: HTMLImageElement,
+  cellW: number,
+  cellH: number,
+): void {
+  renderCreatureSprite(ctx, creature, sprite, cellW, cellH, 1.5);
+}
+
+/**
  * Draws a creature's current animation frame and adds a visible overlay while it is frozen.
  */
 function renderCreatureSprite(
@@ -76,6 +102,7 @@ function renderCreatureSprite(
   sprite: HTMLImageElement,
   cellW: number,
   cellH: number,
+  scale: number = 1,
 ): void {
   const frameW = sprite.naturalWidth / 8;
   const frameH = sprite.naturalHeight / 4;
@@ -84,10 +111,10 @@ function renderCreatureSprite(
   const distanceToTarget = Math.hypot(creature.tileX - creature.x, creature.tileY - creature.y);
   const progress = Math.max(0, Math.min(1, 1 - distanceToTarget));
   const frameCol = distanceToTarget > 0.02 ? Math.min(7, Math.floor(progress * 8)) : 0;
-  const drawW = cellW;
+  const drawW = cellW * scale;
   const drawH = drawW * (frameH / frameW);
   const drawX = creature.x * cellW + (cellW - drawW) / 2;
-  const drawY = creature.y * cellH + (cellH - drawH) / 2;
+  const drawY = creature.y * cellH + (cellH - drawH) / 2 - (scale > 1 ? cellH * 0.15 : 0);
 
   ctx.drawImage(
     sprite,
@@ -122,18 +149,26 @@ export function renderCreatures(
   for (const cr of state.creatures) {
     if (!cr.alive) continue;
     const creatureSprite = cr.kind === "runner" ? runnerSpritesheet : spritesheet;
-    const cx = cr.x * cellW;
-    const cy = cr.y * cellH;
 
     if (creatureSprite?.complete && creatureSprite.naturalWidth > 0) {
-      renderCreatureSprite(ctx, cr, creatureSprite, cellW, cellH);
+      if (cr.kind === "runner") {
+        renderRunnerCreature(ctx, cr, creatureSprite, cellW, cellH);
+      } else {
+        renderBallCreature(ctx, cr, creatureSprite, cellW, cellH);
+      }
       continue;
     }
 
+    const isRunner = cr.kind === "runner";
+    const scale = isRunner ? 1.2 : 1;
+    const scaledCellW = cellW * scale;
+    const scaledCellH = cellH * scale;
+    const cx = cr.x * cellW + (cellW - scaledCellW) / 2;
+    const cy = cr.y * cellH + (cellH - scaledCellH) / 2 - (isRunner ? cellH * 0.1 : 0);
     const crBounce = Math.sin(t * 8 + cr.x) * 3;
 
-    renderCreatureBody(ctx, cx, cy, cellW, cellH, crBounce);
-    renderCreatureFlameTuft(ctx, cx, cy, cellW, cellH, crBounce);
-    renderCreatureEyes(ctx, cx, cy, cellW, cellH, crBounce);
+    renderCreatureBody(ctx, cx, cy, scaledCellW, scaledCellH, crBounce);
+    renderCreatureFlameTuft(ctx, cx, cy, scaledCellW, scaledCellH, crBounce);
+    renderCreatureEyes(ctx, cx, cy, scaledCellW, scaledCellH, crBounce);
   }
 }

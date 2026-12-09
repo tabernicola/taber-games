@@ -26,7 +26,10 @@ export function updateFlames(
     flame.y += dy * flame.speed * dt;
     if (advanceFlame(state, flame.x, flame.y, gridCols, gridRows)) {
       state.flames.splice(index, 1);
+      continue;
     }
+    const traveled = Math.hypot(flame.x - flame.originX, flame.y - flame.originY);
+    if (traveled >= 6) state.flames.splice(index, 1);
   }
 }
 
@@ -85,6 +88,12 @@ function calcineTouchedCreature(
     const creature = state.creatures[index];
     if (!creature.alive || Math.hypot(x - creature.x, y - creature.y) >= 0.65) continue;
     if (creature.kind === "runner") {
+      if ((creature.frozenSecondsRemaining ?? 0) > 0) {
+        state.creatures.splice(index, 1);
+        playCalcine();
+        state.score += 75;
+        return true;
+      }
       freezeRunner(creature);
       return true;
     }
@@ -293,6 +302,15 @@ function waitAtPivot(state: GameState, creature: Creature): boolean {
     creature.turnsBesidePivot = 0;
     return false;
   }
+  const deltaX = target.x - creature.tileX;
+  const deltaY = target.y - creature.tileY;
+  const requiredDir: Direction =
+    deltaX > 0 ? "right" : deltaX < 0 ? "left" : deltaY > 0 ? "down" : "up";
+  if (creature.dir !== requiredDir) {
+    creature.dir = requiredDir;
+    creature.turnsBesidePivot = 0;
+    return true;
+  }
   creature.turnsBesidePivot = (creature.turnsBesidePivot ?? 0) + 1;
   if (creature.turnsBesidePivot > 2) {
     const moundIndex = state.mounds.findIndex(
@@ -335,6 +353,7 @@ function attemptCreatureStep(
       state.mounds,
       state.blocks,
       state.hammers,
+      state.creatures,
     );
   if (!canMove) {
     creature.dir = rotateDirCW(creature.dir);

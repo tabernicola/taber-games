@@ -86,14 +86,15 @@ describe("Tabernicle Cubicle Engine", () => {
 
     runner.tileX = runner.x = 3;
     runner.tileY = runner.y = 3;
+    runner.dir = "right";
     runner.targetPivotX = 4;
     runner.targetPivotY = 3;
     runner.turnsBesidePivot = 0;
     runner.moveCooldown = RUNNER_MOVE_INTERVAL_SECONDS;
-    updateCreatures(state, 0.3, 8, 8);
-    updateCreatures(state, 0.3, 8, 8);
+    updateCreatures(state, 0.4, 8, 8);
+    updateCreatures(state, 0.4, 8, 8);
     expect(state.mounds).toHaveLength(1);
-    updateCreatures(state, 0.3, 8, 8);
+    updateCreatures(state, 0.4, 8, 8);
     expect(state.mounds).toHaveLength(0);
     expect(runner.tileX).toBe(3);
   });
@@ -106,7 +107,7 @@ describe("Tabernicle Cubicle Engine", () => {
     runner.y = runner.tileY = 3;
     state.player.tileX = 5;
     state.player.tileY = 3;
-    state.flames = [{ id: "test-flame", x: 3, y: 3, dir: "right", speed: 0, alive: true }];
+    state.flames = [{ id: "test-flame", x: 3, y: 3, dir: "right", speed: 0, alive: true, originX: 3, originY: 3 }];
 
     updateFlames(state, 0, 8, 8);
     expect(runner.frozenSecondsRemaining).toBe(RUNNER_FREEZE_DURATION_SECONDS);
@@ -1304,7 +1305,7 @@ describe("Tabernicle Cubicle Engine", () => {
         speed: 8.5,
       },
     ];
-    state.flames = [{ id: "reset-flame", x: 4.5, y: 5, dir: "right", speed: 10, alive: true }];
+    state.flames = [{ id: "reset-flame", x: 4.5, y: 5, dir: "right", speed: 10, alive: true, originX: 4.5, originY: 5 }];
 
     state = stepGame(state, 0.05, {
       direction: null,

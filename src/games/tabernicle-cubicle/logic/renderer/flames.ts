@@ -1,43 +1,52 @@
 import type { GameState } from "../types";
 
-/**
- * Renders the bright inner core of a flame projectile.
- * Yellow circle at the center.
- */
-function renderFlameCore(
-  ctx: CanvasRenderingContext2D,
-  fx: number,
-  fy: number,
-  cellW: number,
-) {
-  ctx.fillStyle = "#ffff55";
-  ctx.beginPath();
-  ctx.arc(fx, fy, cellW * 0.22, 0, Math.PI * 2);
-  ctx.fill();
-}
+const DIR_ANGLE: Record<string, number> = {
+  right: 0,
+  down: Math.PI / 2,
+  left: Math.PI,
+  up: -Math.PI / 2,
+};
 
 /**
- * Renders the outer glow of a flame projectile.
- * Orange circle with yellow outline.
+ * Renders a single blue arc wave projectile.
  */
-function renderFlameOuter(
+function renderArcWave(
   ctx: CanvasRenderingContext2D,
   fx: number,
   fy: number,
   cellW: number,
+  dir: string,
 ) {
-  ctx.fillStyle = "#ff5500";
+  ctx.save();
+  ctx.translate(fx, fy);
+  ctx.rotate(DIR_ANGLE[dir] ?? 0);
+
+  // Outer glow
+  ctx.strokeStyle = "rgba(100, 200, 255, 0.5)";
+  ctx.lineWidth = cellW * 0.18;
   ctx.beginPath();
-  ctx.arc(fx, fy, cellW * 0.32, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.strokeStyle = "#ffe100";
-  ctx.lineWidth = 1.5;
+  ctx.arc(0, 0, cellW * 0.32, -Math.PI / 2, Math.PI / 2);
   ctx.stroke();
+
+  // Inner blue arc
+  ctx.strokeStyle = "#3399ff";
+  ctx.lineWidth = cellW * 0.12;
+  ctx.beginPath();
+  ctx.arc(0, 0, cellW * 0.24, -Math.PI / 2, Math.PI / 2);
+  ctx.stroke();
+
+  // Bright core highlight
+  ctx.strokeStyle = "#99ccff";
+  ctx.lineWidth = cellW * 0.06;
+  ctx.beginPath();
+  ctx.arc(0, 0, cellW * 0.16, -Math.PI / 2, Math.PI / 2);
+  ctx.stroke();
+
+  ctx.restore();
 }
 
 /**
- * Renders all flame projectiles in the game state.
- * Each flame consists of bright core and outer glow.
+ * Renders all flame projectiles as blue arc waves.
  */
 export function renderFlames(
   ctx: CanvasRenderingContext2D,
@@ -48,8 +57,6 @@ export function renderFlames(
   for (const flame of state.flames) {
     const fx = flame.x * cellW + 25;
     const fy = flame.y * cellH + 25;
-
-    renderFlameCore(ctx, fx, fy, cellW);
-    renderFlameOuter(ctx, fx, fy, cellW);
+    renderArcWave(ctx, fx, fy, cellW, flame.dir);
   }
 }

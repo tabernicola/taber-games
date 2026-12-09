@@ -4,7 +4,7 @@ import type { TabernicleVisualStyle } from "../visualStyles";
 
 const LAVA_SPRITE_COLUMNS = 4;
 const LAVA_SPRITE_ROWS = 2;
-const LAVA_SPRITE_FRAMES_PER_SECOND = 8;
+const LAVA_SPRITE_FRAMES_PER_SECOND = 3;
 
 /**
  * Renders a wall cell with chiseled rock appearance.
