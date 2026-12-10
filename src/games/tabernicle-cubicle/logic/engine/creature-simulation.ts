@@ -1,15 +1,25 @@
 import type { Direction, GameState } from "../types";
 import { getDirDelta } from "./dir";
 import { isWalkableForCreature } from "./collision";
-import { rotateDirCW } from "./hammers";
+import {
+  findHammerAtCell,
+  findHammerImpactAt,
+  findSpringAt,
+  findSpringAtMechanism,
+  getHammerLaunchDirection,
+  rotateDirCW,
+} from "./hammers";
 import { displaceEggAt } from "./egg-displacement";
+import { startHammerSwing } from "./block-simulation";
 import {
   CREATURE_MOVE_INTERVAL_SECONDS,
+  PLAYER_DEATH_ANIMATION_DURATION_SECONDS,
   RUNNER_FREEZE_DURATION_SECONDS,
   RUNNER_MOVE_INTERVAL_SECONDS,
 } from "./constants";
-import { playCalcine, playCreatureSpawn, playHurt } from "../audio";
+import { playBlockBreak, playCalcine, playCreatureSpawn, playHurt, playLavaFill } from "../audio";
 import { PETRIFIED_ROCK_LIFETIME_SECONDS } from "./constants";
+import { SPRING_COMPRESSION_DURATION_SECONDS, SPRING_TRIGGER_DISTANCE_TILES } from "../springs";
 
 type Creature = GameState["creatures"][number];
 const CREATURE_RETARGET_INTERVAL_MOVES = 3;
@@ -133,6 +143,7 @@ export function advanceFrozenBalls(state: GameState, dt: number): void {
     const remaining = creature.frozenSecondsRemaining ?? 0;
     if (creature.kind === "runner" || remaining <= 0) continue;
     if (creature.pushedDirection) advancePushedFrozenBall(state, creature, dt);
+    if (!state.creatures.includes(creature)) continue;
     creature.frozenSecondsRemaining = Math.max(0, remaining - dt);
     if (creature.frozenSecondsRemaining > 0) continue;
     state.petrifiedSmokeEffects.push({
@@ -146,23 +157,67 @@ export function advanceFrozenBalls(state: GameState, dt: number): void {
   }
 }
 
+/** Starts pushing a frozen ball, breaking it immediately if an obstacle is adjacent. */
+export function pushFrozenBall(
+  state: GameState,
+  creature: Creature,
+  direction: Direction,
+): boolean {
+  const { dx, dy } = getDirDelta(direction);
+  const nextX = creature.tileX + dx;
+  const nextY = creature.tileY + dy;
+  if (findFrozenBallAt(state, creature, nextX, nextY)) {
+    creature.pushedDirection = direction;
+    return true;
+  }
+  if (isFrozenBallPathBlocked(state, creature, nextX, nextY)) {
+    destroyPushedFrozenBall(state, creature, direction);
+    return false;
+  }
+  creature.pushedDirection = direction;
+  return true;
+}
+
 /** Slides a pushed frozen ball until it reaches an obstacle. */
 function advancePushedFrozenBall(state: GameState, creature: Creature, dt: number): void {
   const speed = 8.5;
+  if ((creature.springPauseSeconds ?? 0) > 0) {
+    creature.springPauseSeconds = Math.max(0, (creature.springPauseSeconds ?? 0) - dt);
+    if (creature.springPauseSeconds > 0) return;
+  }
   let timeRemaining = dt;
   while (timeRemaining > 0 && creature.pushedDirection) {
     const targetDistance = Math.hypot(creature.tileX - creature.x, creature.tileY - creature.y);
     if (targetDistance > 0) {
+      const previousX = creature.x;
+      const previousY = creature.y;
       const stepDistance = Math.min(targetDistance, speed * timeRemaining);
       creature.x += (creature.tileX - creature.x) * (stepDistance / targetDistance);
       creature.y += (creature.tileY - creature.y) * (stepDistance / targetDistance);
+      startFrozenSpringCompression(state, creature, previousX, previousY, creature.x, creature.y);
       timeRemaining -= stepDistance / speed;
       if (stepDistance < targetDistance) return;
     }
+    if (fillLavaUnderFrozenBall(state, creature)) return;
+    if (resolveFrozenSpringMechanism(state, creature)) return;
 
     const { dx, dy } = getDirDelta(creature.pushedDirection);
     const nextX = creature.tileX + dx;
     const nextY = creature.tileY + dy;
+    if (handleFrozenBallHammerImpact(state, creature, nextX, nextY, creature.pushedDirection)) {
+      return;
+    }
+    const blockingBall = findFrozenBallAt(state, creature, nextX, nextY);
+    if (blockingBall) {
+      const direction = creature.pushedDirection;
+      creature.pushedDirection = undefined;
+      blockingBall.pushedDirection ??= direction;
+      return;
+    }
+    if (!canEnterFrozenSpringCell(state, creature, nextX, nextY, creature.pushedDirection)) {
+      creature.pushedDirection = undefined;
+      return;
+    }
     if (isFrozenBallPathBlocked(state, creature, nextX, nextY)) {
       creature.pushedDirection = undefined;
       return;
@@ -173,6 +228,7 @@ function advancePushedFrozenBall(state: GameState, creature: Creature, dt: numbe
     creature.tileY = nextY;
     displaceEggAt(state, nextX, nextY, previousX, previousY);
   }
+  fillLavaUnderFrozenBall(state, creature);
 }
 
 /** Checks terrain and occupants before a pushed frozen ball enters a tile. */
@@ -182,21 +238,193 @@ function isFrozenBallPathBlocked(
   x: number,
   y: number,
 ): boolean {
+  if (x < 0 || x >= (state.grid[0]?.length ?? 0) || y < 0 || y >= state.grid.length) return true;
+  const cell = state.grid[y][x];
+  const isBlockedTerrain = cell === "wall" || cell === "volcano" || cell === "rough";
   return (
+    isBlockedTerrain ||
     state.creatures.some(
       (other) => other.id !== creature.id && other.alive && other.tileX === x && other.tileY === y,
     ) ||
-    !isWalkableForCreature(
-      x,
-      y,
-      state.grid,
-      state.filledLava,
-      state.mounds,
-      state.blocks,
-      state.hammers,
-      state.creatures.filter((other) => other.id !== creature.id),
-    )
+    state.mounds.some((mound) => mound.x === x && mound.y === y) ||
+    state.blocks.some((block) => block.tileX === x && block.tileY === y)
   );
+}
+
+/** Starts spring compression while a frozen block approaches the active mechanism. */
+function startFrozenSpringCompression(
+  state: GameState,
+  creature: Creature,
+  previousX: number,
+  previousY: number,
+  x: number,
+  y: number,
+): void {
+  const direction = creature.pushedDirection;
+  if (!direction) return;
+  const { dx, dy } = getDirDelta(direction);
+  const spring = state.springs.find((candidate) => {
+    if (
+      creature.springBounceId === candidate.id ||
+      direction !== oppositeDirection(candidate.direction)
+    ) {
+      return false;
+    }
+    const previousAlong =
+      (candidate.mechanism.x - previousX) * dx + (candidate.mechanism.y - previousY) * dy;
+    const along = (candidate.mechanism.x - x) * dx + (candidate.mechanism.y - y) * dy;
+    const across = Math.abs((candidate.mechanism.x - x) * dy - (candidate.mechanism.y - y) * dx);
+    return (
+      previousAlong > SPRING_TRIGGER_DISTANCE_TILES &&
+      along <= SPRING_TRIGGER_DISTANCE_TILES &&
+      along >= -0.5 &&
+      across < 0.5
+    );
+  });
+  if (!spring) return;
+  spring.animationElapsedSeconds = 0;
+  spring.animationPhase = "compressing";
+  creature.springBounceId = spring.id;
+}
+
+/** Allows only valid approaches and departures through a spring's footprint. */
+function canEnterFrozenSpringCell(
+  state: GameState,
+  creature: Creature,
+  x: number,
+  y: number,
+  direction: Direction,
+): boolean {
+  const spring = findSpringAt(state.springs, x, y);
+  if (!spring) {
+    if (creature.springBounceId) creature.springBounceId = undefined;
+    return true;
+  }
+  const validApproach =
+    findSpringAtMechanism(state.springs, x, y) === spring &&
+    direction === oppositeDirection(spring.direction);
+  const approaching = creature.springBounceId === spring.id && validApproach;
+  const leaving = creature.springBounceId === spring.id && direction === spring.direction;
+  return validApproach || approaching || leaving;
+}
+
+/** Redirects a frozen block after it reaches a spring mechanism. */
+function resolveFrozenSpringMechanism(state: GameState, creature: Creature): boolean {
+  const spring = findSpringAtMechanism(state.springs, creature.tileX, creature.tileY);
+  if (
+    !spring ||
+    creature.springBounceId !== spring.id ||
+    creature.pushedDirection !== oppositeDirection(spring.direction)
+  ) {
+    return false;
+  }
+  creature.pushedDirection = spring.direction;
+  creature.springPauseSeconds = Math.max(
+    0,
+    SPRING_COMPRESSION_DURATION_SECONDS - (spring.animationElapsedSeconds ?? 0),
+  );
+  spring.animationPhase = "separating";
+  return true;
+}
+
+/** Applies the hammer head's impact, launching or stopping a pushed frozen block. */
+function handleFrozenBallHammerImpact(
+  state: GameState,
+  creature: Creature,
+  tileX: number,
+  tileY: number,
+  direction: Direction,
+): boolean {
+  const hammer = findHammerImpactAt(state.hammers, tileX, tileY, direction);
+  if (!hammer) {
+    const handle = state.hammers.find(
+      (candidate) => candidate.centerX === tileX && candidate.centerY === tileY,
+    );
+    if (!handle) return false;
+    state.creatures.splice(state.creatures.indexOf(creature), 1);
+    return true;
+  }
+  if (!findHammerAtCell(state.hammers, tileX, tileY)) return false;
+
+  creature.x = tileX;
+  creature.y = tileY;
+  creature.tileX = tileX;
+  creature.tileY = tileY;
+  creature.pushedDirection = undefined;
+  creature.springBounceId = undefined;
+  creature.springPauseSeconds = undefined;
+
+  if (hammer.rotationAnimation) {
+    const animation = hammer.rotationAnimation;
+    hammer.rotation =
+      animation.startRotation +
+      (animation.rotationDelta * animation.elapsedSeconds) / animation.durationSeconds;
+    hammer.rotation = (((Math.round(hammer.rotation / 90) * 90) % 360) + 360) % 360;
+    hammer.rotationAnimation = undefined;
+    creature.pushedDirection = getHammerLaunchDirection(hammer, tileX, tileY);
+  } else {
+    startHammerSwing(hammer, creature.id, direction, "creature");
+  }
+  return true;
+}
+
+/** Returns the direction opposite to the spring's launch direction. */
+function oppositeDirection(direction: Direction): Direction {
+  switch (direction) {
+    case "up":
+      return "down";
+    case "down":
+      return "up";
+    case "left":
+      return "right";
+    case "right":
+      return "left";
+  }
+}
+
+/** Finds another living frozen ball occupying the requested tile. */
+function findFrozenBallAt(
+  state: GameState,
+  creature: Creature,
+  x: number,
+  y: number,
+): Creature | undefined {
+  return state.creatures.find(
+    (other) =>
+      other.id !== creature.id &&
+      other.alive &&
+      other.kind !== "runner" &&
+      (other.frozenSecondsRemaining ?? 0) > 0 &&
+      other.tileX === x &&
+      other.tileY === y,
+  );
+}
+
+/** Fills lava reached by a pushed frozen ball and removes the ball. */
+function fillLavaUnderFrozenBall(state: GameState, creature: Creature): boolean {
+  const { tileX, tileY } = creature;
+  if (Math.hypot(creature.x - tileX, creature.y - tileY) > 1e-6) return false;
+  if (state.grid[tileY]?.[tileX] !== "lava" || state.filledLava[tileY]?.[tileX]) return false;
+  state.filledLava[tileY][tileX] = true;
+  state.score += 100;
+  playLavaFill();
+  state.creatures.splice(state.creatures.indexOf(creature), 1);
+  return true;
+}
+
+/** Breaks a frozen ball pushed directly into an obstacle. */
+function destroyPushedFrozenBall(state: GameState, creature: Creature, direction: Direction): void {
+  const index = state.creatures.indexOf(creature);
+  if (index < 0) return;
+  state.creatures.splice(index, 1);
+  state.blockBreakEffects.push({
+    x: creature.x,
+    y: creature.y,
+    dir: direction,
+    timeRemaining: 0.4,
+    duration: 0.4,
+  });
+  playBlockBreak();
 }
 
 /** Advances volcano timers and spawns creatures into available adjacent tiles. */
@@ -486,22 +714,11 @@ function hurtPlayerOnContact(state: GameState, creature: Creature): void {
   if (Math.hypot(creature.x - player.x, creature.y - player.y) >= 0.7) return;
   player.lives--;
   player.action = "hit";
-  player.actionTimer = 0.8;
+  player.actionTimer = PLAYER_DEATH_ANIMATION_DURATION_SECONDS;
   player.invincibleTimer = 2.0;
+  player.moving = false;
   playHurt();
-  respawnPlayer(state);
-}
-
-/** Sets game over at zero lives or returns the player to the starting tile. */
-function respawnPlayer(state: GameState): void {
-  const player = state.player;
   if (player.lives <= 0) {
     state.status = "game_over";
-    return;
   }
-  player.x = state.startPlayerPos.x;
-  player.y = state.startPlayerPos.y;
-  player.tileX = state.startPlayerPos.x;
-  player.tileY = state.startPlayerPos.y;
-  player.moving = false;
 }

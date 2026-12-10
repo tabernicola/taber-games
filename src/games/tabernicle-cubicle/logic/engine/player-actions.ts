@@ -4,6 +4,7 @@ import { getDirDelta } from "./dir";
 import { findHammerAt, findHammerAtCell } from "./hammers";
 import { isWalkableForPlayer } from "./collision";
 import { isEggFlying } from "./egg-displacement";
+import { pushFrozenBall } from "./creature-simulation";
 import {
   playBlockBreak,
   playBlockSlide,
@@ -186,10 +187,9 @@ function handlePlayerPushFrozenBall(
   player: GameState["player"],
   creature: GameState["creatures"][number],
 ): void {
-  creature.pushedDirection = player.dir;
   player.action = "shooting";
   player.actionTimer = 0.18;
-  playBlockSlide();
+  if (pushFrozenBall(state, creature, player.dir)) playBlockSlide();
 }
 
 /** Creates or removes a mound in the tile immediately ahead of the player. */

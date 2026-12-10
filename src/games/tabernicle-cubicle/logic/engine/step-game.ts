@@ -33,13 +33,18 @@ export { updateCreatures, updateFlames, updateVolcanoes } from "./creature-simul
 /**
  * Advances the game by one frame, returning the original state when it is not playing.
  */
-export function stepGame(state: GameState, dt: number, input: InputState): GameState {
+export function stepGame(
+  state: GameState,
+  dt: number,
+  input: InputState,
+  continueAfterTimeLimit = false,
+): GameState {
   if (state.status !== "playing") return state;
 
   const gridCols = state.grid[0]?.length ?? GRID_COLS;
   const gridRows = state.grid.length;
   const nextState = cloneGameState(state, dt);
-  if (nextState.levelTimeSeconds >= state.levelTimeLimitSeconds) {
+  if (!continueAfterTimeLimit && nextState.levelTimeSeconds >= state.levelTimeLimitSeconds) {
     nextState.status = "game_over";
     return nextState;
   }

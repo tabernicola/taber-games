@@ -19,6 +19,7 @@ export const SPRITE_ROWS = 4;
 export interface LoadedImages {
   spritesheet: HTMLImageElement | null;
   strikeSpritesheet: HTMLImageElement | null;
+  deathSpritesheet: HTMLImageElement | null;
   enemySpritesheet: HTMLImageElement | null;
   runnerSpritesheet: HTMLImageElement | null;
   springSpritesheet: HTMLImageElement | null;
@@ -51,6 +52,7 @@ export function loadTaberImages(): LoadedImages {
     return {
       spritesheet: null,
       strikeSpritesheet: null,
+      deathSpritesheet: null,
       enemySpritesheet: null,
       runnerSpritesheet: null,
       springSpritesheet: null,
@@ -65,6 +67,8 @@ export function loadTaberImages(): LoadedImages {
   spritesheet.src = "/tabernicle-cubicle/sprites/taber-128x128.png";
   const strikeSpritesheet = new Image();
   strikeSpritesheet.src = "/tabernicle-cubicle/sprites/taber-strike-128x128.png";
+  const deathSpritesheet = new Image();
+  deathSpritesheet.src = "/tabernicle-cubicle/sprites/taber-death.png";
   const enemySpritesheet = new Image();
   enemySpritesheet.src = "/tabernicle-cubicle/sprites/enemy1-128x128.png";
   const runnerSpritesheet = new Image();
@@ -83,6 +87,7 @@ export function loadTaberImages(): LoadedImages {
   return {
     spritesheet,
     strikeSpritesheet,
+    deathSpritesheet,
     enemySpritesheet,
     runnerSpritesheet,
     springSpritesheet,

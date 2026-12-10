@@ -1,8 +1,19 @@
 import type { Direction, GameState } from "../types";
 import type { LoadedImages } from "../renderer";
+import { PLAYER_DEATH_ANIMATION_DURATION_SECONDS } from "../engine/constants";
 
 const SPRITE_COLS = 8;
 const SPRITE_ROWS = 4;
+const DEATH_SPRITE_COLS = 10;
+
+/** Maps the remaining hit-action time to one of the ten death frames. */
+export function getPlayerDeathFrameCol(actionTimer: number): number {
+  const progress = Math.max(
+    0,
+    Math.min(1, 1 - actionTimer / PLAYER_DEATH_ANIMATION_DURATION_SECONDS),
+  );
+  return Math.min(DEATH_SPRITE_COLS - 1, Math.floor(progress * DEATH_SPRITE_COLS));
+}
 
 /**
  * Maps player direction to sprite sheet row.
@@ -60,6 +71,35 @@ function renderPlayerSprite(
   ctx.drawImage(sheet, sx, sy, frameW, frameH, drawX, drawY, drawW, drawH);
 }
 
+/** Draws the active frame from the player's horizontal death spritesheet. */
+function renderPlayerDeath(
+  ctx: CanvasRenderingContext2D,
+  sheet: HTMLImageElement,
+  px: number,
+  py: number,
+  cellW: number,
+  cellH: number,
+  actionTimer: number,
+): void {
+  const frameW = sheet.naturalWidth / DEATH_SPRITE_COLS;
+  const frameH = sheet.naturalHeight;
+  const drawW = cellW * 1.6;
+  const drawH = drawW * (frameH / frameW);
+  const drawX = px + (cellW - drawW) / 2;
+  const drawY = py + (cellH - drawH) / 2 - cellH * 0.16;
+  ctx.drawImage(
+    sheet,
+    getPlayerDeathFrameCol(actionTimer) * frameW,
+    0,
+    frameW,
+    frameH,
+    drawX,
+    drawY,
+    drawW,
+    drawH,
+  );
+}
+
 /**
  * Renders the shadow beneath the player.
  * Semi-transparent ellipse on the ground.
@@ -114,6 +154,13 @@ export function renderPlayer(
       state.grid.length || 1,
       victoryFlightProgress,
     );
+    return;
+  }
+
+  const deathSheet = images.deathSpritesheet;
+  if (p.action === "hit" && deathSheet?.complete && deathSheet.naturalWidth > 0) {
+    renderPlayerShadow(ctx, px, p.y * cellH, cellW, cellH, easeOut);
+    renderPlayerDeath(ctx, deathSheet, px, py, cellW, cellH, p.actionTimer);
     return;
   }
 

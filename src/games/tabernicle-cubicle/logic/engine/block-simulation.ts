@@ -1,6 +1,9 @@
 import type { Direction, GameState, Hammer } from "../types";
 import { getDirDelta } from "./dir";
-import { HAMMER_SWING_DURATION_SECONDS } from "./constants";
+import {
+  HAMMER_SWING_DURATION_SECONDS,
+  PLAYER_DEATH_ANIMATION_DURATION_SECONDS,
+} from "./constants";
 import {
   findHammerImpactAt,
   getHammerHeadPosition,
@@ -36,7 +39,7 @@ export function updateBlocks(
   }
 }
 
-/** Advances hammer swings and launches only blocks struck by the moving head. */
+/** Advances hammer swings and launches blocks or frozen balls struck by the head. */
 export function updateHammerSwings(state: GameState, dt: number): void {
   for (const hammer of state.hammers) {
     const animation = hammer.rotationAnimation;
@@ -51,7 +54,8 @@ export function updateHammerSwings(state: GameState, dt: number): void {
     if (hit) {
       hammer.rotation = getRotationBeforeImpact(hit.rotation, animation.rotationDelta);
       hammer.rotationAnimation = undefined;
-      launchBlockFromHammer(hit.block, hammer);
+      if ("block" in hit) launchBlockFromHammer(hit.block, hammer);
+      else launchFrozenBallFromHammer(hit.creature, hammer);
       continue;
     }
 
@@ -68,20 +72,24 @@ function getRotationBeforeImpact(hitRotation: number, rotationDelta: number): nu
   return normalizeRotation(impactRotation);
 }
 
-/** Finds the first block touched during the hammer head's swept arc. */
+/** Finds the first block or frozen ball touched during the hammer head's swept arc. */
 function findBlockHitByHammer(
   state: GameState,
   hammer: GameState["hammers"][number],
   animation: NonNullable<GameState["hammers"][number]["rotationAnimation"]>,
   startAngle: number,
   endAngle: number,
-): { block: StoneBlock; rotation: number } | undefined {
+):
+  | { block: StoneBlock; rotation: number }
+  | { creature: GameState["creatures"][number]; rotation: number }
+  | undefined {
   const sweep = endAngle - startAngle;
   const steps = Math.max(1, Math.ceil(Math.abs(sweep) / HAMMER_SWEEP_STEP_DEGREES));
   for (let step = 1; step <= steps; step++) {
     const rotation = startAngle + (sweep * step) / steps;
     const head = getHammerHeadCoordinates(hammer, rotation);
     updateSourceBlockClearance(state, animation, head.x, head.y);
+    updateSourceCreatureClearance(state, animation, head.x, head.y);
 
     const block = state.blocks.find(
       (candidate) =>
@@ -89,6 +97,15 @@ function findBlockHitByHammer(
         Math.hypot(candidate.x - head.x, candidate.y - head.y) <= HAMMER_HEAD_HIT_RADIUS,
     );
     if (block) return { block, rotation };
+    const creature = state.creatures.find(
+      (candidate) =>
+        (candidate.id !== animation.sourceCreatureId || animation.sourceCreatureCleared) &&
+        candidate.alive &&
+        candidate.kind !== "runner" &&
+        (candidate.frozenSecondsRemaining ?? 0) > 0 &&
+        Math.hypot(candidate.x - head.x, candidate.y - head.y) <= HAMMER_HEAD_HIT_RADIUS,
+    );
+    if (creature) return { creature, rotation };
   }
   return undefined;
 }
@@ -104,6 +121,20 @@ function updateSourceBlockClearance(
   const source = state.blocks.find((block) => block.id === animation.sourceBlockId);
   if (!source || Math.hypot(source.x - headX, source.y - headY) > HAMMER_HEAD_HIT_RADIUS) {
     animation.sourceBlockCleared = true;
+  }
+}
+
+/** Allows a hammer swing to strike its initiating frozen ball after clearing it. */
+function updateSourceCreatureClearance(
+  state: GameState,
+  animation: NonNullable<GameState["hammers"][number]["rotationAnimation"]>,
+  headX: number,
+  headY: number,
+): void {
+  if (animation.sourceCreatureCleared || !animation.sourceCreatureId) return;
+  const source = state.creatures.find((creature) => creature.id === animation.sourceCreatureId);
+  if (!source || Math.hypot(source.x - headX, source.y - headY) > HAMMER_HEAD_HIT_RADIUS) {
+    animation.sourceCreatureCleared = true;
   }
 }
 
@@ -153,10 +184,14 @@ function advanceSpringAnimation(state: GameState, spring: Spring, dt: number): v
   }
   if (spring.animationPhase === "separating") {
     const block = state.blocks.find((candidate) => candidate.springBounceId === spring.id);
+    const creature = state.creatures.find((candidate) => candidate.springBounceId === spring.id);
     if (
-      !block ||
-      (block.slideDir !== oppositeDirection(spring.direction) &&
-        Math.hypot(block.x - spring.mechanism.x, block.y - spring.mechanism.y) > 0.5)
+      (!block && !creature) ||
+      (block
+        ? block.slideDir !== oppositeDirection(spring.direction) &&
+          Math.hypot(block.x - spring.mechanism.x, block.y - spring.mechanism.y) > 0.5
+        : creature!.pushedDirection !== oppositeDirection(spring.direction) &&
+          Math.hypot(creature!.x - spring.mechanism.x, creature!.y - spring.mechanism.y) > 0.5)
     ) {
       spring.animationPhase = "releasing";
     }
@@ -378,10 +413,11 @@ function stopBlockAtHammer(block: StoneBlock, tileX: number, tileY: number): voi
 }
 
 /** Starts the hammer's full revolution using the established impact swing direction. */
-function startHammerSwing(
+export function startHammerSwing(
   hammer: GameState["hammers"][number],
-  sourceBlockId: string,
+  sourceId: string,
   incomingDirection: Direction,
+  sourceKind: "block" | "creature" = "block",
 ): void {
   const targetRotation = getHammerImpactRotation(incomingDirection);
   let rotationDelta = ((targetRotation - hammer.rotation + 540) % 360) - 180;
@@ -392,8 +428,10 @@ function startHammerSwing(
     rotationDelta: Math.sign(rotationDelta) * 360,
     elapsedSeconds: 0,
     durationSeconds: HAMMER_SWING_DURATION_SECONDS,
-    sourceBlockId,
-    sourceBlockCleared: false,
+    sourceBlockId: sourceKind === "block" ? sourceId : undefined,
+    sourceBlockCleared: sourceKind === "block" ? false : undefined,
+    sourceCreatureId: sourceKind === "creature" ? sourceId : undefined,
+    sourceCreatureCleared: sourceKind === "creature" ? false : undefined,
   };
 }
 
@@ -404,6 +442,18 @@ function launchBlockFromHammer(block: StoneBlock, hammer: Hammer): void {
   block.slideDir = getHammerLaunchDirection(hammer, block.tileX, block.tileY);
   block.sliding = true;
   block.hammerPauseSeconds = undefined;
+}
+
+/** Launches a frozen ball in the direction selected by the hammer orientation. */
+function launchFrozenBallFromHammer(
+  creature: GameState["creatures"][number],
+  hammer: Hammer,
+): void {
+  creature.tileX = Math.round(creature.x);
+  creature.tileY = Math.round(creature.y);
+  creature.pushedDirection = getHammerLaunchDirection(hammer, creature.tileX, creature.tileY);
+  creature.springBounceId = undefined;
+  creature.springPauseSeconds = undefined;
 }
 
 /** Returns the hammer's currently rendered angle during an active swing. */
@@ -525,18 +575,13 @@ function applyBlockPlayerHit(
 
   player.lives -= 1;
   player.action = "hit";
-  player.actionTimer = 0.8;
+  player.actionTimer = PLAYER_DEATH_ANIMATION_DURATION_SECONDS;
   player.invincibleTimer = 2.0;
+  player.moving = false;
   playHurt();
   if (player.lives <= 0) {
     state.status = "game_over";
-    return;
   }
-  player.x = state.startPlayerPos.x;
-  player.y = state.startPlayerPos.y;
-  player.tileX = state.startPlayerPos.x;
-  player.tileY = state.startPlayerPos.y;
-  player.moving = false;
 }
 
 /** Measures the shortest distance between a point and a movement segment. */

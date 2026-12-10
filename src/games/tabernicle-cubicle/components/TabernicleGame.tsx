@@ -10,6 +10,7 @@ import {
   TIME_BONUS_TICK_INTERVAL_SECONDS,
   type InputState,
 } from "../logic/engine";
+import { advancePlayerTimers } from "../logic/engine/player-actions";
 import { loadTaberImages, renderGame, type LoadedImages } from "../logic/renderer";
 import {
   initMusic,
@@ -31,8 +32,14 @@ import type { LangSlug } from "@/platform/i18n";
 
 const LOCAL_STORAGE_KEY = "tabernicle_max_level";
 const LEVEL_INTRO_DURATION_SECONDS = 2.0;
+const PLAYER_DEATH_SCENE_DURATION_SECONDS = 3;
 const DAMAGE_DARKNESS_DURATION_SECONDS = 0.9;
 const DAMAGE_DARKNESS_MAX_OPACITY = 0.38;
+
+interface PlayerDeathTransition {
+  remainingSeconds: number;
+  finishAsGameOver: boolean;
+}
 
 interface VictoryTransition {
   elapsedSeconds: number;
@@ -62,6 +69,7 @@ export function TabernicleGame({ lang, initialLevel = 0 }: TabernicleGameProps) 
   const levelIntroElapsedRef = useRef(0);
   const levelMusicStartedRef = useRef(false);
   const damageDarknessRemainingRef = useRef(0);
+  const playerDeathTransitionRef = useRef<PlayerDeathTransition | null>(null);
   const victoryTransitionRef = useRef<VictoryTransition | null>(null);
 
   // Modals
@@ -82,6 +90,7 @@ export function TabernicleGame({ lang, initialLevel = 0 }: TabernicleGameProps) 
   const imagesRef = useRef<LoadedImages>({
     spritesheet: null,
     strikeSpritesheet: null,
+    deathSpritesheet: null,
     enemySpritesheet: null,
     runnerSpritesheet: null,
     springSpritesheet: null,
@@ -108,6 +117,7 @@ export function TabernicleGame({ lang, initialLevel = 0 }: TabernicleGameProps) 
     levelIntroElapsedRef.current = 0;
     levelMusicStartedRef.current = false;
     damageDarknessRemainingRef.current = darkenScreen ? DAMAGE_DARKNESS_DURATION_SECONDS : 0;
+    playerDeathTransitionRef.current = null;
     stopMusic();
   }, []);
 
@@ -323,13 +333,31 @@ export function TabernicleGame({ lang, initialLevel = 0 }: TabernicleGameProps) 
             inputRef.current.clubPressed = false;
             inputRef.current.directionChanged = false;
           } else if (current.status === "playing") {
-            // Detect direction change
-            const dirChanged = inputRef.current.direction !== prevDirectionRef.current;
-            inputRef.current.directionChanged = dirChanged;
+            const deathTransition = playerDeathTransitionRef.current;
+            const frameDt = deathTransition ? Math.min(dt, deathTransition.remainingSeconds) : dt;
+            if (deathTransition) {
+              inputRef.current.firePressed = false;
+              inputRef.current.clubPressed = false;
+              inputRef.current.directionChanged = false;
+            } else {
+              inputRef.current.directionChanged =
+                inputRef.current.direction !== prevDirectionRef.current;
+              prevDirectionRef.current = inputRef.current.direction;
+            }
 
-            prevDirectionRef.current = inputRef.current.direction;
-
-            const next = stepGame(current, dt, inputRef.current);
+            const next = stepGame(
+              current,
+              frameDt,
+              deathTransition
+                ? {
+                    direction: null,
+                    firePressed: false,
+                    clubPressed: false,
+                    directionChanged: false,
+                  }
+                : inputRef.current,
+              Boolean(deathTransition),
+            );
 
             // Reset single-frame action presses
             inputRef.current.firePressed = false;
@@ -337,22 +365,54 @@ export function TabernicleGame({ lang, initialLevel = 0 }: TabernicleGameProps) 
             inputRef.current.directionChanged = false;
 
             if (next !== current) {
-              if (next.player.lives < current.player.lives && next.status === "playing") {
-                const restarted = initLevel(
-                  next.levelIndex,
-                  next.player.lives,
-                  next.score,
-                  activeLevelsRef.current,
+              if (deathTransition) {
+                deathTransition.remainingSeconds -= frameDt;
+                next.status = "playing";
+                next.player.moving = false;
+                if (next.player.action !== "hit") {
+                  next.player.action = "hit";
+                  next.player.actionTimer = 0;
+                }
+                if (deathTransition.remainingSeconds <= 0) {
+                  playerDeathTransitionRef.current = null;
+                  if (deathTransition.finishAsGameOver || next.player.lives <= 0) {
+                    next.status = "game_over";
+                    levelMusicStartedRef.current = false;
+                    stopMusic();
+                    gameStateRef.current = next;
+                    setGameState(next);
+                  } else {
+                    const restarted = initLevel(
+                      next.levelIndex,
+                      next.player.lives,
+                      next.score,
+                      activeLevelsRef.current,
+                    );
+                    gameStateRef.current = restarted;
+                    setGameState(restarted);
+                    beginLevelIntro(true);
+                  }
+                } else {
+                  gameStateRef.current = next;
+                  setGameState(next);
+                }
+              } else if (next.player.lives < current.player.lives) {
+                playerDeathTransitionRef.current = {
+                  remainingSeconds: PLAYER_DEATH_SCENE_DURATION_SECONDS,
+                  finishAsGameOver: next.status === "game_over" || next.player.lives <= 0,
+                };
+                next.status = "playing";
+                next.player.moving = false;
+                next.player.invincibleTimer = Math.max(
+                  next.player.invincibleTimer,
+                  PLAYER_DEATH_SCENE_DURATION_SECONDS + 0.1,
                 );
-                gameStateRef.current = restarted;
-                setGameState(restarted);
-                beginLevelIntro(true);
+                gameStateRef.current = next;
+                setGameState(next);
+                damageDarknessRemainingRef.current = DAMAGE_DARKNESS_DURATION_SECONDS;
               } else {
                 gameStateRef.current = next;
                 setGameState(next);
-                if (next.player.lives < current.player.lives) {
-                  damageDarknessRemainingRef.current = DAMAGE_DARKNESS_DURATION_SECONDS;
-                }
 
                 if (next.status === "level_won") {
                   recordLevelProgress(next.levelIndex + 1);
@@ -363,6 +423,11 @@ export function TabernicleGame({ lang, initialLevel = 0 }: TabernicleGameProps) 
                 }
               }
             }
+          } else if (current.status === "game_over" && current.player.action === "hit") {
+            const next = { ...current, player: { ...current.player } };
+            advancePlayerTimers(next.player, dt);
+            gameStateRef.current = next;
+            setGameState(next);
           } else if (current.status === "level_won") {
             if (!victoryTransitionRef.current) {
               const remainingSeconds = Math.max(

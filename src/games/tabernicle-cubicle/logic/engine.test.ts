@@ -617,8 +617,8 @@ describe("Tabernicle Cubicle Engine", () => {
 
     expect(nextState.player.lives).toBe(2);
     expect(nextState.player.invincibleTimer).toBeGreaterThan(0);
-    expect(nextState.player.x).toBe(nextState.startPlayerPos.x);
-    expect(nextState.player.y).toBe(nextState.startPlayerPos.y);
+    expect(nextState.player.x).toBe(2);
+    expect(nextState.player.y).toBe(2);
   });
 
   it("lets Taber cross the hammer zone but not its head or handle", () => {
@@ -1159,6 +1159,28 @@ describe("Tabernicle Cubicle Engine", () => {
     expect(nextState.player.y).toBe(playerY);
   });
 
+  it("continues advancing the world after the level timer while a death scene is active", () => {
+    const state = initLevel(0);
+    state.levelTimeSeconds = state.levelTimeLimitSeconds - 0.05;
+    state.player.action = "hit";
+    state.player.actionTimer = 0.5;
+
+    const nextState = stepGame(
+      state,
+      0.1,
+      {
+        direction: null,
+        firePressed: false,
+        clubPressed: false,
+      },
+      true,
+    );
+
+    expect(nextState.status).toBe("playing");
+    expect(nextState.levelTimeSeconds).toBe(state.levelTimeLimitSeconds);
+    expect(nextState.player.actionTimer).toBeCloseTo(0.4);
+  });
+
   it("prevents player from walking into walls or lava", () => {
     const state = initLevel(0);
     // Boundary cell (0, 0) is a wall
@@ -1519,6 +1541,234 @@ describe("Tabernicle Cubicle Engine", () => {
     expect(state.blocks[0].sliding).toBe(true);
     expect(state.blocks[0].slideDir).toBe("right");
     expect(state.flames).toHaveLength(0);
+  });
+
+  it("breaks a pushed frozen block when a wall blocks its path", () => {
+    const state = initLevel(0);
+    state.player.x = 5;
+    state.player.y = 5;
+    state.player.tileX = 5;
+    state.player.tileY = 5;
+    state.player.dir = "right";
+    state.blocks = [];
+    state.creatures = [
+      {
+        id: "pushed-frozen-block",
+        kind: "ball",
+        x: 6,
+        y: 5,
+        tileX: 6,
+        tileY: 5,
+        dir: "left",
+        moveCooldown: 0,
+        frozenSecondsRemaining: 25,
+        alive: true,
+      },
+    ];
+    state.volcanoes = [];
+    state.grid[5][7] = "wall";
+
+    const nextState = stepGame(state, 0.016, {
+      direction: null,
+      firePressed: true,
+      clubPressed: false,
+    });
+
+    expect(nextState.creatures).toHaveLength(0);
+    expect(nextState.blockBreakEffects).toHaveLength(1);
+    expect(nextState.blockBreakEffects[0]).toMatchObject({ x: 6, y: 5, dir: "right" });
+  });
+
+  it("fills lava when a pushed frozen block reaches it", () => {
+    let state = initLevel(0);
+    state.player.x = 5;
+    state.player.y = 5;
+    state.player.tileX = 5;
+    state.player.tileY = 5;
+    state.player.dir = "right";
+    state.blocks = [];
+    state.creatures = [
+      {
+        id: "lava-bound-frozen-block",
+        kind: "ball",
+        x: 6,
+        y: 5,
+        tileX: 6,
+        tileY: 5,
+        dir: "left",
+        moveCooldown: 0,
+        frozenSecondsRemaining: 25,
+        alive: true,
+      },
+    ];
+    state.volcanoes = [];
+    state.grid[5][7] = "lava";
+    state.filledLava[5][7] = false;
+
+    state = stepGame(state, 0.016, {
+      direction: null,
+      firePressed: true,
+      clubPressed: false,
+    });
+    expect(state.filledLava[5][7]).toBe(false);
+    state = stepGame(state, 0.05, {
+      direction: null,
+      firePressed: false,
+      clubPressed: false,
+    });
+    expect(state.filledLava[5][7]).toBe(false);
+    expect(state.creatures[0]?.x).toBeLessThan(7);
+    for (let frame = 0; frame < 10 && !state.filledLava[5][7]; frame++) {
+      state = stepGame(state, 0.05, {
+        direction: null,
+        firePressed: false,
+        clubPressed: false,
+      });
+    }
+
+    expect(state.filledLava[5][7]).toBe(true);
+    expect(state.creatures).toHaveLength(0);
+    expect(state.score).toBe(100);
+  });
+
+  it("stops a pushed frozen block and launches the block it hits", () => {
+    let state = initLevel(0);
+    state.player.x = 5;
+    state.player.y = 5;
+    state.player.tileX = 5;
+    state.player.tileY = 5;
+    state.player.dir = "right";
+    state.blocks = [];
+    state.creatures = [6, 7].map((x) => ({
+      id: `frozen-block-${x}`,
+      kind: "ball" as const,
+      x,
+      y: 5,
+      tileX: x,
+      tileY: 5,
+      dir: "left" as const,
+      moveCooldown: 0,
+      frozenSecondsRemaining: 25,
+      alive: true,
+    }));
+    state.volcanoes = [];
+
+    state = stepGame(state, 0.016, {
+      direction: null,
+      firePressed: true,
+      clubPressed: false,
+    });
+    state = stepGame(state, 0.05, {
+      direction: null,
+      firePressed: false,
+      clubPressed: false,
+    });
+
+    expect(state.creatures.find((creature) => creature.id === "frozen-block-6")).toMatchObject({
+      tileX: 6,
+      pushedDirection: undefined,
+    });
+    expect(state.creatures.find((creature) => creature.id === "frozen-block-7")).toMatchObject({
+      tileX: 7,
+      pushedDirection: "right",
+    });
+  });
+
+  it("launches a pushed frozen block from the spring and animates the spring", () => {
+    let state = initLevel(0, 3, 0, [createSpringLevel("R")]);
+    state.blocks = [];
+    state.creatures = [
+      {
+        id: "spring-frozen-block",
+        kind: "ball",
+        x: 5,
+        y: 3,
+        tileX: 5,
+        tileY: 3,
+        dir: "left",
+        moveCooldown: 0,
+        frozenSecondsRemaining: 25,
+        pushedDirection: "left",
+        alive: true,
+      },
+    ];
+    state.volcanoes = [];
+
+    for (let frame = 0; frame < 60 && state.creatures[0]?.pushedDirection !== "right"; frame++) {
+      state = stepGame(state, 1 / 60, {
+        direction: null,
+        firePressed: false,
+        clubPressed: false,
+      });
+    }
+
+    expect(state.creatures[0]).toMatchObject({
+      tileX: 4,
+      tileY: 3,
+      pushedDirection: "right",
+      springBounceId: "spring-1",
+    });
+    expect(state.springs[0]?.animationPhase).toBe("separating");
+  });
+
+  it("starts a hammer swing when a pushed frozen block hits its head", () => {
+    let state = initLevel(11);
+    const hammer = state.hammers[0]!;
+    hammer.rotation = 0;
+    state.grid[hammer.centerY + 1]![hammer.centerX + 1] = "empty";
+    state.blocks = [];
+    state.creatures = [
+      {
+        id: "hammer-frozen-block",
+        kind: "ball",
+        x: hammer.centerX,
+        y: hammer.centerY - 2,
+        tileX: hammer.centerX,
+        tileY: hammer.centerY - 2,
+        dir: "down",
+        moveCooldown: 0,
+        frozenSecondsRemaining: 25,
+        pushedDirection: "down",
+        alive: true,
+      },
+      {
+        id: "hammer-struck-frozen-block",
+        kind: "ball",
+        x: hammer.centerX + 1,
+        y: hammer.centerY,
+        tileX: hammer.centerX + 1,
+        tileY: hammer.centerY,
+        dir: "left",
+        moveCooldown: 0,
+        frozenSecondsRemaining: 25,
+        alive: true,
+      },
+    ];
+    state.volcanoes = [];
+
+    for (let frame = 0; frame < 10 && !state.hammers[0]?.rotationAnimation; frame++) {
+      state = stepGame(state, 0.05, {
+        direction: null,
+        firePressed: false,
+        clubPressed: false,
+      });
+    }
+
+    expect(state.hammers[0]?.rotationAnimation).toBeDefined();
+    expect(state.creatures[0]?.pushedDirection).toBeUndefined();
+    for (let frame = 0; frame < 10 && state.hammers[0]?.rotationAnimation; frame++) {
+      state = stepGame(state, 0.05, {
+        direction: null,
+        firePressed: false,
+        clubPressed: false,
+      });
+    }
+
+    expect(state.hammers[0]?.rotationAnimation).toBeUndefined();
+    expect(
+      state.creatures.find((creature) => creature.id === "hammer-struck-frozen-block")
+        ?.pushedDirection,
+    ).toBeDefined();
   });
 
   it("breaks a pushed block against a wall and creates a break effect", () => {

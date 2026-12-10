@@ -83,6 +83,8 @@ export interface LavaCreature {
   id: string;
   kind?: "ball" | "runner";
   pushedDirection?: Direction;
+  springPauseSeconds?: number;
+  springBounceId?: string;
   x: number;
   y: number;
   tileX: number;
@@ -124,6 +126,8 @@ export interface HammerRotationAnimation {
   durationSeconds: number;
   sourceBlockId?: string;
   sourceBlockCleared?: boolean;
+  sourceCreatureId?: string;
+  sourceCreatureCleared?: boolean;
 }
 
 export interface Hammer {
