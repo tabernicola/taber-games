@@ -19,15 +19,16 @@ export type Database = {
           created_at: string
           level: number
           seconds: number
-          state: Json
+          state: NonNullable<Json>
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           level: number
           seconds?: number
-          state: Json
+          state: NonNullable<Json>
           updated_at?: string
           user_id: string
         }
@@ -35,7 +36,7 @@ export type Database = {
           created_at?: string
           level?: number
           seconds?: number
-          state?: Json
+          state?: NonNullable<Json>
           updated_at?: string
           user_id?: string
         }
@@ -51,6 +52,7 @@ export type Database = {
           row_index: number
           sort_order: number
         }
+        ComputedFields: never
         Insert: {
           board_id: string
           col_index: number
@@ -93,18 +95,19 @@ export type Database = {
           grid_rows: number
           id: string
           name: string
-          name_i18n: Json
-          rooms: Json
+          name_i18n: NonNullable<Json>
+          rooms: NonNullable<Json>
           slug: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           grid_cols?: number
           grid_rows?: number
           id?: string
           name: string
-          name_i18n?: Json
-          rooms?: Json
+          name_i18n?: NonNullable<Json>
+          rooms?: NonNullable<Json>
           slug: string
         }
         Update: {
@@ -113,8 +116,8 @@ export type Database = {
           grid_rows?: number
           id?: string
           name?: string
-          name_i18n?: Json
-          rooms?: Json
+          name_i18n?: NonNullable<Json>
+          rooms?: NonNullable<Json>
           slug?: string
         }
         Relationships: []
@@ -125,6 +128,7 @@ export type Database = {
           character_id: string
           sort_order: number
         }
+        ComputedFields: never
         Insert: {
           case_id: string
           character_id: string
@@ -162,7 +166,7 @@ export type Database = {
       murdoku_cases: {
         Row: {
           board_id: string | null
-          content: Json
+          content: NonNullable<Json>
           created_at: string | null
           creator_id: string
           difficulty: number
@@ -171,12 +175,13 @@ export type Database = {
           rejection_note: string | null
           status: string | null
           title: string
-          title_i18n: Json
+          title_i18n: NonNullable<Json>
           updated_at: string | null
         }
+        ComputedFields: never
         Insert: {
           board_id?: string | null
-          content?: Json
+          content?: NonNullable<Json>
           created_at?: string | null
           creator_id: string
           difficulty?: number
@@ -185,12 +190,12 @@ export type Database = {
           rejection_note?: string | null
           status?: string | null
           title: string
-          title_i18n?: Json
+          title_i18n?: NonNullable<Json>
           updated_at?: string | null
         }
         Update: {
           board_id?: string | null
-          content?: Json
+          content?: NonNullable<Json>
           created_at?: string | null
           creator_id?: string
           difficulty?: number
@@ -199,7 +204,7 @@ export type Database = {
           rejection_note?: string | null
           status?: string | null
           title?: string
-          title_i18n?: Json
+          title_i18n?: NonNullable<Json>
           updated_at?: string | null
         }
         Relationships: [
@@ -214,19 +219,20 @@ export type Database = {
       }
       murdoku_characters: {
         Row: {
-          description: Json
+          description: NonNullable<Json>
           id: string
           image: string | null
           name: string
         }
+        ComputedFields: never
         Insert: {
-          description?: Json
+          description?: NonNullable<Json>
           id: string
           image?: string | null
           name: string
         }
         Update: {
-          description?: Json
+          description?: NonNullable<Json>
           id?: string
           image?: string | null
           name?: string
@@ -240,17 +246,18 @@ export type Database = {
           id: string
           image: string | null
           name: string
-          name_i18n: Json
+          name_i18n: NonNullable<Json>
           private: boolean
           walkable: boolean
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           icon?: string
           id: string
           image?: string | null
           name?: string
-          name_i18n?: Json
+          name_i18n?: NonNullable<Json>
           private?: boolean
           walkable?: boolean
         }
@@ -260,7 +267,7 @@ export type Database = {
           id?: string
           image?: string | null
           name?: string
-          name_i18n?: Json
+          name_i18n?: NonNullable<Json>
           private?: boolean
           walkable?: boolean
         }
@@ -275,6 +282,7 @@ export type Database = {
           player_name: string
           seconds: number
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           game: string
@@ -298,13 +306,18 @@ export type Database = {
           created_at: string
           id: string
           level: string
+          level_progress: number | null
+          max_level: number | null
           player_name: string
           seconds: number
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
           level?: string
+          level_progress?: number | null
+          max_level?: number | null
           player_name: string
           seconds: number
         }
@@ -312,6 +325,8 @@ export type Database = {
           created_at?: string
           id?: string
           level?: string
+          level_progress?: number | null
+          max_level?: number | null
           player_name?: string
           seconds?: number
         }
@@ -329,6 +344,7 @@ export type Database = {
           seconds: number
           session_id: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -365,6 +381,7 @@ export type Database = {
           seconds: number
           session_id: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -394,13 +411,18 @@ export type Database = {
           created_at: string
           id: string
           level: string
+          level_progress: number | null
+          max_level: number | null
           player_name: string
           seconds: number
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
           level?: string
+          level_progress?: number | null
+          max_level?: number | null
           player_name: string
           seconds: number
         }
@@ -408,6 +430,8 @@ export type Database = {
           created_at?: string
           id?: string
           level?: string
+          level_progress?: number | null
+          max_level?: number | null
           player_name?: string
           seconds?: number
         }
@@ -418,13 +442,18 @@ export type Database = {
           created_at: string
           id: string
           level: string
+          level_progress: number | null
+          max_level: number | null
           player_name: string
           seconds: number
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
           level?: string
+          level_progress?: number | null
+          max_level?: number | null
           player_name: string
           seconds: number
         }
@@ -432,6 +461,8 @@ export type Database = {
           created_at?: string
           id?: string
           level?: string
+          level_progress?: number | null
+          max_level?: number | null
           player_name?: string
           seconds?: number
         }
@@ -449,6 +480,7 @@ export type Database = {
           seconds: number
           session_id: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -484,6 +516,7 @@ export type Database = {
           session_id: string
           time_seconds: number
         }
+        ComputedFields: never
         Insert: {
           board: number
           completed_at?: string
@@ -508,17 +541,18 @@ export type Database = {
       }
       tabernicle_levels: {
         Row: {
-          definition: Json
+          definition: NonNullable<Json>
           level_id: number
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
-          definition: Json
+          definition: NonNullable<Json>
           level_id: number
           updated_at?: string
         }
         Update: {
-          definition?: Json
+          definition?: NonNullable<Json>
           level_id?: number
           updated_at?: string
         }
@@ -530,6 +564,7 @@ export type Database = {
           role: Database["public"]["Enums"]["app_role"]
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           id?: string
           role: Database["public"]["Enums"]["app_role"]
@@ -559,6 +594,7 @@ export type Database = {
           title_i18n: Json | null
           updated_at: string | null
         }
+        ComputedFields: never
         Relationships: [
           {
             foreignKeyName: "murdoku_cases_board_id_fkey"
@@ -572,7 +608,7 @@ export type Database = {
     }
     Functions: {
       admin_list_users: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           created_at: string
           email: string
