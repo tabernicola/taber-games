@@ -1,8 +1,7 @@
 import type { GameState } from "../types";
 
 /**
- * Renders all dirt mounds in the game state using the log emoji (🪵),
- * matching the icon shown in the help screen.
+ * Renders all dirt mounds in the game state using the log emoji.
  */
 export function renderMounds(
   ctx: CanvasRenderingContext2D,

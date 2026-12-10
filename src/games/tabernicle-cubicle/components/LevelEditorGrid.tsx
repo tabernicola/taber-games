@@ -10,123 +10,109 @@ import {
   getLegacyElementDirection,
   rotateElementDirection,
 } from "../logic/elementDirections";
+import { LevelEditorIcon } from "./LevelEditorIcon";
 
 interface TileTool {
   char: string;
   label: string;
-  symbol: string;
   cellClass: string;
   rotatable?: boolean;
 }
 
 const TERRAIN_TOOLS: TileTool[] = [
-  { char: "#", label: "Muro", symbol: "🧱", cellClass: "bg-stone-700 text-stone-200" },
-  { char: ".", label: "Suelo", symbol: "·", cellClass: "bg-amber-950/40 text-stone-500" },
-  { char: "~", label: "Lava", symbol: "🔥", cellClass: "bg-orange-600/80 text-yellow-100" },
-  { char: "S", label: "Suelo rocoso", symbol: "🧊", cellClass: "bg-stone-600 text-stone-200" },
+  { char: "#", label: "Muro", cellClass: "bg-stone-700 text-stone-200" },
+  { char: ".", label: "Suelo", cellClass: "bg-amber-950/40 text-stone-500" },
+  { char: "~", label: "Lava", cellClass: "bg-orange-600/80 text-yellow-100" },
+  { char: "S", label: "Suelo rocoso", cellClass: "bg-stone-600 text-stone-200" },
 ];
 const ELEMENT_TOOLS: TileTool[] = [
   {
     char: "V",
     label: "Volcán de bolas",
-    symbol: "🌋",
     cellClass: "bg-red-800 text-amber-200",
     rotatable: true,
   },
   {
     char: "W",
     label: "Volcán de runners",
-    symbol: "🌋🏃",
     cellClass: "bg-blue-800 text-cyan-100",
     rotatable: true,
   },
   {
     char: "P",
     label: "Taber",
-    symbol: "🧔",
     cellClass: "bg-amber-500 text-stone-950",
     rotatable: true,
   },
-  { char: "E", label: "Anillo", symbol: "🪙", cellClass: "bg-amber-700 text-amber-100" },
-  { char: "B", label: "Bloque", symbol: "🪨", cellClass: "bg-stone-500 text-stone-100" },
+  { char: "E", label: "Anillo", cellClass: "bg-amber-700 text-amber-100" },
+  { char: "B", label: "Bloque", cellClass: "bg-stone-500 text-stone-100" },
   {
     char: "C",
     label: "Bola",
-    symbol: "👾",
     cellClass: "bg-rose-700 text-rose-100",
     rotatable: true,
   },
   {
     char: "N",
     label: "Runner",
-    symbol: "🏃",
     cellClass: "bg-orange-700 text-orange-100",
     rotatable: true,
   },
   {
     char: "U",
     label: "Muelle",
-    symbol: "🌀",
     cellClass: "bg-yellow-800 text-yellow-100",
     rotatable: true,
   },
   {
     char: "H",
     label: "Martillo",
-    symbol: "🔨",
     cellClass: "bg-orange-800 text-orange-100",
     rotatable: true,
   },
-  { char: "O", label: "Montículo", symbol: "⛰️", cellClass: "bg-emerald-800 text-emerald-100" },
+  { char: "O", label: "Montículo", cellClass: "bg-emerald-800 text-emerald-100" },
 ];
 const TERRAIN_TOOL_BY_CHAR = new Map(TERRAIN_TOOLS.map((tool) => [tool.char, tool]));
 const LEGACY_ELEMENT_TOOLS: TileTool[] = [
   {
     char: "R",
     label: "Muelle",
-    symbol: "🌀",
     cellClass: "bg-yellow-800 text-yellow-100",
     rotatable: true,
   },
   {
     char: "L",
     label: "Muelle",
-    symbol: "🌀",
     cellClass: "bg-yellow-800 text-yellow-100",
     rotatable: true,
   },
   {
     char: "D",
     label: "Muelle",
-    symbol: "🌀",
     cellClass: "bg-yellow-800 text-yellow-100",
     rotatable: true,
   },
   {
     char: "I",
     label: "Martillo",
-    symbol: "🔨",
     cellClass: "bg-orange-800 text-orange-100",
     rotatable: true,
   },
   {
     char: "J",
     label: "Martillo",
-    symbol: "🔨",
     cellClass: "bg-orange-800 text-orange-100",
     rotatable: true,
   },
   {
     char: "K",
     label: "Martillo",
-    symbol: "🔨",
     cellClass: "bg-orange-800 text-orange-100",
     rotatable: true,
   },
   {
     char: "M",
     label: "Muelle",
-    symbol: "🌀",
     cellClass: "bg-yellow-800 text-yellow-100",
     rotatable: true,
   },
@@ -699,7 +685,19 @@ export function LevelEditorGrid({
                   : "border-border bg-card text-foreground hover:border-primary"
               }`}
             >
-              <span aria-hidden="true">{tool.symbol}</span>
+              <LevelEditorIcon
+                char={tool.char}
+                direction={
+                  ["H", "I", "J", "K", "U", "R", "L", "D", "M"].includes(tool.char)
+                    ? "right"
+                    : undefined
+                }
+                className={
+                  ["H", "I", "J", "K", "U", "R", "L", "D", "M"].includes(tool.char)
+                    ? "h-4 w-8"
+                    : "h-5 w-5"
+                }
+              />
               <span>{tool.label}</span>
             </button>
           );
@@ -780,18 +778,13 @@ export function LevelEditorGrid({
                     className={`flex h-full w-full items-center justify-center rounded-sm text-xs leading-none transition-transform hover:scale-105 ${terrainTool.cellClass}`}
                   >
                     {showInlineElement ? (
-                      <span
-                        className={`rounded px-0.5 ${elementTool.cellClass}`}
-                        style={
-                          direction
-                            ? { transform: `rotate(${getDirectionRotation(direction)}deg)` }
-                            : undefined
-                        }
-                      >
-                        {elementTool.symbol}
-                      </span>
+                      <LevelEditorIcon
+                        char={elementChar}
+                        direction={direction}
+                        className="h-full w-full p-0.5"
+                      />
                     ) : !elementTool ? (
-                      terrainTool.symbol
+                      <LevelEditorIcon char={terrainChar} className="h-full w-full" />
                     ) : null}
                   </button>
                   {isMultiCellAnchor && multiCellLayout && (
