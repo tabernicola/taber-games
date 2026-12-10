@@ -3,6 +3,7 @@ import { useSearch } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useI18n } from "@/platform/i18n";
 import { useAuth } from "@/platform/hooks/useAuth";
+import { useProfile } from "@/platform/account/useProfile";
 import { getStorageItem, setStorageItem } from "@/platform/storage";
 import { createScoresService } from "@/platform/scores/createScoresService";
 import {
@@ -59,6 +60,7 @@ export function PlayPage() {
 function CasePlay({ caseId }: { caseId?: string }) {
   const { t, lang } = useI18n();
   const { user } = useAuth();
+  const profile = useProfile(user);
 
   const [selectedCase, setSelectedCase] = useState<MurdokuCase | null>(null);
   const [showIntro, setShowIntro] = useState(false);
@@ -111,9 +113,9 @@ function CasePlay({ caseId }: { caseId?: string }) {
     }
     setSessionId(currentSessionId);
 
-    // Set player name (from auth or generate random)
-    if (user?.email) {
-      setPlayerName(user.email.split("@")[0]);
+    // New scores use the current profile name; existing score rows are not renamed here.
+    if (user) {
+      setPlayerName(profile.displayName);
       setPlayerNameIsGenerated(false);
     } else {
       let savedPlayerName = getStorageItem(PLAYER_NAME_KEY);
@@ -124,7 +126,7 @@ function CasePlay({ caseId }: { caseId?: string }) {
       setPlayerName(savedPlayerName);
       setPlayerNameIsGenerated(!getStorageItem(PLAYER_NAME_CUSTOM_KEY));
     }
-  }, [user]);
+  }, [user, profile.displayName]);
 
   const isLoading = casesLoading || caseLoading;
 

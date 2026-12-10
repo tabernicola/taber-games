@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useI18n } from "@/platform/i18n";
 import { useAuth } from "@/platform/hooks/useAuth";
+import { useProfile } from "@/platform/account/useProfile";
 import { getStorageItem, setStorageItem } from "@/platform/storage";
 import { createScoresService } from "@/platform/scores/createScoresService";
 import { createStarBattleHistoryService } from "@/platform/scores/createStarBattleHistoryService";
@@ -52,6 +53,7 @@ function generateRandomPlayerName(): string {
 export function PlayPage() {
   const { t } = useI18n();
   const { user } = useAuth();
+  const profile = useProfile(user);
   const { data: characters = [], isPending } = useCharacters();
   const [board, setBoard] = useState<number | null>(null);
   const [completedBoards, setCompletedBoards] = useState<Set<number>>(new Set());
@@ -91,9 +93,9 @@ export function PlayPage() {
     }
     setSessionId(currentSessionId);
 
-    // Set player name (from auth or generate random)
-    if (user?.email) {
-      setPlayerName(user.email.split("@")[0]); // Use email prefix as name
+    // New scores use the current profile name; existing score rows are not renamed here.
+    if (user) {
+      setPlayerName(profile.displayName);
       setPlayerNameIsGenerated(false);
     } else {
       let savedPlayerName = getStorageItem(PLAYER_NAME_KEY);
@@ -104,7 +106,7 @@ export function PlayPage() {
       setPlayerName(savedPlayerName);
       setPlayerNameIsGenerated(!getStorageItem(PLAYER_NAME_CUSTOM_KEY));
     }
-  }, [user]);
+  }, [user, profile.displayName]);
 
   const handleRename = async (name: string) => {
     const trimmed = name.trim();

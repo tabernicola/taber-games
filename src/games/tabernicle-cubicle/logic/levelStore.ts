@@ -394,7 +394,7 @@ export async function saveTabernicleLevel(def: LevelDef): Promise<void> {
   const { error } = await supabase.from("tabernicle_levels").upsert(
     {
       level_id: def.id,
-      definition: def as unknown as Json,
+      definition: def as unknown as NonNullable<Json>,
       updated_at: new Date().toISOString(),
     },
     { onConflict: "level_id" },
