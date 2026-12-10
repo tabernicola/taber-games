@@ -361,6 +361,102 @@ function isHammerCenterAt(
   ).every((line) => line.every(Boolean));
 }
 
+interface MultiCellElementLayout {
+  anchorX: number;
+  anchorY: number;
+  width: number;
+  height: number;
+  offsetX: number;
+  offsetY: number;
+  direction: Direction;
+}
+
+/**
+ * Returns the layout for a hammer centered on a tile.
+ */
+function getHammerLayoutAt(
+  map: string[],
+  directions: string[],
+  x: number,
+  y: number,
+  columns: number,
+  rows: number,
+): MultiCellElementLayout | undefined {
+  if (!isHammerCenterAt(map, x, y, columns, rows)) return undefined;
+  return {
+    anchorX: x,
+    anchorY: y,
+    width: 3,
+    height: 3,
+    offsetX: -1,
+    offsetY: -1,
+    direction: getCellDirection(map, directions, x, y),
+  };
+}
+
+/**
+ * Returns the layout for a spring anchor when its footprint covers the target tile.
+ */
+function getSpringLayoutAt(
+  map: string[],
+  directions: string[],
+  anchorX: number,
+  anchorY: number,
+  x: number,
+  y: number,
+): MultiCellElementLayout | undefined {
+  const marker = map[anchorY]?.[anchorX] ?? ".";
+  const isOrientedSpring = SPRING_MARKERS.includes(marker as (typeof SPRING_MARKERS)[number]);
+  const isLegacySpring =
+    marker === "M" &&
+    (map[anchorY]?.[anchorX + 1] === "M" || map[anchorY + 1]?.[anchorX] === "M");
+  if (!isOrientedSpring && !isLegacySpring) return undefined;
+
+  const direction = getCellDirection(map, directions, anchorX, anchorY);
+  const delta = getSpringDelta(direction);
+  const isAnchor = anchorX === x && anchorY === y;
+  const isEndpoint = anchorX + delta.x === x && anchorY + delta.y === y;
+  const isLegacyFootprint =
+    isLegacySpring &&
+    ((x === anchorX + 1 && y === anchorY && map[y]?.[x] === "M") ||
+      (x === anchorX && y === anchorY + 1 && map[y]?.[x] === "M"));
+  if (!isAnchor && !isEndpoint && !isLegacyFootprint) return undefined;
+  return {
+    anchorX,
+    anchorY,
+    width: delta.x === 0 ? 1 : 2,
+    height: delta.y === 0 ? 1 : 2,
+    offsetX: delta.x < 0 ? -1 : 0,
+    offsetY: delta.y < 0 ? -1 : 0,
+    direction,
+  };
+}
+
+/**
+ * Finds the multi-cell element covering a tile and describes its icon footprint.
+ */
+function getMultiCellElementLayout(
+  map: string[],
+  directions: string[],
+  x: number,
+  y: number,
+  columns: number,
+  rows: number,
+): MultiCellElementLayout | undefined {
+  for (let anchorY = Math.max(1, y - 1); anchorY <= Math.min(rows - 2, y + 1); anchorY++) {
+    for (let anchorX = Math.max(1, x - 1); anchorX <= Math.min(columns - 2, x + 1); anchorX++) {
+      const hammerLayout = getHammerLayoutAt(map, directions, anchorX, anchorY, columns, rows);
+      if (hammerLayout) return hammerLayout;
+    }
+  }
+  for (let anchorY = Math.max(0, y - 1); anchorY <= Math.min(rows - 1, y + 1); anchorY++) {
+    for (let anchorX = Math.max(0, x - 1); anchorX <= Math.min(columns - 1, x + 1); anchorX++) {
+      const springLayout = getSpringLayoutAt(map, directions, anchorX, anchorY, x, y);
+      if (springLayout) return springLayout;
+    }
+  }
+}
+
 /**
  * Reports whether this cell is the anchor of a rotatable placed element.
  */
@@ -623,6 +719,17 @@ export function LevelEditorGrid({
               const terrainTool = TERRAIN_TOOL_BY_CHAR.get(terrainChar) ?? TERRAIN_TOOLS[1]!;
               const elementTool =
                 elementChar === "." ? undefined : ELEMENT_TOOL_BY_CHAR.get(elementChar);
+              const multiCellLayout = getMultiCellElementLayout(
+                elementsMap,
+                elementDirections,
+                c,
+                r,
+                columns,
+                rows,
+              );
+              const isMultiCellAnchor =
+                multiCellLayout?.anchorX === c && multiCellLayout.anchorY === r;
+              const showInlineElement = elementTool && !multiCellLayout;
               const isAnchor =
                 activeLayer === "elements" && isElementAnchor(elementsMap, c, r, columns, rows);
               const rotatable = isAnchor && Boolean(elementTool?.rotatable);
@@ -635,7 +742,10 @@ export function LevelEditorGrid({
                   }`
                 : terrainTool.label;
               return (
-                <div key={`${r}-${c}`} className="relative aspect-square">
+                <div
+                  key={`${r}-${c}`}
+                  className={`relative aspect-square ${isMultiCellAnchor ? "z-10" : ""}`}
+                >
                   <button
                     type="button"
                     aria-label={`Fila ${r + 1}, columna ${c + 1}: ${cellLabel}`}
@@ -656,7 +766,7 @@ export function LevelEditorGrid({
                     }}
                     className={`flex h-full w-full items-center justify-center rounded-sm text-xs leading-none transition-transform hover:scale-105 ${terrainTool.cellClass}`}
                   >
-                    {elementTool ? (
+                    {showInlineElement ? (
                       <span
                         className={`rounded px-0.5 ${elementTool.cellClass}`}
                         style={
@@ -667,10 +777,31 @@ export function LevelEditorGrid({
                       >
                         {elementTool.symbol}
                       </span>
-                    ) : (
+                    ) : !elementTool ? (
                       terrainTool.symbol
-                    )}
+                    ) : null}
                   </button>
+                  {isMultiCellAnchor && elementTool && multiCellLayout && (
+                    <span
+                      aria-hidden="true"
+                      className="pointer-events-none absolute z-0 flex items-center justify-center text-4xl leading-none"
+                      style={{
+                        left: `${multiCellLayout.offsetX * 100}%`,
+                        top: `${multiCellLayout.offsetY * 100}%`,
+                        width: `${multiCellLayout.width * 100}%`,
+                        height: `${multiCellLayout.height * 100}%`,
+                      }}
+                    >
+                      <span
+                        className={elementTool.cellClass}
+                        style={{
+                          transform: `rotate(${getDirectionRotation(multiCellLayout.direction)}deg)`,
+                        }}
+                      >
+                        {elementTool.symbol}
+                      </span>
+                    </span>
+                  )}
                   {isAnchor && (
                     <>
                       {rotatable && (
