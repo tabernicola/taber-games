@@ -334,14 +334,27 @@ export function LevelEditor({ lang }: LevelEditorProps) {
 
         <div className="grid gap-4 rounded-xl border border-border bg-card p-4 sm:grid-cols-3">
           <label className="space-y-1 text-xs">
-            <span className="font-semibold text-muted-foreground">Máx. criaturas</span>
+            <span className="font-semibold text-muted-foreground">Máx. bolas</span>
             <input
               type="number"
               min={0}
               max={20}
-              value={draft.maxCreatures}
+              value={draft.maxBalls ?? draft.maxCreatures}
               onChange={(e) =>
-                setDraft((p) => ({ ...p, maxCreatures: Math.max(0, Number(e.target.value) || 0) }))
+                setDraft((p) => ({ ...p, maxBalls: Math.max(0, Number(e.target.value) || 0) }))
+              }
+              className="w-full rounded-md border border-input bg-background px-2.5 py-1.5 text-sm"
+            />
+          </label>
+          <label className="space-y-1 text-xs">
+            <span className="font-semibold text-muted-foreground">Máx. runners</span>
+            <input
+              type="number"
+              min={0}
+              max={20}
+              value={draft.maxRunners ?? draft.maxCreatures}
+              onChange={(e) =>
+                setDraft((p) => ({ ...p, maxRunners: Math.max(0, Number(e.target.value) || 0) }))
               }
               className="w-full rounded-md border border-input bg-background px-2.5 py-1.5 text-sm"
             />

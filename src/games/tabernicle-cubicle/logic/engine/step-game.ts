@@ -8,8 +8,13 @@ import {
   handleClubSmash,
   handlePlayerActions,
 } from "./player-actions";
-import { advancePetrifiedBlocks, updateBlocks, updateHammerSwings } from "./block-simulation";
-import { updateCreatures, updateFlames, updateVolcanoes } from "./creature-simulation";
+import { updateBlocks, updateHammerSwings } from "./block-simulation";
+import {
+  advanceFrozenBalls,
+  updateCreatures,
+  updateFlames,
+  updateVolcanoes,
+} from "./creature-simulation";
 import { advanceFlyingEggs } from "./egg-displacement";
 
 export {
@@ -21,7 +26,8 @@ export {
   handlePlayerPushBlock,
   handlePlayerShootFlame,
 } from "./player-actions";
-export { advancePetrifiedBlocks, updateBlocks } from "./block-simulation";
+export { updateBlocks } from "./block-simulation";
+export { advanceFrozenBalls } from "./creature-simulation";
 export { updateCreatures, updateFlames, updateVolcanoes } from "./creature-simulation";
 
 /**
@@ -88,7 +94,7 @@ function advanceWorld(
   gridRows: number,
 ): void {
   updateHammerSwings(state, dt);
-  advancePetrifiedBlocks(state, dt);
+  advanceFrozenBalls(state, dt);
   advancePlayerTimers(state.player, dt);
   handlePlayerActions(state, input, state.player, gridCols, gridRows);
   handleClubSmash(state, input, state.player, gridCols, gridRows);

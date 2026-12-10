@@ -48,6 +48,16 @@ describe("validateLevelDef", () => {
     expect(errors.length).toBeGreaterThanOrEqual(2);
   });
 
+  it("validates separate ball and runner caps", () => {
+    const lvl = cloneFirst();
+    lvl.maxBalls = 3;
+    lvl.maxRunners = 4;
+    expect(validateLevelDef(lvl)).toEqual([]);
+
+    lvl.maxRunners = 21;
+    expect(validateLevelDef(lvl)).toContain("El máximo de runners debe estar entre 0 y 20.");
+  });
+
   it("accepts a custom board size when map dimensions match", () => {
     const lvl = cloneFirst();
     lvl.columns = 8;
@@ -201,6 +211,8 @@ describe("validateLevelDef", () => {
     expect(draft.id).toBe(id);
     expect(draft.visualStyleId).toBe("classic");
     expect(draft.elementDirections?.[1]?.[1]).toBe("^");
+    expect(draft.maxBalls).toBe(0);
+    expect(draft.maxRunners).toBe(0);
     expect(validateLevelDef(draft)).toEqual([]);
   });
 

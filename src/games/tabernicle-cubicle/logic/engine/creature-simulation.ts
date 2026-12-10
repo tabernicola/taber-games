@@ -9,6 +9,7 @@ import {
   RUNNER_MOVE_INTERVAL_SECONDS,
 } from "./constants";
 import { playCalcine, playCreatureSpawn, playHurt } from "../audio";
+import { PETRIFIED_ROCK_LIFETIME_SECONDS } from "./constants";
 
 type Creature = GameState["creatures"][number];
 const CREATURE_RETARGET_INTERVAL_MOVES = 3;
@@ -45,8 +46,8 @@ function advanceFlame(
   const tileX = Math.floor(x + 0.5);
   const tileY = Math.floor(y + 0.5);
   if (isFlameBlocked(state, tileX, tileY, gridCols, gridRows)) return true;
-  if (resetPetrifiedBlock(state, x, y)) return true;
-  return calcineTouchedCreature(state, x, y, gridCols, gridRows);
+  if (resetFrozenBall(state, x, y)) return true;
+  return calcineTouchedCreature(state, x, y);
 }
 
 /** Detects flame contact with the board boundary, blocking terrain, or mounds. */
@@ -66,25 +67,22 @@ function isFlameBlocked(
   );
 }
 
-/** Resets a petrified creature's lifetime when struck by a flame. */
-function resetPetrifiedBlock(state: GameState, x: number, y: number): boolean {
-  const block = state.blocks.find(
+/** Resets a frozen ball's lifetime when struck by another flame. */
+function resetFrozenBall(state: GameState, x: number, y: number): boolean {
+  const creature = state.creatures.find(
     (candidate) =>
-      candidate.isPetrifiedCreature && Math.hypot(x - candidate.x, y - candidate.y) < 0.65,
+      candidate.alive &&
+      candidate.kind !== "runner" &&
+      (candidate.frozenSecondsRemaining ?? 0) > 0 &&
+      Math.hypot(x - candidate.x, y - candidate.y) < 0.65,
   );
-  if (!block) return false;
-  block.petrifiedAgeSeconds = 0;
+  if (!creature) return false;
+  creature.frozenSecondsRemaining = PETRIFIED_ROCK_LIFETIME_SECONDS;
   return true;
 }
 
-/** Calcines the first living creature touched by a flame and creates its rock. */
-function calcineTouchedCreature(
-  state: GameState,
-  x: number,
-  y: number,
-  gridCols: number,
-  gridRows: number,
-): boolean {
+/** Calcines the first living creature touched by a flame. */
+function calcineTouchedCreature(state: GameState, x: number, y: number): boolean {
   for (let index = state.creatures.length - 1; index >= 0; index--) {
     const creature = state.creatures[index];
     if (!creature.alive || Math.hypot(x - creature.x, y - creature.y) >= 0.65) continue;
@@ -105,48 +103,100 @@ function calcineTouchedCreature(
       freezeRunner(creature);
       return true;
     }
-    calcineCreature(state, creature, index, gridCols, gridRows);
+    freezeBall(state, creature);
     return true;
   }
   return false;
 }
 
-/** Freezes a runner for the lifetime of a petrified block. */
+/** Freezes a runner temporarily. */
 function freezeRunner(creature: Creature): void {
   creature.frozenSecondsRemaining = RUNNER_FREEZE_DURATION_SECONDS;
 }
 
-/** Converts a creature into a petrified block and awards the calcine score. */
-function calcineCreature(
-  state: GameState,
-  creature: Creature,
-  creatureIndex: number,
-  gridCols: number,
-  gridRows: number,
-): void {
-  creature.alive = false;
-  state.creatures.splice(creatureIndex, 1);
+/** Converts a ball into an immobile petrified creature. */
+function freezeBall(state: GameState, creature: Creature): void {
+  creature.x = Math.round(creature.x);
+  creature.y = Math.round(creature.y);
+  creature.tileX = creature.x;
+  creature.tileY = creature.y;
+  creature.frozenSecondsRemaining = PETRIFIED_ROCK_LIFETIME_SECONDS;
   playCalcine();
   state.score += 75;
-  const tileX = clampTile(Math.round(creature.x), gridCols);
-  const tileY = clampTile(Math.round(creature.y), gridRows);
-  state.blocks.push({
-    id: `block-${Date.now()}-${Math.random()}`,
-    isPetrifiedCreature: true,
-    petrifiedAgeSeconds: 0,
-    x: tileX,
-    y: tileY,
-    tileX,
-    tileY,
-    sliding: false,
-    slideDir: null,
-    speed: 8.5,
-  });
 }
 
-/** Keeps a creature's converted tile within the board dimensions. */
-function clampTile(tile: number, size: number): number {
-  return Math.max(0, Math.min(size - 1, tile));
+/** Freezes balls until they expire and removes them with their smoke effect. */
+export function advanceFrozenBalls(state: GameState, dt: number): void {
+  for (let index = state.creatures.length - 1; index >= 0; index--) {
+    const creature = state.creatures[index];
+    if (!creature) continue;
+    const remaining = creature.frozenSecondsRemaining ?? 0;
+    if (creature.kind === "runner" || remaining <= 0) continue;
+    if (creature.pushedDirection) advancePushedFrozenBall(state, creature, dt);
+    creature.frozenSecondsRemaining = Math.max(0, remaining - dt);
+    if (creature.frozenSecondsRemaining > 0) continue;
+    state.petrifiedSmokeEffects.push({
+      x: creature.x,
+      y: creature.y,
+      timeRemaining: 0.7,
+      duration: 0.7,
+      kind: "rock",
+    });
+    state.creatures.splice(index, 1);
+  }
+}
+
+/** Slides a pushed frozen ball until it reaches an obstacle. */
+function advancePushedFrozenBall(state: GameState, creature: Creature, dt: number): void {
+  const speed = 8.5;
+  let timeRemaining = dt;
+  while (timeRemaining > 0 && creature.pushedDirection) {
+    const targetDistance = Math.hypot(creature.tileX - creature.x, creature.tileY - creature.y);
+    if (targetDistance > 0) {
+      const stepDistance = Math.min(targetDistance, speed * timeRemaining);
+      creature.x += (creature.tileX - creature.x) * (stepDistance / targetDistance);
+      creature.y += (creature.tileY - creature.y) * (stepDistance / targetDistance);
+      timeRemaining -= stepDistance / speed;
+      if (stepDistance < targetDistance) return;
+    }
+
+    const { dx, dy } = getDirDelta(creature.pushedDirection);
+    const nextX = creature.tileX + dx;
+    const nextY = creature.tileY + dy;
+    if (isFrozenBallPathBlocked(state, creature, nextX, nextY)) {
+      creature.pushedDirection = undefined;
+      return;
+    }
+    const previousX = creature.tileX;
+    const previousY = creature.tileY;
+    creature.tileX = nextX;
+    creature.tileY = nextY;
+    displaceEggAt(state, nextX, nextY, previousX, previousY);
+  }
+}
+
+/** Checks terrain and occupants before a pushed frozen ball enters a tile. */
+function isFrozenBallPathBlocked(
+  state: GameState,
+  creature: Creature,
+  x: number,
+  y: number,
+): boolean {
+  return (
+    state.creatures.some(
+      (other) => other.id !== creature.id && other.alive && other.tileX === x && other.tileY === y,
+    ) ||
+    !isWalkableForCreature(
+      x,
+      y,
+      state.grid,
+      state.filledLava,
+      state.mounds,
+      state.blocks,
+      state.hammers,
+      state.creatures.filter((other) => other.id !== creature.id),
+    )
+  );
 }
 
 /** Advances volcano timers and spawns creatures into available adjacent tiles. */
@@ -156,22 +206,24 @@ export function updateVolcanoes(
   gridCols: number,
   gridRows: number,
 ): void {
-  let activeCount = countActiveCreatures(state);
+  const activeCounts = {
+    ball: countActiveCreatures(state, "ball"),
+    runner: countActiveCreatures(state, "runner"),
+  };
   for (const volcano of state.volcanoes) {
     volcano.timer -= dt;
     if (volcano.timer > 0) continue;
     volcano.timer = volcano.cooldown;
-    if (activeCount >= volcano.maxCreatures) continue;
-    if (spawnVolcanoCreature(state, volcano, gridCols, gridRows)) activeCount++;
+    const kind = volcano.kind ?? "ball";
+    if (activeCounts[kind] >= volcano.maxCreatures) continue;
+    if (spawnVolcanoCreature(state, volcano, gridCols, gridRows)) activeCounts[kind]++;
   }
 }
 
-/** Counts living creatures and petrified creatures for volcano spawn limits. */
-function countActiveCreatures(state: GameState): number {
-  return (
-    state.creatures.filter((creature) => creature.alive).length +
-    state.blocks.filter((block) => block.isPetrifiedCreature).length
-  );
+/** Counts living creatures of one type, including frozen ones. */
+function countActiveCreatures(state: GameState, kind: "ball" | "runner"): number {
+  return state.creatures.filter((creature) => creature.alive && (creature.kind ?? "ball") === kind)
+    .length;
 }
 
 /** Spawns a creature in the first eligible adjacent tile. */
@@ -259,6 +311,7 @@ export function updateCreatures(
 ): void {
   for (const creature of state.creatures) {
     if (!creature.alive) continue;
+    if (creature.kind !== "runner" && (creature.frozenSecondsRemaining ?? 0) > 0) continue;
     if (advanceFrozenTimer(creature, dt)) continue;
     advanceCreature(state, creature, dt);
     hurtPlayerOnContact(state, creature);
@@ -267,6 +320,7 @@ export function updateCreatures(
 
 /** Decreases a runner's freeze timer and reports whether it remains frozen. */
 function advanceFrozenTimer(creature: Creature, dt: number): boolean {
+  if (creature.kind !== "runner") return false;
   const remaining = creature.frozenSecondsRemaining ?? 0;
   if (remaining <= 0) return false;
   creature.frozenSecondsRemaining = Math.max(0, remaining - dt);

@@ -16,32 +16,12 @@ import {
   SPRING_TRIGGER_DISTANCE_TILES,
 } from "../springs";
 import { playBlockStop, playHurt, playLavaFill } from "../audio";
-import { PETRIFIED_ROCK_LIFETIME_SECONDS } from "./constants";
 import { displaceEggAt } from "./egg-displacement";
 
-const PETRIFIED_SMOKE_DURATION_SECONDS = 0.7;
 const HAMMER_HEAD_HIT_RADIUS = 0.58;
 const HAMMER_SWEEP_STEP_DEGREES = 3;
 type StoneBlock = GameState["blocks"][number];
 type Spring = GameState["springs"][number];
-
-/** Ages petrified creatures and removes expired rocks with their smoke effect. */
-export function advancePetrifiedBlocks(state: GameState, dt: number): void {
-  for (let index = state.blocks.length - 1; index >= 0; index--) {
-    const block = state.blocks[index];
-    if (!block.isPetrifiedCreature) continue;
-
-    block.petrifiedAgeSeconds = (block.petrifiedAgeSeconds ?? 0) + dt;
-    if (block.petrifiedAgeSeconds < PETRIFIED_ROCK_LIFETIME_SECONDS) continue;
-    state.petrifiedSmokeEffects.push({
-      x: block.x,
-      y: block.y,
-      timeRemaining: PETRIFIED_SMOKE_DURATION_SECONDS,
-      duration: PETRIFIED_SMOKE_DURATION_SECONDS,
-    });
-    state.blocks.splice(index, 1);
-  }
-}
 
 /** Advances spring animations and all moving blocks for one frame. */
 export function updateBlocks(

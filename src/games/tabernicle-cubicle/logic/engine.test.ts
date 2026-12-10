@@ -70,6 +70,24 @@ describe("Tabernicle Cubicle Engine", () => {
     expect(state.creatures.filter((creature) => creature.kind === "ball")).toHaveLength(2);
   });
 
+  it("applies independent global spawn caps to balls and runners", () => {
+    const level = createRunnerTestLevel();
+    const map = level.map.map((row) => row.split(""));
+    map[4]![4] = "C";
+    level.map = map.map((row) => row.join(""));
+    level.maxBalls = 2;
+    level.maxRunners = 1;
+    const state = initLevel(0, 3, 0, [level]);
+
+    state.volcanoes.forEach((volcano) => {
+      volcano.timer = 0;
+    });
+    updateVolcanoes(state, 0, 8, 8);
+
+    expect(state.creatures.filter((creature) => creature.kind === "ball")).toHaveLength(2);
+    expect(state.creatures.filter((creature) => creature.kind === "runner")).toHaveLength(1);
+  });
+
   it("moves runners at player speed toward pivots and removes a pivot after three turns", () => {
     const state = initLevel(0, 3, 0, [createRunnerTestLevel()]);
     const runner = state.creatures.find((creature) => creature.kind === "runner")!;
@@ -190,7 +208,9 @@ describe("Tabernicle Cubicle Engine", () => {
     expect(state.player.lives).toBe(3);
     expect(state.status).toBe("playing");
     expect(state.totalEggs).toBeGreaterThan(0);
-    expect(state.blocks.length).toBeGreaterThan(0);
+    expect(state.creatures.some((creature) => (creature.frozenSecondsRemaining ?? 0) > 0)).toBe(
+      true,
+    );
     expect(state.levelTimeLimitSeconds).toBe(DEFAULT_LEVEL_TIME_LIMIT_SECONDS);
   });
 
@@ -1203,7 +1223,7 @@ describe("Tabernicle Cubicle Engine", () => {
     expect(stillHasMound).toBe(false);
   });
 
-  it("shoots flame and calcinates a lava creature into a stone block", () => {
+  it("shoots flame and calcinates a lava creature into a frozen ball", () => {
     let state = initLevel(1); // Level 2 has an initial creature
     expect(state.creatures.length).toBeGreaterThan(0);
 
@@ -1213,8 +1233,6 @@ describe("Tabernicle Cubicle Engine", () => {
     state.player.x = state.player.tileX;
     state.player.y = state.player.tileY;
     state.player.dir = "right";
-
-    const initialBlockCount = state.blocks.length;
 
     // Fire
     state = stepGame(state, 0.016, {
@@ -1232,51 +1250,34 @@ describe("Tabernicle Cubicle Engine", () => {
         firePressed: false,
         clubPressed: false,
       });
-      if (state.blocks.length > initialBlockCount) break;
+      if ((state.creatures[0]?.frozenSecondsRemaining ?? 0) > 0) break;
     }
 
-    // Creature calcinated into a stone block
-    expect(state.blocks.length).toBe(initialBlockCount + 1);
+    expect(state.blocks).toHaveLength(0);
+    expect(state.creatures[0]?.kind).toBe("ball");
+    expect(state.creatures[0]?.frozenSecondsRemaining).toBeGreaterThan(0);
   });
 
-  it("counts a petrified creature toward the volcano spawn limit", () => {
+  it("counts a frozen ball toward the volcano spawn limit", () => {
     let state = initLevel(3);
-    state.player.tileX = 2;
-    state.player.tileY = 4;
-    state.player.x = 2;
-    state.player.y = 4;
-    state.player.dir = "right";
-    state.blocks = [];
     state.creatures = [
       {
-        id: "petrified-test",
+        id: "frozen-ball-test",
+        kind: "ball",
         x: 5,
         y: 4,
         tileX: 5,
         tileY: 4,
         dir: "left",
         moveCooldown: 100,
+        frozenSecondsRemaining: 25,
         alive: true,
       },
     ];
     state.volcanoes = [{ x: 12, y: 2, cooldown: 100, timer: 100, maxCreatures: 1 }];
 
-    state = stepGame(state, 0.016, {
-      direction: null,
-      firePressed: true,
-      clubPressed: false,
-    });
-
-    for (let i = 0; i < 10 && state.creatures.length > 0; i++) {
-      state = stepGame(state, 0.05, {
-        direction: null,
-        firePressed: false,
-        clubPressed: false,
-      });
-    }
-
-    expect(state.creatures).toHaveLength(0);
-    expect(state.blocks).toContainEqual(expect.objectContaining({ isPetrifiedCreature: true }));
+    expect(state.creatures).toHaveLength(1);
+    expect(state.creatures[0]?.frozenSecondsRemaining).toBeGreaterThan(0);
 
     state.volcanoes[0].timer = 0;
     state = stepGame(state, 0.016, {
@@ -1284,9 +1285,9 @@ describe("Tabernicle Cubicle Engine", () => {
       firePressed: false,
       clubPressed: false,
     });
-    expect(state.creatures).toHaveLength(0);
+    expect(state.creatures).toHaveLength(1);
 
-    state.blocks = [];
+    state.creatures = [];
     state.volcanoes[0].timer = 0;
     state = stepGame(state, 0.016, {
       direction: null,
@@ -1296,23 +1297,67 @@ describe("Tabernicle Cubicle Engine", () => {
     expect(state.creatures).toHaveLength(1);
   });
 
-  it("ages petrified rocks, shows smoke on expiry, and leaves ordinary blocks intact", () => {
-    let state = initLevel(3);
-    state.creatures = [];
+  it("initializes placed blocks as frozen ball creatures", () => {
+    const state = initLevel(0);
+    const frozenBall = state.creatures.find((creature) => creature.frozenSecondsRemaining)!;
+
+    expect(frozenBall).toMatchObject({
+      kind: "ball",
+      frozenSecondsRemaining: 25,
+      alive: true,
+    });
+    expect(state.blocks).toHaveLength(0);
+    expect(
+      isWalkableForPlayer(
+        frozenBall.tileX,
+        frozenBall.tileY,
+        state.grid,
+        state.filledLava,
+        state.mounds,
+        state.blocks,
+        state.hammers,
+        state.creatures,
+      ),
+    ).toBe(false);
+
     state.volcanoes = [];
-    state.blocks = [
+    const aged = stepGame(state, 0.2, {
+      direction: null,
+      firePressed: false,
+      clubPressed: false,
+    });
+    const agedBall = aged.creatures.find((creature) => creature.id === frozenBall.id);
+    expect(agedBall?.frozenSecondsRemaining).toBeCloseTo(24.8);
+
+    const expired = stepGame(aged, 24.81, {
+      direction: null,
+      firePressed: false,
+      clubPressed: false,
+    });
+    expect(expired.creatures.some((creature) => creature.id === frozenBall.id)).toBe(false);
+    expect(expired.petrifiedSmokeEffects).toContainEqual(
+      expect.objectContaining({ x: frozenBall.x, y: frozenBall.y, kind: "rock" }),
+    );
+  });
+
+  it("ages frozen balls, shows smoke on expiry, and leaves ordinary blocks intact", () => {
+    let state = initLevel(3);
+    state.creatures = [
       {
-        id: "timed-petrified-rock",
-        isPetrifiedCreature: true,
-        petrifiedAgeSeconds: 14.9,
+        id: "timed-frozen-ball",
+        kind: "ball",
+        frozenSecondsRemaining: 10.1,
         x: 5,
         y: 5,
         tileX: 5,
         tileY: 5,
-        sliding: false,
-        slideDir: null,
-        speed: 8.5,
+        dir: "left",
+        moveCooldown: 100,
+        alive: true,
       },
+    ];
+    state.volcanoes = [];
+    state.blocks = [
       {
         id: "ordinary-rock",
         x: 7,
@@ -1330,31 +1375,14 @@ describe("Tabernicle Cubicle Engine", () => {
       firePressed: false,
       clubPressed: false,
     });
-    expect(state.blocks[0].petrifiedAgeSeconds).toBeCloseTo(15.1);
+    expect(state.creatures[0]?.frozenSecondsRemaining).toBeCloseTo(9.9);
 
-    state = stepGame(state, 4.9, {
+    state = stepGame(state, 9.91, {
       direction: null,
       firePressed: false,
       clubPressed: false,
     });
-    expect(state.blocks[0].petrifiedAgeSeconds).toBeCloseTo(20);
-
-    state = stepGame(state, 4.9, {
-      direction: null,
-      firePressed: false,
-      clubPressed: false,
-    });
-    expect(state.blocks.map((block) => block.id)).toEqual([
-      "timed-petrified-rock",
-      "ordinary-rock",
-    ]);
-    expect(state.blocks[0].petrifiedAgeSeconds).toBeCloseTo(24.9);
-
-    state = stepGame(state, 0.1, {
-      direction: null,
-      firePressed: false,
-      clubPressed: false,
-    });
+    expect(state.creatures).toHaveLength(0);
     expect(state.blocks.map((block) => block.id)).toEqual(["ordinary-rock"]);
     expect(state.petrifiedSmokeEffects).toHaveLength(1);
     expect(state.petrifiedSmokeEffects[0]).toMatchObject({ x: 5, y: 5 });
@@ -1367,22 +1395,21 @@ describe("Tabernicle Cubicle Engine", () => {
     expect(state.petrifiedSmokeEffects).toHaveLength(0);
   });
 
-  it("resets a petrified rock's lifetime when hit by fire", () => {
+  it("resets a frozen ball's lifetime when hit by fire", () => {
     let state = initLevel(3);
-    state.creatures = [];
     state.volcanoes = [];
-    state.blocks = [
+    state.creatures = [
       {
-        id: "resettable-rock",
-        isPetrifiedCreature: true,
-        petrifiedAgeSeconds: 24.9,
+        id: "resettable-ball",
+        kind: "ball",
+        frozenSecondsRemaining: 0.1,
         x: 5,
         y: 5,
         tileX: 5,
         tileY: 5,
-        sliding: false,
-        slideDir: null,
-        speed: 8.5,
+        dir: "left",
+        moveCooldown: 100,
+        alive: true,
       },
     ];
     state.flames = [
@@ -1404,9 +1431,63 @@ describe("Tabernicle Cubicle Engine", () => {
       clubPressed: false,
     });
 
-    expect(state.blocks).toHaveLength(1);
-    expect(state.blocks[0].petrifiedAgeSeconds).toBe(0);
+    expect(state.creatures).toHaveLength(1);
+    expect(state.creatures[0]?.frozenSecondsRemaining).toBe(25);
     expect(state.flames).toHaveLength(0);
+  });
+
+  it("pushes a frozen ball when struck from an adjacent tile", () => {
+    let state = initLevel(0);
+    const frozenBall = state.creatures.find((creature) => creature.frozenSecondsRemaining)!;
+    state.player.x = frozenBall.x - 1;
+    state.player.tileX = frozenBall.tileX - 1;
+    state.player.y = frozenBall.y;
+    state.player.tileY = frozenBall.tileY;
+    state.player.dir = "right";
+
+    state = stepGame(state, 0.016, {
+      direction: null,
+      firePressed: true,
+      clubPressed: false,
+    });
+    expect(state.creatures[0]?.pushedDirection).toBe("right");
+
+    state = stepGame(state, 0.2, {
+      direction: null,
+      firePressed: false,
+      clubPressed: false,
+    });
+    expect(state.creatures[0]?.x).toBeGreaterThan(frozenBall.x);
+    expect(state.creatures[0]?.frozenSecondsRemaining).toBeLessThan(25);
+  });
+
+  it("resets a frozen ball's lifetime when shot from a non-adjacent tile", () => {
+    let state = initLevel(0);
+    const frozenBall = state.creatures.find((creature) => creature.frozenSecondsRemaining)!;
+    state.player.x = frozenBall.x - 2;
+    state.player.tileX = frozenBall.tileX - 2;
+    state.player.y = frozenBall.y;
+    state.player.tileY = frozenBall.tileY;
+    state.player.dir = "right";
+    frozenBall.frozenSecondsRemaining = 1;
+
+    state = stepGame(state, 0.016, {
+      direction: null,
+      firePressed: true,
+      clubPressed: false,
+    });
+    for (let frame = 0; frame < 5; frame++) {
+      state = stepGame(state, 0.05, {
+        direction: null,
+        firePressed: false,
+        clubPressed: false,
+      });
+    }
+
+    expect(state.creatures.some((creature) => creature.id === frozenBall.id)).toBe(true);
+    expect(
+      state.creatures.find((creature) => creature.id === frozenBall.id)?.frozenSecondsRemaining,
+    ).toBeGreaterThan(24);
   });
 
   it("pushes a block with the fire button without shooting a flame", () => {

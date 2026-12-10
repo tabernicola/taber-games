@@ -1,12 +1,23 @@
 import type { CellType } from "../types";
 import type { Direction } from "../types";
-import type { Hammer } from "../types";import type { Mound } from "../types";
+import type { Hammer } from "../types";
+import type { Mound } from "../types";
 import type { Player } from "../types";
 import type { StoneBlock } from "../types";
 import { getDirDelta } from "./dir";
 import { isHammerOccupiedAt } from "./hammers";
 
 import type { LavaCreature } from "../types";
+
+/** Frozen enemies occupy their tile until their freeze ends or they expire. */
+function isFrozenObstacle(creature: LavaCreature, x: number, y: number): boolean {
+  return (
+    creature.alive &&
+    (creature.frozenSecondsRemaining ?? 0) > 0 &&
+    creature.tileX === x &&
+    creature.tileY === y
+  );
+}
 
 export function isWalkableForPlayer(
   x: number,
@@ -29,7 +40,7 @@ export function isWalkableForPlayer(
 
   // StoneBlock blocks Taber from directly walking onto it (he pushes it instead)
   if (blocks.some((b) => b.tileX === x && b.tileY === y)) return false;
-  if (creatures.some((c) => c.alive && c.kind === "runner" && (c.frozenSecondsRemaining ?? 0) > 0 && c.tileX === x && c.tileY === y)) return false;
+  if (creatures.some((creature) => isFrozenObstacle(creature, x, y))) return false;
   // Only the hammer's moving head and central handle block the player.
   if (hammers.some((hammer) => isHammerOccupiedAt(hammer, x, y))) return false;
 
@@ -54,7 +65,7 @@ export function isWalkableForCreature(
   if (cell === "rough") return false;
   if (mounds.some((m) => m.x === x && m.y === y)) return false;
   if (blocks.some((b) => b.tileX === x && b.tileY === y)) return false;
-  if (creatures.some((c) => c.alive && c.kind === "runner" && (c.frozenSecondsRemaining ?? 0) > 0 && c.tileX === x && c.tileY === y)) return false;
+  if (creatures.some((creature) => isFrozenObstacle(creature, x, y))) return false;
   if (
     hammers.some((hammer) => Math.abs(hammer.centerX - x) <= 1 && Math.abs(hammer.centerY - y) <= 1)
   ) {

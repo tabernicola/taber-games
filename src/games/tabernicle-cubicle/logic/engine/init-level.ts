@@ -19,7 +19,7 @@ import {
   getLevelElementsMap,
   getLevelTerrainMap,
 } from "../levelMaps";
-import { RUNNER_MOVE_INTERVAL_SECONDS } from "./constants";
+import { PETRIFIED_ROCK_LIFETIME_SECONDS, RUNNER_MOVE_INTERVAL_SECONDS } from "./constants";
 import { getElementDirection, getLegacyElementDirection } from "../elementDirections";
 
 export function initLevel(
@@ -45,7 +45,6 @@ export function initLevel(
   const eggs: DinoEgg[] = [];
   let startPlayerPos = { x: 2, y: 2, dir: "down" as Direction };
 
-  let blockCounter = 0;
   let creatureCounter = 0;
   let eggCounter = 0;
 
@@ -64,7 +63,10 @@ export function initLevel(
             direction: getElementDirection({ elementDirections: directionsMap }, c, r),
             cooldown: levelDef.volcanoCooldown,
             timer: levelDef.volcanoCooldown,
-            maxCreatures: levelDef.maxCreatures,
+            maxCreatures:
+              char === "W"
+                ? (levelDef.maxRunners ?? levelDef.maxCreatures)
+                : (levelDef.maxBalls ?? levelDef.maxCreatures),
           });
           break;
         case "P":
@@ -83,15 +85,17 @@ export function initLevel(
           });
           break;
         case "B":
-          blocks.push({
-            id: `block-${++blockCounter}`,
+          creatures.push({
+            id: `creature-${++creatureCounter}`,
+            kind: "ball",
             x: c,
             y: r,
             tileX: c,
             tileY: r,
-            sliding: false,
-            slideDir: null,
-            speed: 8.5,
+            dir: "down",
+            moveCooldown: 0,
+            frozenSecondsRemaining: PETRIFIED_ROCK_LIFETIME_SECONDS,
+            alive: true,
           });
           break;
         case "C":

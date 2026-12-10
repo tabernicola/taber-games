@@ -159,14 +159,37 @@ export function handlePlayerActions(
   const blockAtTarget = state.blocks.find(
     (block) => !block.sliding && block.tileX === targetX && block.tileY === targetY,
   );
+  const frozenBallAtTarget = state.creatures.find(
+    (creature) =>
+      creature.alive &&
+      creature.kind !== "runner" &&
+      (creature.frozenSecondsRemaining ?? 0) > 0 &&
+      !creature.pushedDirection &&
+      creature.tileX === targetX &&
+      creature.tileY === targetY,
+  );
 
   if (hammerAtTarget) {
     handlePlayerHitHammer(state, p, hammerAtTarget);
   } else if (blockAtTarget) {
     handlePlayerPushBlock(state, p, blockAtTarget, dx, dy, gridCols, gridRows);
+  } else if (frozenBallAtTarget) {
+    handlePlayerPushFrozenBall(state, p, frozenBallAtTarget);
   } else {
     handlePlayerShootFlame(state, p, dx, dy);
   }
+}
+
+/** Starts sliding an adjacent frozen ball in the direction the player strikes it. */
+function handlePlayerPushFrozenBall(
+  state: GameState,
+  player: GameState["player"],
+  creature: GameState["creatures"][number],
+): void {
+  creature.pushedDirection = player.dir;
+  player.action = "shooting";
+  player.actionTimer = 0.18;
+  playBlockSlide();
 }
 
 /** Creates or removes a mound in the tile immediately ahead of the player. */
@@ -204,8 +227,11 @@ function alterMoundAtTarget(state: GameState, targetX: number, targetY: number):
     !findHammerAtCell(state.hammers, targetX, targetY) &&
     (cell === "empty" || (cell === "lava" && state.filledLava[targetY][targetX]));
   const hasBlock = state.blocks.some((block) => block.tileX === targetX && block.tileY === targetY);
+  const hasCreature = state.creatures.some(
+    (creature) => creature.alive && creature.tileX === targetX && creature.tileY === targetY,
+  );
   const hasEgg = state.eggs.some((egg) => !egg.collected && egg.x === targetX && egg.y === targetY);
-  if (isGround && !hasBlock && !hasEgg) {
+  if (isGround && !hasBlock && !hasCreature && !hasEgg) {
     state.mounds.push({ x: targetX, y: targetY });
   }
 }

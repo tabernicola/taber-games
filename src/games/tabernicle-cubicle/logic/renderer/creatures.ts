@@ -1,8 +1,9 @@
 import type { GameState } from "../types";
 import { RUNNER_FREEZE_DURATION_SECONDS } from "../engine/constants";
-import { getPetrifiedFrameIndex } from "./blocks";
+import { getFrozenBallFrameIndex, getPetrifiedFrameIndex } from "./blocks";
 
 const PETRIFIED_RUNNER_FRAMES = 8;
+const PETRIFIED_FRAMES = 8;
 
 /**
  * Renders the fiery body of a lava creature.
@@ -78,9 +79,30 @@ function renderBallCreature(
   ctx: CanvasRenderingContext2D,
   creature: GameState["creatures"][number],
   sprite: HTMLImageElement,
+  petrifiedRock: HTMLImageElement | null,
   cellW: number,
   cellH: number,
 ): void {
+  if (
+    (creature.frozenSecondsRemaining ?? 0) > 0 &&
+    petrifiedRock?.complete &&
+    petrifiedRock.naturalWidth > 0
+  ) {
+    const frameW = petrifiedRock.naturalWidth / PETRIFIED_FRAMES;
+    const frameIndex = getFrozenBallFrameIndex(creature.frozenSecondsRemaining ?? 0);
+    ctx.drawImage(
+      petrifiedRock,
+      frameIndex * frameW,
+      0,
+      frameW,
+      petrifiedRock.naturalHeight,
+      creature.x * cellW,
+      creature.y * cellH,
+      cellW,
+      cellH,
+    );
+    return;
+  }
   renderCreatureSprite(ctx, creature, sprite, cellW, cellH, 1);
 }
 
@@ -174,6 +196,7 @@ export function renderCreatures(
   spritesheet: HTMLImageElement | null,
   runnerSpritesheet: HTMLImageElement | null,
   petrifiedRunner: HTMLImageElement | null,
+  petrifiedRock: HTMLImageElement | null,
 ) {
   for (const cr of state.creatures) {
     if (!cr.alive) continue;
@@ -183,7 +206,7 @@ export function renderCreatures(
       if (cr.kind === "runner") {
         renderRunnerCreature(ctx, cr, creatureSprite, petrifiedRunner, cellW, cellH);
       } else {
-        renderBallCreature(ctx, cr, creatureSprite, cellW, cellH);
+        renderBallCreature(ctx, cr, creatureSprite, petrifiedRock, cellW, cellH);
       }
       continue;
     }

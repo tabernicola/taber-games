@@ -1,4 +1,5 @@
 import type { GameState } from "../types";
+import { PETRIFIED_ROCK_LIFETIME_SECONDS } from "../engine/constants";
 
 /**
  * Renders the shadow beneath a stone block.
@@ -110,57 +111,31 @@ export function getPetrifiedFrameIndex(ageSeconds: number): number {
 }
 
 /**
- * Renders a petrified creature block using the 8-frame spritesheet
- * (frames 0-3: freezing animation, frame 3: resting block, frames 4-6: cracking stages).
+ * Selects sprite positions 4–7 during the frozen lifetime; position 8 is reserved for smoke.
  */
-function renderPetrifiedBlockSprite(
-  ctx: CanvasRenderingContext2D,
-  petrifiedRock: HTMLImageElement,
-  bx: number,
-  by: number,
-  cellW: number,
-  cellH: number,
-  ageSeconds: number,
-): void {
-  const frameW = petrifiedRock.naturalWidth / PETRIFIED_ROCK_FRAMES;
-  const frameH = petrifiedRock.naturalHeight;
-  const frameIndex = getPetrifiedFrameIndex(ageSeconds);
-  ctx.drawImage(petrifiedRock, frameIndex * frameW, 0, frameW, frameH, bx, by, cellW, cellH);
+export function getFrozenBallFrameIndex(remainingSeconds: number): number {
+  const clampedRemaining = Math.max(0, Math.min(PETRIFIED_ROCK_LIFETIME_SECONDS, remainingSeconds));
+  const elapsedSeconds = PETRIFIED_ROCK_LIFETIME_SECONDS - clampedRemaining;
+  const frameDuration = PETRIFIED_ROCK_LIFETIME_SECONDS / 4;
+  return Math.min(6, 3 + Math.floor(elapsedSeconds / frameDuration));
 }
 
 /**
- * Renders all stone blocks in the game state.
- * Petrified creatures use the 8-frame spritesheet; regular blocks use the procedural stone face.
+ * Renders all pushable stone blocks in the game state.
  */
 export function renderBlocks(
   ctx: CanvasRenderingContext2D,
   state: GameState,
   cellW: number,
   cellH: number,
-  petrifiedRock: HTMLImageElement | null,
 ) {
-  const hasSprite = Boolean(petrifiedRock?.complete && petrifiedRock.naturalWidth > 0);
-
   for (const block of state.blocks) {
     const bx = block.x * cellW;
     const by = block.y * cellH;
 
     renderBlockShadow(ctx, bx, by, cellW, cellH);
-
-    if (block.isPetrifiedCreature && hasSprite && petrifiedRock) {
-      renderPetrifiedBlockSprite(
-        ctx,
-        petrifiedRock,
-        bx,
-        by,
-        cellW,
-        cellH,
-        block.petrifiedAgeSeconds ?? 0,
-      );
-    } else {
-      renderBlockFace(ctx, bx, by, cellW, cellH);
-      renderBlockGlyph(ctx, bx, by, cellW, cellH);
-    }
+    renderBlockFace(ctx, bx, by, cellW, cellH);
+    renderBlockGlyph(ctx, bx, by, cellW, cellH);
 
     if (block.sliding && block.slideDir && (block.hammerPauseSeconds ?? 0) <= 0) {
       renderBlockSpeedLines(ctx, bx, by, cellW, cellH, block.slideDir);

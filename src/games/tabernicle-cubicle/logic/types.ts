@@ -40,8 +40,6 @@ export interface Mound {
 
 export interface StoneBlock {
   id: string;
-  isPetrifiedCreature?: boolean;
-  petrifiedAgeSeconds?: number;
   x: number; // continuous coordinate for smooth rendering
   y: number;
   tileX: number; // target or current grid cell
@@ -84,6 +82,7 @@ export interface PetrifiedSmokeEffect {
 export interface LavaCreature {
   id: string;
   kind?: "ball" | "runner";
+  pushedDirection?: Direction;
   x: number;
   y: number;
   tileX: number;
@@ -173,7 +172,10 @@ export interface LevelDef {
   elementDirections?: string[];
   columns?: number;
   rows?: number;
+  /** Legacy shared enemy cap, used when per-kind caps are absent. */
   maxCreatures: number;
+  maxBalls?: number;
+  maxRunners?: number;
   volcanoCooldown: number;
   timeLimitSeconds?: number;
   visualStyleId?: TabernicleVisualStyleId;

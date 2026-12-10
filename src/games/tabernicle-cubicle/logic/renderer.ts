@@ -118,7 +118,7 @@ export function renderGame(
   renderMounds(ctx, state, cellW, cellH);
   renderEggs(ctx, state, cellW, cellH, t);
   renderRoughGround(ctx, state, cellW, cellH);
-  renderBlocks(ctx, state, cellW, cellH, images.petrifiedRock);
+  renderBlocks(ctx, state, cellW, cellH);
   renderSprings(ctx, state, cellW, cellH, images.springSpritesheet);
   renderHammers(ctx, state, cellW, cellH, images.hammerSprite);
   renderBlockBreakEffects(ctx, state, cellW, cellH);
@@ -132,6 +132,7 @@ export function renderGame(
     images.enemySpritesheet,
     images.runnerSpritesheet,
     images.petrifiedRunner,
+    images.petrifiedRock,
   );
   renderFlames(ctx, state, cellW, cellH);
   renderPlayer(

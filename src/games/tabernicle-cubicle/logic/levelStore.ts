@@ -102,6 +102,14 @@ export function validateLevelDef(def: LevelDef): string[] {
   if (!Number.isInteger(def.maxCreatures) || def.maxCreatures < 0 || def.maxCreatures > 20) {
     errors.push("El máximo de criaturas debe estar entre 0 y 20.");
   }
+  for (const [label, limit] of [
+    ["bolas", def.maxBalls],
+    ["runners", def.maxRunners],
+  ] as const) {
+    if (limit !== undefined && (!Number.isInteger(limit) || limit < 0 || limit > 20)) {
+      errors.push(`El máximo de ${label} debe estar entre 0 y 20.`);
+    }
+  }
   if (!Number.isFinite(def.volcanoCooldown) || def.volcanoCooldown <= 0) {
     errors.push("El tiempo entre erupciones del volcán debe ser mayor que 0.");
   }
@@ -341,6 +349,8 @@ export function createTabernicleLevelDraft(id: number): LevelDef {
     columns: GRID_COLS,
     rows: GRID_ROWS,
     maxCreatures: 0,
+    maxBalls: 0,
+    maxRunners: 0,
     volcanoCooldown: 10,
     timeLimitSeconds: DEFAULT_LEVEL_TIME_LIMIT_SECONDS,
     visualStyleId: "classic",
