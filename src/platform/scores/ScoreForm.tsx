@@ -1,8 +1,10 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { formatTime } from "./formatTime";
 import type { ScoresService } from "./createScoresService";
 import { useI18n } from "@/platform/i18n";
+import { useAuth } from "@/platform/hooks/useAuth";
+import { useProfile } from "@/platform/account/useProfile";
 
 /** Name + submit form shown in a win modal. */
 export function ScoreForm({
@@ -18,8 +20,15 @@ export function ScoreForm({
 }) {
   const { t } = useI18n();
   const qc = useQueryClient();
+  const { user } = useAuth();
+  const profile = useProfile(user);
   const [name, setName] = useState("");
+  const [nameTouched, setNameTouched] = useState(false);
   const [state, setState] = useState<"idle" | "sending" | "done" | "error">("idle");
+
+  useEffect(() => {
+    if (!nameTouched && profile.displayName) setName(profile.displayName);
+  }, [profile.displayName, nameTouched]);
 
   const send = async () => {
     if (!name.trim() || state === "sending" || state === "done") return;
@@ -46,7 +55,10 @@ export function ScoreForm({
         <div className="mt-2 flex gap-2">
           <input
             value={name}
-            onChange={(e) => setName(e.target.value)}
+            onChange={(e) => {
+              setNameTouched(true);
+              setName(e.target.value);
+            }}
             onKeyDown={(e) => e.key === "Enter" && send()}
             maxLength={24}
             placeholder={t("score.enterName")}

@@ -6,8 +6,15 @@ import { pageMeta } from "@/platform/seo";
 import { useAuth } from "@/platform/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
 import { lovable } from "@/integrations/lovable/index";
+import { safeReturnPath } from "@/platform/account/accountRules";
+
+const AUTH_RETURN_KEY = "taber-auth-return";
 
 export const Route = createFileRoute("/$lang/auth")({
+  validateSearch: (search) => {
+    const destination = safeReturnPath(search.redirect);
+    return destination ? { redirect: destination } : {};
+  },
   head: () => ({
     meta: pageMeta({
       title: "Sign in — The Taber Games",
@@ -22,6 +29,7 @@ function AuthPage() {
   const { t, slug } = useI18n();
   const { user } = useAuth();
   const navigate = useNavigate();
+  const search = Route.useSearch();
   const [mode, setMode] = useState<"in" | "up">("in");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -30,8 +38,12 @@ function AuthPage() {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (user) navigate({ to: "/$lang/eternity-ii", params: { lang: slug } });
-  }, [user, navigate, slug]);
+    if (!user) return;
+    const stored = safeReturnPath(window.sessionStorage.getItem(AUTH_RETURN_KEY));
+    const destination = safeReturnPath(search.redirect) ?? stored ?? `/${slug}/eternity-ii`;
+    window.sessionStorage.removeItem(AUTH_RETURN_KEY);
+    void navigate({ to: destination, replace: true });
+  }, [user, navigate, slug, search.redirect]);
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -62,8 +74,10 @@ function AuthPage() {
   const google = async () => {
     setError(null);
     try {
+      const destination = safeReturnPath(search.redirect);
+      if (destination) window.sessionStorage.setItem(AUTH_RETURN_KEY, destination);
       const result = await lovable.auth.signInWithOAuth("google", {
-        redirect_uri: window.location.origin,
+        redirect_uri: `${window.location.origin}/${slug}/auth`,
       });
       if (result.error) setError(String(result.error));
     } catch (err) {

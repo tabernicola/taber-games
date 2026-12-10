@@ -1,18 +1,28 @@
-import { Link } from "@tanstack/react-router";
+import { Link, useNavigate } from "@tanstack/react-router";
+import { useQueryClient } from "@tanstack/react-query";
 import { LanguageSwitcher } from "./LanguageSwitcher";
 import { useI18n } from "@/platform/i18n";
 import { useAuth } from "@/platform/hooks/useAuth";
 import { useIsAdmin } from "@/platform/hooks/useIsAdmin";
+import { useProfile } from "@/platform/account/useProfile";
+import { getAccountCopy } from "@/platform/account/accountCopy";
 import { supabase } from "@/integrations/supabase/client";
 
 export function SiteHeader() {
   const { t, slug } = useI18n();
   const { user } = useAuth();
   const { isAdmin } = useIsAdmin();
+  const { displayName } = useProfile(user);
+  const queryClient = useQueryClient();
+  const navigate = useNavigate();
 
+  /** Clear cached private data before ending the session and returning to sign-in. */
   const signOut = async () => {
+    await queryClient.cancelQueries();
+    queryClient.clear();
     const { error } = await supabase.auth.signOut();
     if (error) console.error("Sign out failed:", error);
+    await navigate({ to: "/$lang/auth", params: { lang: slug }, replace: true });
   };
 
   return (
@@ -33,12 +43,14 @@ export function SiteHeader() {
           )}
           {user ? (
             <div className="flex items-center gap-2">
-              <span className="text-xs text-muted-foreground">
-                Hola{" "}
-                {user.user_metadata?.full_name ||
-                  user.user_metadata?.name ||
-                  user.email?.split("@")[0]}
-              </span>
+              <Link
+                to="/$lang/account"
+                params={{ lang: slug }}
+                aria-label={getAccountCopy(slug).title}
+                className="max-w-32 truncate text-xs text-muted-foreground transition-colors hover:text-neon-pink"
+              >
+                {displayName}
+              </Link>
               <button
                 onClick={() => void signOut()}
                 className="text-xs text-muted-foreground transition-colors hover:text-neon-pink"

@@ -5,6 +5,7 @@ import { useI18n } from "@/platform/i18n";
 import { useTimer } from "@/platform/hooks/useTimer";
 import { useSoundEffects } from "@/platform/hooks/useSoundEffects";
 import { useAuth } from "@/platform/hooks/useAuth";
+import { useProfile } from "@/platform/account/useProfile";
 import { formatTime } from "@/platform/scores/formatTime";
 import { createScoresService } from "@/platform/scores/createScoresService";
 import type { Character } from "@/platform/characters/characters";
@@ -213,6 +214,7 @@ export function SudokuBoard({
   const { t, slug } = useI18n();
   const { playSound } = useSoundEffects();
   const { user, loading: authLoading } = useAuth();
+  const profile = useProfile(user);
   const navigate = useNavigate();
 
   const userId = user?.id ?? null;
@@ -249,9 +251,8 @@ export function SudokuBoard({
     setStorageItem(TUTORIAL_STORAGE_KEY, "1");
   };
 
-  // Session id and player name: registered players use their email
-  // prefix, everyone else gets an auto-generated name. The name
-  // can be replaced from the solved-board modal.
+  // New scores use the profile name; anonymous players get a generated name.
+  // The solved-board modal can still replace the name for that score.
   useEffect(() => {
     let currentSessionId = getStorageItem(SESSION_ID_KEY);
     if (!currentSessionId) {
@@ -260,8 +261,8 @@ export function SudokuBoard({
     }
     setSessionId(currentSessionId);
 
-    if (user?.email) {
-      setPlayerName(user.email.split("@")[0]);
+    if (user) {
+      setPlayerName(profile.displayName);
     } else {
       let savedPlayerName = getStorageItem(PLAYER_NAME_KEY);
       if (!savedPlayerName) {
@@ -270,7 +271,7 @@ export function SudokuBoard({
       }
       setPlayerName(savedPlayerName);
     }
-  }, [user]);
+  }, [user, profile.displayName]);
 
   const handleRename = async (name: string) => {
     const trimmed = name.trim();
