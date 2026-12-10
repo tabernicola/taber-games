@@ -364,10 +364,7 @@ function isHammerCenterAt(
 interface MultiCellElementLayout {
   anchorX: number;
   anchorY: number;
-  width: number;
-  height: number;
-  offsetX: number;
-  offsetY: number;
+  kind: "hammer" | "spring";
   direction: Direction;
 }
 
@@ -386,54 +383,48 @@ function getHammerLayoutAt(
   return {
     anchorX: x,
     anchorY: y,
-    width: 3,
-    height: 3,
-    offsetX: -1,
-    offsetY: -1,
+    kind: "hammer",
     direction: getCellDirection(map, directions, x, y),
   };
 }
 
 /**
- * Returns the layout for a spring anchor when its footprint covers the target tile.
+ * Returns a spring layout when the cell is its anchor.
  */
 function getSpringLayoutAt(
   map: string[],
   directions: string[],
   anchorX: number,
   anchorY: number,
-  x: number,
-  y: number,
+  columns: number,
+  rows: number,
 ): MultiCellElementLayout | undefined {
   const marker = map[anchorY]?.[anchorX] ?? ".";
   const isOrientedSpring = SPRING_MARKERS.includes(marker as (typeof SPRING_MARKERS)[number]);
   const isLegacySpring =
-    marker === "M" &&
-    (map[anchorY]?.[anchorX + 1] === "M" || map[anchorY + 1]?.[anchorX] === "M");
+    marker === "M" && (map[anchorY]?.[anchorX + 1] === "M" || map[anchorY + 1]?.[anchorX] === "M");
   if (!isOrientedSpring && !isLegacySpring) return undefined;
 
   const direction = getCellDirection(map, directions, anchorX, anchorY);
   const delta = getSpringDelta(direction);
-  const isAnchor = anchorX === x && anchorY === y;
-  const isEndpoint = anchorX + delta.x === x && anchorY + delta.y === y;
-  const isLegacyFootprint =
-    isLegacySpring &&
-    ((x === anchorX + 1 && y === anchorY && map[y]?.[x] === "M") ||
-      (x === anchorX && y === anchorY + 1 && map[y]?.[x] === "M"));
-  if (!isAnchor && !isEndpoint && !isLegacyFootprint) return undefined;
+  const mechanismX = anchorX + delta.x;
+  const mechanismY = anchorY + delta.y;
+  if (mechanismX < 0 || mechanismX >= columns || mechanismY < 0 || mechanismY >= rows) {
+    return undefined;
+  }
+  if (isOrientedSpring && map[mechanismY]?.[mechanismX] !== ".") return undefined;
+  if (isLegacySpring && map[mechanismY]?.[mechanismX] !== "M") return undefined;
+
   return {
     anchorX,
     anchorY,
-    width: delta.x === 0 ? 1 : 2,
-    height: delta.y === 0 ? 1 : 2,
-    offsetX: delta.x < 0 ? -1 : 0,
-    offsetY: delta.y < 0 ? -1 : 0,
+    kind: "spring",
     direction,
   };
 }
 
 /**
- * Finds the multi-cell element covering a tile and describes its icon footprint.
+ * Gets a hammer or spring render layout when the current tile is its anchor.
  */
 function getMultiCellElementLayout(
   map: string[],
@@ -443,17 +434,36 @@ function getMultiCellElementLayout(
   columns: number,
   rows: number,
 ): MultiCellElementLayout | undefined {
-  for (let anchorY = Math.max(1, y - 1); anchorY <= Math.min(rows - 2, y + 1); anchorY++) {
-    for (let anchorX = Math.max(1, x - 1); anchorX <= Math.min(columns - 2, x + 1); anchorX++) {
-      const hammerLayout = getHammerLayoutAt(map, directions, anchorX, anchorY, columns, rows);
-      if (hammerLayout) return hammerLayout;
-    }
-  }
-  for (let anchorY = Math.max(0, y - 1); anchorY <= Math.min(rows - 1, y + 1); anchorY++) {
-    for (let anchorX = Math.max(0, x - 1); anchorX <= Math.min(columns - 1, x + 1); anchorX++) {
-      const springLayout = getSpringLayoutAt(map, directions, anchorX, anchorY, x, y);
-      if (springLayout) return springLayout;
-    }
+  return (
+    getHammerLayoutAt(map, directions, x, y, columns, rows) ??
+    getSpringLayoutAt(map, directions, x, y, columns, rows)
+  );
+}
+
+/**
+ * Identifies tile markers that are drawn as a single multi-cell sprite.
+ */
+function isMultiCellElementMarker(char: string): boolean {
+  return (
+    char === "M" ||
+    HAMMER_MARKERS.includes(char as (typeof HAMMER_MARKERS)[number]) ||
+    SPRING_MARKERS.includes(char as (typeof SPRING_MARKERS)[number])
+  );
+}
+
+/**
+ * Matches the game's spring sprite orientation.
+ */
+function getSpringSpriteTransform(direction: Direction): string {
+  switch (direction) {
+    case "right":
+      return "none";
+    case "left":
+      return "scaleX(-1)";
+    case "up":
+      return "rotate(-90deg)";
+    case "down":
+      return "rotate(90deg)";
   }
 }
 
@@ -727,9 +737,12 @@ export function LevelEditorGrid({
                 columns,
                 rows,
               );
-              const isMultiCellAnchor =
-                multiCellLayout?.anchorX === c && multiCellLayout.anchorY === r;
-              const showInlineElement = elementTool && !multiCellLayout;
+              const isMultiCellAnchor = Boolean(multiCellLayout);
+              const showInlineElement =
+                elementTool &&
+                directChar !== "." &&
+                !multiCellLayout &&
+                !isMultiCellElementMarker(directChar);
               const isAnchor =
                 activeLayer === "elements" && isElementAnchor(elementsMap, c, r, columns, rows);
               const rotatable = isAnchor && Boolean(elementTool?.rotatable);
@@ -781,25 +794,53 @@ export function LevelEditorGrid({
                       terrainTool.symbol
                     ) : null}
                   </button>
-                  {isMultiCellAnchor && elementTool && multiCellLayout && (
+                  {isMultiCellAnchor && multiCellLayout && (
                     <span
                       aria-hidden="true"
-                      className="pointer-events-none absolute z-0 flex items-center justify-center text-4xl leading-none"
+                      className="pointer-events-none absolute z-0"
                       style={{
-                        left: `${multiCellLayout.offsetX * 100}%`,
-                        top: `${multiCellLayout.offsetY * 100}%`,
-                        width: `${multiCellLayout.width * 100}%`,
-                        height: `${multiCellLayout.height * 100}%`,
+                        left:
+                          multiCellLayout.kind === "hammer" ||
+                          multiCellLayout.direction === "up" ||
+                          multiCellLayout.direction === "down"
+                            ? "calc(-50% - 0.0625rem)"
+                            : multiCellLayout.direction === "left"
+                              ? "calc(-100% - 0.125rem)"
+                              : "0",
+                        top:
+                          multiCellLayout.kind === "hammer" ||
+                          multiCellLayout.direction === "right" ||
+                          multiCellLayout.direction === "left"
+                            ? "0"
+                            : multiCellLayout.direction === "up"
+                              ? "calc(-50% - 0.0625rem)"
+                              : "calc(50% + 0.0625rem)",
+                        width: "calc(200% + 0.125rem)",
+                        height: "100%",
+                        transform:
+                          multiCellLayout.kind === "hammer"
+                            ? `rotate(${getDirectionRotation(multiCellLayout.direction) - 90}deg)`
+                            : getSpringSpriteTransform(multiCellLayout.direction),
                       }}
                     >
-                      <span
-                        className={elementTool.cellClass}
-                        style={{
-                          transform: `rotate(${getDirectionRotation(multiCellLayout.direction)}deg)`,
-                        }}
-                      >
-                        {elementTool.symbol}
-                      </span>
+                      {multiCellLayout.kind === "hammer" ? (
+                        <img
+                          src="/tabernicle-cubicle/sprites/hammer.png"
+                          alt=""
+                          className="h-full w-full object-fill [image-rendering:pixelated]"
+                        />
+                      ) : (
+                        <span
+                          className="block h-full w-full"
+                          style={{
+                            backgroundImage: "url('/tabernicle-cubicle/sprites/spring.png')",
+                            backgroundPosition: "left top",
+                            backgroundRepeat: "no-repeat",
+                            backgroundSize: "200% 300%",
+                            imageRendering: "pixelated",
+                          }}
+                        />
+                      )}
                     </span>
                   )}
                   {isAnchor && (
