@@ -6,8 +6,8 @@
 
 # Private user account
 
-- [ ] Add owner-only profiles and automatic profile creation.
-- [ ] Build the localized private account page with name and password forms.
-- [ ] Link the account area from the header and preserve sign-in destinations.
-- [ ] Prefill new ranking submissions from the profile without renaming old scores.
-- [ ] Test account rules and verify the signed-in flow in the browser.
+- [x] Add owner-only profiles and automatic profile creation.
+- [x] Build the localized private account page with name and password forms.
+- [x] Link the account area from the header and preserve sign-in destinations.
+- [x] Prefill new ranking submissions from the profile without renaming old scores.
+- [ ] Verify the signed-in name and password changes in the browser (test-session creation was declined).

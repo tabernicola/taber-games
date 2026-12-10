@@ -1,5 +1,6 @@
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
+import { UserRound } from "lucide-react";
 import { LanguageSwitcher } from "./LanguageSwitcher";
 import { useI18n } from "@/platform/i18n";
 import { useAuth } from "@/platform/hooks/useAuth";
@@ -47,9 +48,10 @@ export function SiteHeader() {
                 to="/$lang/account"
                 params={{ lang: slug }}
                 aria-label={getAccountCopy(slug).title}
-                className="max-w-32 truncate text-xs text-muted-foreground transition-colors hover:text-neon-pink"
+                className="flex max-w-40 items-center gap-1.5 text-xs text-muted-foreground transition-colors hover:text-neon-pink"
               >
-                {displayName}
+                <UserRound className="h-4 w-4 shrink-0" aria-hidden="true" />
+                <span className="truncate">{displayName}</span>
               </Link>
               <button
                 onClick={() => void signOut()}
