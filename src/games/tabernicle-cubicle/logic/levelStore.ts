@@ -13,9 +13,10 @@ import {
   type LevelDef,
   HAMMER_MARKERS,
 } from "./types";
-import { getSpringMarkerDelta } from "./springs";
+import { getSpringDelta, getSpringDirection } from "./springs";
 import { isTabernicleVisualStyleId, TABERNICLE_VISUAL_STYLES } from "./visualStyles";
 import { composeLegacyMap, getLevelElementsMap, getLevelTerrainMap } from "./levelMaps";
+import { getDirectionFromMarker } from "./elementDirections";
 
 export const ALLOWED_TERRAIN_CHARS = new Set(["#", ".", "~", "S"]);
 export const ALLOWED_ELEMENT_CHARS = new Set([
@@ -37,6 +38,23 @@ export const ALLOWED_ELEMENT_CHARS = new Set([
   "J",
   "K",
   "O",
+]);
+const ALLOWED_DIRECTION_MARKERS = new Set([".", "^", ">", "v", "<"]);
+const DIRECTIONAL_ELEMENT_CHARS = new Set([
+  "V",
+  "W",
+  "P",
+  "C",
+  "N",
+  "M",
+  "R",
+  "L",
+  "U",
+  "D",
+  "H",
+  "I",
+  "J",
+  "K",
 ]);
 export const ALLOWED_MAP_CHARS = new Set([
   "#",
@@ -107,6 +125,7 @@ export function validateLevelDef(def: LevelDef): string[] {
     !def.terrainMap && !def.elementsMap && def.columns === undefined && def.rows === undefined;
   const terrainMap = getLevelTerrainMap(def, columns, rows);
   const elementsMap = getLevelElementsMap(def, columns, rows);
+  const elementDirections = def.elementDirections ?? [];
   if (!def.terrainMap && !def.elementsMap) {
     def.map.forEach((row, r) =>
       [...row].forEach((char, c) => {
@@ -129,6 +148,9 @@ export function validateLevelDef(def: LevelDef): string[] {
   } else if (def.map.length !== rows) {
     errors.push(`El mapa debe tener exactamente ${rows} filas.`);
   }
+  if (def.elementDirections) {
+    validateLayerShape(def.elementDirections, rows, columns, false, "direcciones", errors);
+  }
 
   let players = 0;
   let eggs = 0;
@@ -137,6 +159,7 @@ export function validateLevelDef(def: LevelDef): string[] {
     for (let c = 0; c < columns; c++) {
       const terrainChar = terrainMap[r]?.[c] ?? ".";
       const elementChar = elementsMap[r]?.[c] ?? ".";
+      const directionMarker = elementDirections[r]?.[c] ?? ".";
       if (!ALLOWED_TERRAIN_CHARS.has(terrainChar)) {
         errors.push(`Terreno no válido "${terrainChar}" en (${r + 1}, ${c + 1}).`);
       }
@@ -147,11 +170,26 @@ export function validateLevelDef(def: LevelDef): string[] {
       } else if (elementChar === "E") {
         eggs++;
       }
+      if (!ALLOWED_DIRECTION_MARKERS.has(directionMarker)) {
+        errors.push(`Dirección no válida "${directionMarker}" en (${r + 1}, ${c + 1}).`);
+      } else if (
+        directionMarker !== "." &&
+        (!DIRECTIONAL_ELEMENT_CHARS.has(elementChar) ||
+          elementChar === "B" ||
+          elementChar === "E" ||
+          elementChar === "O")
+      ) {
+        errors.push(`El elemento en (${r + 1}, ${c + 1}) no admite rotación.`);
+      }
       if (HAMMER_MARKERS.includes(elementChar as (typeof HAMMER_MARKERS)[number])) {
         hammerCells.push({ x: c, y: r });
       }
-      const springDelta = getSpringMarkerDelta(elementChar);
-      if (springDelta) {
+      const springMarkerDirection = getSpringDirection(elementChar);
+      const springDirection = springMarkerDirection
+        ? (getDirectionFromMarker(directionMarker) ?? springMarkerDirection)
+        : undefined;
+      if (springDirection) {
+        const springDelta = getSpringDelta(springDirection);
         const mechanismX = c + springDelta.x;
         const mechanismY = r + springDelta.y;
         const mechanismChar =
@@ -164,6 +202,27 @@ export function validateLevelDef(def: LevelDef): string[] {
           errors.push(
             `La casilla del mecanismo del muelle en (${mechanismY + 1}, ${mechanismX + 1}) debe estar vacía.`,
           );
+        }
+      }
+      if (elementChar === "M") {
+        const hasRightPartner = elementsMap[r]?.[c + 1] === "M";
+        const hasDownPartner = elementsMap[r + 1]?.[c] === "M";
+        if (hasRightPartner || hasDownPartner) {
+          const legacyDirection = hasRightPartner ? "right" : "down";
+          const direction = getDirectionFromMarker(directionMarker) ?? legacyDirection;
+          const delta = getSpringDelta(direction);
+          const mechanismX = c + delta.x;
+          const mechanismY = r + delta.y;
+          const isLegacyMechanism =
+            (mechanismX === c + 1 && mechanismY === r && hasRightPartner) ||
+            (mechanismX === c && mechanismY === r + 1 && hasDownPartner);
+          if (mechanismX < 0 || mechanismX >= columns || mechanismY < 0 || mechanismY >= rows) {
+            errors.push(`El muelle de (${r + 1}, ${c + 1}) no cabe en el tablero.`);
+          } else if (elementsMap[mechanismY]?.[mechanismX] !== "." && !isLegacyMechanism) {
+            errors.push(
+              `La casilla del mecanismo del muelle en (${mechanismY + 1}, ${mechanismX + 1}) debe estar vacía.`,
+            );
+          }
         }
       }
     }
@@ -261,7 +320,11 @@ export function createTabernicleLevelDraft(id: number): LevelDef {
   const elementsMap: string[][] = Array.from({ length: GRID_ROWS }, () =>
     Array.from({ length: GRID_COLS }, () => "."),
   );
+  const elementDirections: string[][] = Array.from({ length: GRID_ROWS }, () =>
+    Array.from({ length: GRID_COLS }, () => "."),
+  );
   elementsMap[1]![1] = "P";
+  elementDirections[1]![1] = "^";
   elementsMap[GRID_ROWS - 2]![GRID_COLS - 2] = "E";
   const terrainRows = terrainMap.map((row) => row.join(""));
   const elementsRows = elementsMap.map((row) => row.join(""));
@@ -274,6 +337,7 @@ export function createTabernicleLevelDraft(id: number): LevelDef {
     map: composeLegacyMap(terrainRows, elementsRows),
     terrainMap: terrainRows,
     elementsMap: elementsRows,
+    elementDirections: elementDirections.map((row) => row.join("")),
     columns: GRID_COLS,
     rows: GRID_ROWS,
     maxCreatures: 0,

@@ -289,6 +289,51 @@ describe("Tabernicle Cubicle Engine", () => {
     }
   });
 
+  it("initializes a newly rotated hammer from the direction layer", () => {
+    const level = createRunnerTestLevel();
+    const map = Array.from({ length: 8 }, () => "........");
+    const hammerMap = level.map.map((row) => row.split(""));
+    for (let row = 3; row <= 5; row++) {
+      hammerMap[row]![3] = "H";
+      hammerMap[row]![4] = "H";
+      hammerMap[row]![5] = "H";
+    }
+    const directionRows = map.map((row) => row.split(""));
+    directionRows[4]![4] = "v";
+
+    const state = initLevel(0, 3, 0, [
+      {
+        ...level,
+        map: hammerMap.map((row) => row.join("")),
+        elementDirections: directionRows.map((row) => row.join("")),
+      },
+    ]);
+
+    expect(state.hammers[0]?.rotation).toBe(180);
+  });
+
+  it("applies rotated directions to the player, enemies, and volcanoes", () => {
+    const level = createRunnerTestLevel();
+    const directions = Array.from({ length: 8 }, () => Array.from({ length: 8 }, () => "."));
+    directions[1]![1] = ">";
+    directions[3]![3] = "<";
+    directions[1]![5] = "^";
+    directions[5]![1] = "v";
+    level.elementDirections = directions.map((row) => row.join(""));
+
+    const state = initLevel(0, 3, 0, [level]);
+
+    expect(state.player.dir).toBe("right");
+    expect(state.creatures.find((creature) => creature.kind === "runner")?.dir).toBe("left");
+    expect(state.volcanoes.map((volcano) => volcano.direction)).toEqual(["up", "down"]);
+    state.volcanoes.forEach((volcano) => {
+      volcano.timer = 0;
+    });
+    updateVolcanoes(state, 0, 8, 8);
+    expect(state.creatures.find((creature) => creature.kind === "ball")?.dir).toBe("up");
+    expect(state.creatures.filter((creature) => creature.kind === "runner")[1]?.dir).toBe("down");
+  });
+
   it("keeps the selected level visual style in game state", () => {
     const level = {
       ...LEVELS[0]!,
@@ -375,6 +420,39 @@ describe("Tabernicle Cubicle Engine", () => {
         ).toBe(false);
       }
     }
+  });
+
+  it("applies the direction layer to a spring without changing its base marker", () => {
+    const level = createSpringLevel("U");
+    const directions = Array.from({ length: 8 }, () => "........".split(""));
+    directions[3]![3] = ">";
+    level.elementDirections = directions.map((row) => row.join(""));
+
+    const state = initLevel(0, 3, 0, [level]);
+
+    expect(state.springs[0]).toMatchObject({
+      direction: "right",
+      base: { x: 3, y: 3 },
+      mechanism: { x: 4, y: 3 },
+    });
+  });
+
+  it("applies a saved rotation to a legacy two-cell spring", () => {
+    const level = createSpringLevel("M");
+    const row = level.map[3]!;
+    level.map[3] = `${row.slice(0, 4)}M${row.slice(5)}`;
+    const directions = Array.from({ length: 8 }, () => "........".split(""));
+    directions[3]![3] = "^";
+    level.elementDirections = directions.map((line) => line.join(""));
+
+    const state = initLevel(0, 3, 0, [level]);
+
+    expect(state.springs[0]).toMatchObject({
+      direction: "up",
+      base: { x: 3, y: 3 },
+      mechanism: { x: 3, y: 2 },
+    });
+    expect(state.springs).toHaveLength(1);
   });
 
   it("bounces a block only when it strikes the spring mechanism face", () => {

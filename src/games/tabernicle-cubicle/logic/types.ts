@@ -102,6 +102,7 @@ export interface VolcanoSpawner {
   x: number;
   y: number;
   kind?: "ball" | "runner";
+  direction?: Direction;
   cooldown: number;
   timer: number;
   maxCreatures: number;
@@ -169,6 +170,7 @@ export interface LevelDef {
   map: string[];
   terrainMap?: string[];
   elementsMap?: string[];
+  elementDirections?: string[];
   columns?: number;
   rows?: number;
   maxCreatures: number;

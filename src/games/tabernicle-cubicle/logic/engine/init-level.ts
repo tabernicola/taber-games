@@ -14,8 +14,13 @@ import { LEVELS } from "../levels";
 import { GRID_COLS, GRID_ROWS, DEFAULT_LEVEL_TIME_LIMIT_SECONDS } from "../types";
 import { getSpringDelta, getSpringDirection } from "../springs";
 import { HAMMER_MARKERS, HAMMER_MARKER_ROTATIONS } from "../types";
-import { getLevelElementsMap, getLevelTerrainMap } from "../levelMaps";
+import {
+  getLevelElementDirectionsMap,
+  getLevelElementsMap,
+  getLevelTerrainMap,
+} from "../levelMaps";
 import { RUNNER_MOVE_INTERVAL_SECONDS } from "./constants";
+import { getElementDirection, getLegacyElementDirection } from "../elementDirections";
 
 export function initLevel(
   levelIndex: number,
@@ -31,6 +36,7 @@ export function initLevel(
 
   const grid = buildGrid(levelDef, gridCols, gridRows);
   const elementsMap = getLevelElementsMap(levelDef, gridCols, gridRows);
+  const directionsMap = getLevelElementDirectionsMap(levelDef, gridCols, gridRows);
   const filledLava = buildFilledLava(gridRows, gridCols);
   const mounds: Mound[] = [];
   const blocks: StoneBlock[] = [];
@@ -55,13 +61,18 @@ export function initLevel(
             x: c,
             y: r,
             kind: char === "W" ? "runner" : "ball",
+            direction: getElementDirection({ elementDirections: directionsMap }, c, r),
             cooldown: levelDef.volcanoCooldown,
             timer: levelDef.volcanoCooldown,
             maxCreatures: levelDef.maxCreatures,
           });
           break;
         case "P":
-          startPlayerPos = { x: c, y: r, dir: "down" };
+          startPlayerPos = {
+            x: c,
+            y: r,
+            dir: getElementDirection({ elementDirections: directionsMap }, c, r) ?? "down",
+          };
           break;
         case "E":
           eggs.push({
@@ -84,7 +95,8 @@ export function initLevel(
           });
           break;
         case "C":
-        case "N":
+        case "N": {
+          const direction = getElementDirection({ elementDirections: directionsMap }, c, r);
           creatures.push({
             id: `creature-${++creatureCounter}`,
             kind: char === "N" ? "runner" : "ball",
@@ -92,11 +104,16 @@ export function initLevel(
             y: r,
             tileX: c,
             tileY: r,
-            dir: (["left", "right", "up", "down"] as Direction[])[Math.floor(Math.random() * 4)],
+            dir:
+              direction ??
+              getLegacyElementDirection(char) ??
+              (["left", "right", "up", "down"] as Direction[])[Math.floor(Math.random() * 4)],
             moveCooldown: char === "N" ? RUNNER_MOVE_INTERVAL_SECONDS : 0.4,
+            movesSinceRetarget: direction ? 0 : undefined,
             alive: true,
           });
           break;
+        }
         case "O":
           mounds.push({ x: c, y: r });
           break;
@@ -104,8 +121,8 @@ export function initLevel(
     }
   }
 
-  const springs = detectSprings(grid, elementsMap, gridRows, gridCols);
-  const hammers = detectHammers(elementsMap, gridRows, gridCols);
+  const springs = detectSprings(grid, elementsMap, directionsMap, gridRows, gridCols);
+  const hammers = detectHammers(elementsMap, directionsMap, gridRows, gridCols);
 
   const player: Player = createPlayer(startPlayerPos, lives);
 
@@ -201,6 +218,7 @@ function createPlayer(
 function detectSprings(
   grid: CellType[][],
   map: string[],
+  directionsMap: string[],
   gridRows: number,
   gridCols: number,
 ): Spring[] {
@@ -209,7 +227,10 @@ function detectSprings(
   const springUsed = new Set<string>();
   for (let r = 0; r < gridRows; r++) {
     for (let c = 0; c < gridCols; c++) {
-      const direction = getSpringDirection(map[r]?.[c] ?? "");
+      const markerDirection = getSpringDirection(map[r]?.[c] ?? "");
+      if (!markerDirection) continue;
+      const direction =
+        getElementDirection({ elementDirections: directionsMap }, c, r) ?? markerDirection;
       if (!direction) continue;
 
       const base = { x: c, y: r };
@@ -242,35 +263,38 @@ function detectSprings(
     for (let c = 0; c < gridCols; c++) {
       const key = `${r},${c}`;
       if (springUsed.has(key) || map[r]?.[c] !== "M") continue;
-      if (c + 1 < gridCols && map[r]?.[c + 1] === "M" && !springUsed.has(`${r},${c + 1}`)) {
-        const base = { x: c, y: r };
-        const mechanism = { x: c + 1, y: r };
-        springs.push({
-          id: `spring-${++springCounter}`,
-          cells: [base, mechanism],
-          base,
-          mechanism,
-          direction: "right",
-        });
-        springUsed.add(key);
-        springUsed.add(`${r},${c + 1}`);
-        grid[r]![c] = "spring";
-        grid[r]![c + 1] = "spring";
-      } else if (r + 1 < gridRows && map[r + 1]?.[c] === "M" && !springUsed.has(`${r + 1},${c}`)) {
-        const base = { x: c, y: r };
-        const mechanism = { x: c, y: r + 1 };
-        springs.push({
-          id: `spring-${++springCounter}`,
-          cells: [base, mechanism],
-          base,
-          mechanism,
-          direction: "down",
-        });
-        springUsed.add(key);
-        springUsed.add(`${r + 1},${c}`);
-        grid[r]![c] = "spring";
-        grid[r + 1]![c] = "spring";
+      const rightPartner = c + 1 < gridCols && map[r]?.[c + 1] === "M";
+      const downPartner = r + 1 < gridRows && map[r + 1]?.[c] === "M";
+      const legacyDirection = rightPartner ? "right" : downPartner ? "down" : undefined;
+      if (!legacyDirection) continue;
+
+      const direction =
+        getElementDirection({ elementDirections: directionsMap }, c, r) ?? legacyDirection;
+      const delta = getSpringDelta(direction);
+      const mechanism = { x: c + delta.x, y: r + delta.y };
+      if (
+        mechanism.x < 0 ||
+        mechanism.x >= gridCols ||
+        mechanism.y < 0 ||
+        mechanism.y >= gridRows
+      ) {
+        continue;
       }
+
+      const base = { x: c, y: r };
+      springs.push({
+        id: `spring-${++springCounter}`,
+        cells: [base, mechanism],
+        base,
+        mechanism,
+        direction,
+      });
+      springUsed.add(key);
+      springUsed.add(`${mechanism.y},${mechanism.x}`);
+      if (rightPartner) springUsed.add(`${r},${c + 1}`);
+      if (downPartner) springUsed.add(`${r + 1},${c}`);
+      grid[r]![c] = "spring";
+      grid[mechanism.y]![mechanism.x] = "spring";
     }
   }
   return springs;
@@ -279,7 +303,12 @@ function detectSprings(
 /**
  * Detects hammers (3x3 blocks of hammer markers) and initializes their facing direction.
  */
-function detectHammers(map: string[], gridRows: number, gridCols: number): Hammer[] {
+function detectHammers(
+  map: string[],
+  directionsMap: string[],
+  gridRows: number,
+  gridCols: number,
+): Hammer[] {
   const hammers: Hammer[] = [];
   let hammerCounter = 0;
   const hammerUsed = new Set<string>();
@@ -302,12 +331,27 @@ function detectHammers(map: string[], gridRows: number, gridCols: number): Hamme
             hammerUsed.add(`${r + dr},${c + dc}`);
           }
         }
-        const centerMarker = map[r + 1]?.[c + 1] ?? "H";
+        const centerX = c + 1;
+        const centerY = r + 1;
+        const centerMarker = map[centerY]?.[centerX] ?? "H";
+        const direction = getElementDirection(
+          { elementDirections: directionsMap },
+          centerX,
+          centerY,
+        );
+        const rotationFromDirection: Record<Direction, number> = {
+          up: 0,
+          right: 90,
+          down: 180,
+          left: 270,
+        };
         hammers.push({
           id: `hammer-${++hammerCounter}`,
-          centerX: c + 1,
-          centerY: r + 1,
-          rotation: HAMMER_MARKER_ROTATIONS[centerMarker] ?? 0,
+          centerX,
+          centerY,
+          rotation: direction
+            ? rotationFromDirection[direction]
+            : (HAMMER_MARKER_ROTATIONS[centerMarker] ?? 0),
         });
       }
     }

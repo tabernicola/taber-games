@@ -181,16 +181,31 @@ function spawnVolcanoCreature(
   gridCols: number,
   gridRows: number,
 ): boolean {
-  const directions: Direction[] = ["down", "left", "right", "up"];
+  const directions = getVolcanoSpawnDirections(volcano);
   for (const direction of directions) {
     const { dx, dy } = getDirDelta(direction);
     const x = volcano.x + dx;
     const y = volcano.y + dy;
     if (!canSpawnAt(state, x, y, gridCols, gridRows)) continue;
-    addVolcanoCreature(state, x, y, direction, volcano.kind ?? "ball");
+    addVolcanoCreature(
+      state,
+      x,
+      y,
+      volcano.direction ?? direction,
+      volcano.kind ?? "ball",
+      volcano.direction !== undefined,
+    );
     return true;
   }
   return false;
+}
+
+/** Starts spawn direction checks at the volcano's selected facing when available. */
+function getVolcanoSpawnDirections(volcano: GameState["volcanoes"][number]): Direction[] {
+  if (!volcano.direction) return ["down", "left", "right", "up"];
+  const directions: Direction[] = ["up", "right", "down", "left"];
+  const start = directions.indexOf(volcano.direction);
+  return [...directions.slice(start), ...directions.slice(0, start)];
 }
 
 /** Checks whether a tile is open for a newly spawned creature. */
@@ -218,6 +233,7 @@ function addVolcanoCreature(
   y: number,
   direction: Direction,
   kind: "ball" | "runner",
+  honorInitialDirection: boolean,
 ): void {
   state.creatures.push({
     id: `creature-${Date.now()}-${Math.random()}`,
@@ -228,6 +244,7 @@ function addVolcanoCreature(
     tileY: y,
     dir: direction,
     moveCooldown: kind === "runner" ? RUNNER_MOVE_INTERVAL_SECONDS : CREATURE_MOVE_INTERVAL_SECONDS,
+    movesSinceRetarget: honorInitialDirection ? 0 : undefined,
     alive: true,
   });
   playCreatureSpawn();

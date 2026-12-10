@@ -56,6 +56,17 @@ export function getLevelElementsMap(level: LevelDef, columns: number, rows: numb
 }
 
 /**
+ * Returns the element orientation layer, using empty markers for legacy levels.
+ */
+export function getLevelElementDirectionsMap(
+  level: LevelDef,
+  columns: number,
+  rows: number,
+): string[] {
+  return resizeLayer(level.elementDirections ?? [], columns, rows);
+}
+
+/**
  * Creates a legacy-compatible combined map; the separate layers remain authoritative.
  */
 export function composeLegacyMap(terrainMap: string[], elementsMap: string[]): string[] {

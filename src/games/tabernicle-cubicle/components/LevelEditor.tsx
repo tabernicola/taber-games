@@ -25,7 +25,12 @@ import {
   useTabernicleLevels,
   validateLevelDef,
 } from "../logic/levelStore";
-import { composeLegacyMap, getLevelElementsMap, getLevelTerrainMap } from "../logic/levelMaps";
+import {
+  composeLegacyMap,
+  getLevelElementDirectionsMap,
+  getLevelElementsMap,
+  getLevelTerrainMap,
+} from "../logic/levelMaps";
 import { isTabernicleVisualStyleId, TABERNICLE_VISUAL_STYLES } from "../logic/visualStyles";
 import { LevelEditorGrid } from "./LevelEditorGrid";
 
@@ -34,6 +39,7 @@ function cloneLevel(lvl: LevelDef): LevelDef {
   const rows = lvl.rows ?? GRID_ROWS;
   const terrainMap = getLevelTerrainMap(lvl, columns, rows);
   const elementsMap = getLevelElementsMap(lvl, columns, rows);
+  const elementDirections = getLevelElementDirectionsMap(lvl, columns, rows);
   return {
     ...lvl,
     name: { ...lvl.name },
@@ -47,6 +53,7 @@ function cloneLevel(lvl: LevelDef): LevelDef {
     rows,
     terrainMap,
     elementsMap,
+    elementDirections,
     map: composeLegacyMap(terrainMap, elementsMap),
   };
 }
@@ -133,12 +140,14 @@ export function LevelEditor({ lang }: LevelEditorProps) {
       const rows = key === "rows" ? dimension : (current.rows ?? GRID_ROWS);
       const terrainMap = getLevelTerrainMap(current, columns, rows);
       const elementsMap = getLevelElementsMap(current, columns, rows);
+      const elementDirections = getLevelElementDirectionsMap(current, columns, rows);
       return {
         ...current,
         columns,
         rows,
         terrainMap,
         elementsMap,
+        elementDirections,
         map: composeLegacyMap(terrainMap, elementsMap),
       };
     });
@@ -299,6 +308,7 @@ export function LevelEditor({ lang }: LevelEditorProps) {
         <LevelEditorGrid
           terrainMap={draft.terrainMap ?? []}
           elementsMap={draft.elementsMap ?? []}
+          elementDirections={draft.elementDirections ?? []}
           columns={draft.columns ?? GRID_COLS}
           rows={draft.rows ?? GRID_ROWS}
           selectedTool={selectedTool}
@@ -316,6 +326,9 @@ export function LevelEditor({ lang }: LevelEditorProps) {
               elementsMap,
               map: composeLegacyMap(prev.terrainMap ?? [], elementsMap),
             }))
+          }
+          onChangeElementDirections={(elementDirections) =>
+            setDraft((prev) => ({ ...prev, elementDirections }))
           }
         />
 

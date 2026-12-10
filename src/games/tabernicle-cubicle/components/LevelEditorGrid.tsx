@@ -1,13 +1,22 @@
 import { useState } from "react";
+import { RotateCw, Trash2 } from "lucide-react";
 import { GRID_COLS } from "../logic/types";
-import { getSpringMarkerDelta, SPRING_MARKERS } from "../logic/springs";
+import { getSpringDelta, getSpringDirection, SPRING_MARKERS } from "../logic/springs";
+import type { Direction } from "../logic/types";
 import { HAMMER_MARKERS } from "../logic/types";
+import {
+  getDirectionFromMarker,
+  getDirectionMarker,
+  getLegacyElementDirection,
+  rotateElementDirection,
+} from "../logic/elementDirections";
 
 interface TileTool {
   char: string;
   label: string;
   symbol: string;
   cellClass: string;
+  rotatable?: boolean;
 }
 
 const TERRAIN_TOOLS: TileTool[] = [
@@ -16,43 +25,142 @@ const TERRAIN_TOOLS: TileTool[] = [
   { char: "~", label: "Lava", symbol: "🔥", cellClass: "bg-orange-600/80 text-yellow-100" },
   { char: "S", label: "Suelo rocoso", symbol: "🧊", cellClass: "bg-stone-600 text-stone-200" },
 ];
-const LEGACY_SPRING_TOOL: TileTool = {
-  char: "M",
-  label: "Muelle",
-  symbol: "🌀",
-  cellClass: "bg-yellow-800 text-yellow-100",
-};
 const ELEMENT_TOOLS: TileTool[] = [
-  { char: ".", label: "Borrar elemento", symbol: "⌫", cellClass: "bg-stone-800 text-stone-300" },
-  { char: "V", label: "Volcán de bolas", symbol: "🌋", cellClass: "bg-red-800 text-amber-200" },
-  { char: "W", label: "Volcán de runners", symbol: "🌋🏃", cellClass: "bg-blue-800 text-cyan-100" },
-  { char: "P", label: "Taber", symbol: "🧔", cellClass: "bg-amber-500 text-stone-950" },
+  {
+    char: "V",
+    label: "Volcán de bolas",
+    symbol: "🌋",
+    cellClass: "bg-red-800 text-amber-200",
+    rotatable: true,
+  },
+  {
+    char: "W",
+    label: "Volcán de runners",
+    symbol: "🌋🏃",
+    cellClass: "bg-blue-800 text-cyan-100",
+    rotatable: true,
+  },
+  {
+    char: "P",
+    label: "Taber",
+    symbol: "🧔",
+    cellClass: "bg-amber-500 text-stone-950",
+    rotatable: true,
+  },
   { char: "E", label: "Anillo", symbol: "🪙", cellClass: "bg-amber-700 text-amber-100" },
   { char: "B", label: "Bloque", symbol: "🪨", cellClass: "bg-stone-500 text-stone-100" },
-  { char: "C", label: "Bola", symbol: "👾", cellClass: "bg-rose-700 text-rose-100" },
-  { char: "N", label: "Runner", symbol: "🏃", cellClass: "bg-orange-700 text-orange-100" },
-  { char: "R", label: "Muelle →", symbol: "🌀", cellClass: "bg-yellow-800 text-yellow-100" },
-  { char: "L", label: "Muelle ←", symbol: "🌀", cellClass: "bg-yellow-800 text-yellow-100" },
-  { char: "U", label: "Muelle ↑", symbol: "🌀", cellClass: "bg-yellow-800 text-yellow-100" },
-  { char: "D", label: "Muelle ↓", symbol: "🌀", cellClass: "bg-yellow-800 text-yellow-100" },
-  { char: "H", label: "Martillo ↑", symbol: "🔨", cellClass: "bg-orange-800 text-orange-100" },
-  { char: "I", label: "Martillo →", symbol: "🔨", cellClass: "bg-orange-800 text-orange-100" },
-  { char: "J", label: "Martillo ↓", symbol: "🔨", cellClass: "bg-orange-800 text-orange-100" },
-  { char: "K", label: "Martillo ←", symbol: "🔨", cellClass: "bg-orange-800 text-orange-100" },
+  {
+    char: "C",
+    label: "Bola",
+    symbol: "👾",
+    cellClass: "bg-rose-700 text-rose-100",
+    rotatable: true,
+  },
+  {
+    char: "N",
+    label: "Runner",
+    symbol: "🏃",
+    cellClass: "bg-orange-700 text-orange-100",
+    rotatable: true,
+  },
+  {
+    char: "U",
+    label: "Muelle",
+    symbol: "🌀",
+    cellClass: "bg-yellow-800 text-yellow-100",
+    rotatable: true,
+  },
+  {
+    char: "H",
+    label: "Martillo",
+    symbol: "🔨",
+    cellClass: "bg-orange-800 text-orange-100",
+    rotatable: true,
+  },
   { char: "O", label: "Montículo", symbol: "⛰️", cellClass: "bg-emerald-800 text-emerald-100" },
-  LEGACY_SPRING_TOOL,
 ];
 const TERRAIN_TOOL_BY_CHAR = new Map(TERRAIN_TOOLS.map((tool) => [tool.char, tool]));
-const ELEMENT_TOOL_BY_CHAR = new Map(ELEMENT_TOOLS.map((tool) => [tool.char, tool]));
+const LEGACY_ELEMENT_TOOLS: TileTool[] = [
+  {
+    char: "R",
+    label: "Muelle",
+    symbol: "🌀",
+    cellClass: "bg-yellow-800 text-yellow-100",
+    rotatable: true,
+  },
+  {
+    char: "L",
+    label: "Muelle",
+    symbol: "🌀",
+    cellClass: "bg-yellow-800 text-yellow-100",
+    rotatable: true,
+  },
+  {
+    char: "D",
+    label: "Muelle",
+    symbol: "🌀",
+    cellClass: "bg-yellow-800 text-yellow-100",
+    rotatable: true,
+  },
+  {
+    char: "I",
+    label: "Martillo",
+    symbol: "🔨",
+    cellClass: "bg-orange-800 text-orange-100",
+    rotatable: true,
+  },
+  {
+    char: "J",
+    label: "Martillo",
+    symbol: "🔨",
+    cellClass: "bg-orange-800 text-orange-100",
+    rotatable: true,
+  },
+  {
+    char: "K",
+    label: "Martillo",
+    symbol: "🔨",
+    cellClass: "bg-orange-800 text-orange-100",
+    rotatable: true,
+  },
+  {
+    char: "M",
+    label: "Muelle",
+    symbol: "🌀",
+    cellClass: "bg-yellow-800 text-yellow-100",
+    rotatable: true,
+  },
+];
+const ELEMENT_TOOL_BY_CHAR = new Map(
+  [...ELEMENT_TOOLS, ...LEGACY_ELEMENT_TOOLS].map((tool) => [tool.char, tool]),
+);
+const ROTATABLE_CHARS = new Set([
+  "V",
+  "W",
+  "P",
+  "C",
+  "N",
+  "U",
+  "R",
+  "L",
+  "D",
+  "H",
+  "I",
+  "J",
+  "K",
+  "M",
+]);
 interface LevelEditorGridProps {
   terrainMap: string[];
   elementsMap: string[];
+  elementDirections: string[];
   columns: number;
   rows: number;
   selectedTool: string;
   onSelectTool: (char: string) => void;
   onChangeTerrainMap: (nextMap: string[]) => void;
   onChangeElementsMap: (nextMap: string[]) => void;
+  onChangeElementDirections: (nextMap: string[]) => void;
 }
 
 type EditorLayer = "terrain" | "elements";
@@ -62,6 +170,7 @@ type EditorLayer = "terrain" | "elements";
  */
 function paintCell(
   map: string[],
+  elementDirections: string[],
   row: number,
   col: number,
   char: string,
@@ -74,21 +183,35 @@ function paintCell(
   const clearSpringsAt = (x: number, y: number) => {
     for (let r = 0; r < rows; r++) {
       for (let c = 0; c < columns; c++) {
-        const delta = getSpringMarkerDelta(cells[r]![c] ?? "");
+        const springMarker = cells[r]![c] ?? "";
+        const isOrientedSpring = SPRING_MARKERS.includes(
+          springMarker as (typeof SPRING_MARKERS)[number],
+        );
+        const springDirection = isOrientedSpring
+          ? (getDirectionFromMarker(elementDirections[r]?.[c]) ?? getSpringDirection(springMarker))
+          : undefined;
+        const delta = springDirection ? getSpringDelta(springDirection) : undefined;
+        const isLegacySpringPair =
+          springMarker === "M" && (cells[r]![c + 1] === "M" || cells[r + 1]?.[c] === "M");
         if (
           (delta && ((c === x && r === y) || (c + delta.x === x && r + delta.y === y))) ||
-          (cells[r]![c] === "M" &&
+          (isLegacySpringPair &&
             ((c === x && r === y) ||
               (c + 1 === x && r === y && cells[r]![c + 1] === "M") ||
-              (c === x && r + 1 === y && cells[r + 1]?.[c] === "M") ||
-              (c - 1 === x && r === y && cells[r]![c - 1] === "M") ||
-              (c === x && r - 1 === y && cells[r - 1]?.[c] === "M")))
+              (c === x && r + 1 === y && cells[r + 1]?.[c] === "M")))
         ) {
           cells[r]![c] = ".";
+          if (
+            delta &&
+            r + delta.y >= 0 &&
+            r + delta.y < rows &&
+            c + delta.x >= 0 &&
+            c + delta.x < columns
+          ) {
+            cells[r + delta.y]![c + delta.x] = ".";
+          }
           if (cells[r]![c + 1] === "M") cells[r]![c + 1] = ".";
           if (cells[r + 1]?.[c] === "M") cells[r + 1]![c] = ".";
-          if (cells[r]![c - 1] === "M") cells[r]![c - 1] = ".";
-          if (cells[r - 1]?.[c] === "M") cells[r - 1]![c] = ".";
         }
       }
     }
@@ -142,7 +265,8 @@ function paintCell(
 
   clearHammerAt(col, row);
 
-  const springDelta = getSpringMarkerDelta(char);
+  const springDirection = getSpringDirection(char);
+  const springDelta = springDirection ? getSpringDelta(springDirection) : undefined;
   if (springDelta) {
     const mechanismX = col + springDelta.x;
     const mechanismY = row + springDelta.y;
@@ -197,20 +321,151 @@ function paintTerrainCell(
 function getDisplayChar(
   terrainMap: string[],
   elementsMap: string[],
+  elementDirections: string[],
   row: number,
   col: number,
   columns: number,
 ): string {
   const directChar = (elementsMap[row] ?? "").padEnd(columns, ".")[col] ?? ".";
   if (directChar !== ".") return directChar;
-  for (const marker of SPRING_MARKERS) {
-    const delta = getSpringMarkerDelta(marker);
-    if (!delta) continue;
-    const baseX = col - delta.x;
-    const baseY = row - delta.y;
-    if ((elementsMap[baseY] ?? "").padEnd(columns, ".")[baseX] === marker) return marker;
+  for (let anchorY = row - 1; anchorY <= row + 1; anchorY++) {
+    for (let anchorX = col - 1; anchorX <= col + 1; anchorX++) {
+      const baseMarker = (elementsMap[anchorY] ?? "").padEnd(columns, ".")[anchorX] ?? ".";
+      if (!SPRING_MARKERS.includes(baseMarker as (typeof SPRING_MARKERS)[number])) continue;
+      const direction =
+        getDirectionFromMarker(elementDirections[anchorY]?.[anchorX]) ??
+        getSpringDirection(baseMarker);
+      if (!direction) continue;
+      const delta = getSpringDelta(direction);
+      if (anchorX + delta.x === col && anchorY + delta.y === row) return baseMarker;
+    }
   }
   return (terrainMap[row] ?? "").padEnd(columns, ".")[col] ?? ".";
+}
+
+/**
+ * Detects whether a hammer occupies a complete 3x3 area around the cell.
+ */
+function isHammerCenterAt(
+  map: string[],
+  x: number,
+  y: number,
+  columns: number,
+  rows: number,
+): boolean {
+  if (x < 1 || x >= columns - 1 || y < 1 || y >= rows - 1) return false;
+  return Array.from({ length: 3 }, (_, dy) =>
+    Array.from({ length: 3 }, (_, dx) =>
+      HAMMER_MARKERS.includes(map[y - 1 + dy]?.[x - 1 + dx] as (typeof HAMMER_MARKERS)[number]),
+    ),
+  ).every((line) => line.every(Boolean));
+}
+
+/**
+ * Reports whether this cell is the anchor of a rotatable placed element.
+ */
+function isRotatableAnchor(
+  map: string[],
+  x: number,
+  y: number,
+  columns: number,
+  rows: number,
+): boolean {
+  const char = map[y]?.[x] ?? ".";
+  if (HAMMER_MARKERS.includes(char as (typeof HAMMER_MARKERS)[number])) {
+    return isHammerCenterAt(map, x, y, columns, rows);
+  }
+  if (char === "M") {
+    return map[y]?.[x + 1] === "M" || map[y + 1]?.[x] === "M";
+  }
+  return ROTATABLE_CHARS.has(char);
+}
+
+/**
+ * Detects a placed object's anchor, including objects that can only be deleted.
+ */
+function isElementAnchor(
+  map: string[],
+  x: number,
+  y: number,
+  columns: number,
+  rows: number,
+): boolean {
+  const char = map[y]?.[x] ?? ".";
+  if (char === ".") return false;
+  if (HAMMER_MARKERS.includes(char as (typeof HAMMER_MARKERS)[number])) {
+    return isHammerCenterAt(map, x, y, columns, rows);
+  }
+  if (char === "M") {
+    return map[y]?.[x + 1] === "M" || map[y + 1]?.[x] === "M";
+  }
+  return ELEMENT_TOOL_BY_CHAR.has(char);
+}
+
+/**
+ * Resolves the sprite rotation angle for an element's cardinal facing.
+ */
+function getDirectionRotation(direction: Direction): number {
+  return { up: 0, right: 90, down: 180, left: 270 }[direction];
+}
+
+/**
+ * Resolves the current orientation, including legacy marker encodings.
+ */
+function getCellDirection(map: string[], directions: string[], x: number, y: number): Direction {
+  const marker = map[y]?.[x] ?? ".";
+  const stored = getDirectionFromMarker(directions[y]?.[x]);
+  if (stored) return stored;
+  if (marker === "M") {
+    if (map[y]?.[x + 1] === "M") return "right";
+    if (map[y + 1]?.[x] === "M") return "down";
+  }
+  const legacy = getLegacyElementDirection(marker);
+  if (legacy) return legacy;
+  if (marker === "P" || marker === "V" || marker === "W") return "down";
+  return "up";
+}
+
+/**
+ * Stores a default orientation when placing an element and clears stale orientations.
+ */
+function updateDirectionsAfterPaint(
+  oldMap: string[],
+  newMap: string[],
+  oldDirections: string[],
+  row: number,
+  col: number,
+  char: string,
+  columns: number,
+  rows: number,
+): string[] {
+  const next = Array.from({ length: rows }, (_, y) =>
+    (oldDirections[y] ?? "").padEnd(columns, ".").slice(0, columns).split(""),
+  );
+  for (let y = 0; y < rows; y++) {
+    for (let x = 0; x < columns; x++) {
+      if (oldMap[y]?.[x] !== newMap[y]?.[x]) next[y]![x] = ".";
+      if (
+        HAMMER_MARKERS.includes(newMap[y]?.[x] as (typeof HAMMER_MARKERS)[number]) &&
+        !isHammerCenterAt(newMap, x, y, columns, rows)
+      ) {
+        next[y]![x] = ".";
+      }
+    }
+  }
+  if (ROTATABLE_CHARS.has(char) && isRotatableAnchor(newMap, col, row, columns, rows)) {
+    next[row]![col] = getDirectionMarker("up");
+  }
+  return next.map((line) => line.join(""));
+}
+
+/**
+ * Returns a resized orientation map.
+ */
+function resizeDirectionMap(map: string[], columns: number, rows: number): string[] {
+  return Array.from({ length: rows }, (_, row) =>
+    (map[row] ?? "").padEnd(columns, ".").slice(0, columns),
+  );
 }
 
 /**
@@ -219,12 +474,14 @@ function getDisplayChar(
 export function LevelEditorGrid({
   terrainMap,
   elementsMap,
+  elementDirections,
   columns,
   rows,
   selectedTool,
   onSelectTool,
   onChangeTerrainMap,
   onChangeElementsMap,
+  onChangeElementDirections,
 }: LevelEditorGridProps) {
   const [painting, setPainting] = useState(false);
   const [activeLayer, setActiveLayer] = useState<EditorLayer>("terrain");
@@ -233,8 +490,59 @@ export function LevelEditorGrid({
     if (activeLayer === "terrain") {
       onChangeTerrainMap(paintTerrainCell(terrainMap, row, col, selectedTool, columns, rows));
     } else {
-      onChangeElementsMap(paintCell(elementsMap, row, col, selectedTool, columns, rows));
+      const nextElements = paintCell(
+        elementsMap,
+        elementDirections,
+        row,
+        col,
+        selectedTool,
+        columns,
+        rows,
+      );
+      onChangeElementsMap(nextElements);
+      onChangeElementDirections(
+        updateDirectionsAfterPaint(
+          elementsMap,
+          nextElements,
+          elementDirections,
+          row,
+          col,
+          selectedTool,
+          columns,
+          rows,
+        ),
+      );
     }
+  };
+  const rotateAt = (row: number, col: number) => {
+    const directions = resizeDirectionMap(elementDirections, columns, rows).map((line) =>
+      line.split(""),
+    );
+    const currentDirection = getCellDirection(
+      elementsMap,
+      directions.map((line) => line.join("")),
+      col,
+      row,
+    );
+    const nextDirection = rotateElementDirection(directions[row]?.[col], currentDirection);
+    directions[row]![col] = getDirectionMarker(nextDirection);
+    onChangeElementDirections(directions.map((line) => line.join("")));
+  };
+  const deleteAt = (row: number, col: number) => {
+    const nextElements = paintCell(elementsMap, elementDirections, row, col, ".", columns, rows);
+    onChangeElementsMap(nextElements);
+    onChangeElementDirections(
+      updateDirectionsAfterPaint(
+        elementsMap,
+        nextElements,
+        elementDirections,
+        row,
+        col,
+        ".",
+        columns,
+        rows,
+      ),
+    );
   };
   const tools = activeLayer === "terrain" ? TERRAIN_TOOLS : ELEMENT_TOOLS;
 
@@ -253,7 +561,7 @@ export function LevelEditorGrid({
             aria-selected={activeLayer === layer}
             onClick={() => {
               setActiveLayer(layer);
-              onSelectTool(layer === "terrain" ? "#" : ".");
+              onSelectTool(layer === "terrain" ? "#" : "P");
             }}
             className={`rounded-md border px-3 py-1.5 text-xs font-semibold ${
               activeLayer === layer
@@ -302,44 +610,99 @@ export function LevelEditorGrid({
         >
           {Array.from({ length: rows }).map((_, r) => {
             return Array.from({ length: columns }).map((__, c) => {
-              const elementChar = getDisplayChar(elementsMap, elementsMap, r, c, columns);
+              const elementChar = getDisplayChar(
+                terrainMap,
+                elementsMap,
+                elementDirections,
+                r,
+                c,
+                columns,
+              );
+              const directChar = elementsMap[r]?.[c] ?? ".";
               const terrainChar = (terrainMap[r] ?? "").padEnd(columns, ".")[c] ?? ".";
               const terrainTool = TERRAIN_TOOL_BY_CHAR.get(terrainChar) ?? TERRAIN_TOOLS[1]!;
               const elementTool =
                 elementChar === "." ? undefined : ELEMENT_TOOL_BY_CHAR.get(elementChar);
+              const isAnchor =
+                activeLayer === "elements" && isElementAnchor(elementsMap, c, r, columns, rows);
+              const rotatable = isAnchor && Boolean(elementTool?.rotatable);
+              const direction = isAnchor
+                ? getCellDirection(elementsMap, elementDirections, c, r)
+                : undefined;
               const cellLabel = elementTool
-                ? `${terrainTool.label}, ${elementTool.label}`
+                ? `${terrainTool.label}, ${elementTool.label}${
+                    direction ? ` orientado ${direction}` : ""
+                  }`
                 : terrainTool.label;
               return (
-                <button
-                  key={`${r}-${c}`}
-                  type="button"
-                  aria-label={`Fila ${r + 1}, columna ${c + 1}: ${cellLabel}`}
-                  onPointerDown={(e) => {
-                    e.preventDefault();
-                    setPainting(true);
-                    applyAt(r, c);
-                  }}
-                  onPointerEnter={() => {
-                    if (
-                      painting &&
-                      activeLayer === "elements" &&
-                      !HAMMER_MARKERS.includes(selectedTool as (typeof HAMMER_MARKERS)[number]) &&
-                      !SPRING_MARKERS.some((marker) => marker === selectedTool)
-                    ) {
+                <div key={`${r}-${c}`} className="relative aspect-square">
+                  <button
+                    type="button"
+                    aria-label={`Fila ${r + 1}, columna ${c + 1}: ${cellLabel}`}
+                    onPointerDown={(e) => {
+                      e.preventDefault();
+                      setPainting(true);
                       applyAt(r, c);
-                    }
-                  }}
-                  className={`flex aspect-square items-center justify-center rounded-sm text-xs leading-none transition-transform hover:scale-105 ${terrainTool.cellClass}`}
-                >
-                  {elementTool ? (
-                    <span className={`rounded px-0.5 ${elementTool.cellClass}`}>
-                      {elementTool.symbol}
-                    </span>
-                  ) : (
-                    terrainTool.symbol
+                    }}
+                    onPointerEnter={() => {
+                      if (
+                        painting &&
+                        activeLayer === "elements" &&
+                        selectedTool !== "H" &&
+                        selectedTool !== "U"
+                      ) {
+                        applyAt(r, c);
+                      }
+                    }}
+                    className={`flex h-full w-full items-center justify-center rounded-sm text-xs leading-none transition-transform hover:scale-105 ${terrainTool.cellClass}`}
+                  >
+                    {elementTool ? (
+                      <span
+                        className={`rounded px-0.5 ${elementTool.cellClass}`}
+                        style={
+                          direction
+                            ? { transform: `rotate(${getDirectionRotation(direction)}deg)` }
+                            : undefined
+                        }
+                      >
+                        {elementTool.symbol}
+                      </span>
+                    ) : (
+                      terrainTool.symbol
+                    )}
+                  </button>
+                  {isAnchor && (
+                    <>
+                      {rotatable && (
+                        <button
+                          type="button"
+                          aria-label={`Rotar ${elementTool?.label ?? "elemento"} en fila ${r + 1}, columna ${c + 1}`}
+                          title={`Dirección actual: ${direction}`}
+                          onPointerDown={(event) => event.stopPropagation()}
+                          onClick={(event) => {
+                            event.stopPropagation();
+                            rotateAt(r, c);
+                          }}
+                          className="absolute left-0 top-0 z-10 flex h-3.5 w-3.5 items-center justify-center rounded-br bg-sky-700 text-white shadow"
+                        >
+                          <RotateCw className="h-2.5 w-2.5" />
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        aria-label={`Eliminar ${elementTool?.label ?? "elemento"} en fila ${r + 1}, columna ${c + 1}`}
+                        onPointerDown={(event) => event.stopPropagation()}
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          deleteAt(r, c);
+                        }}
+                        className="absolute right-0 top-0 z-10 flex h-3.5 w-3.5 items-center justify-center rounded-bl bg-red-700 text-white shadow"
+                      >
+                        <Trash2 className="h-2.5 w-2.5" />
+                      </button>
+                    </>
                   )}
-                </button>
+                </div>
               );
             });
           })}

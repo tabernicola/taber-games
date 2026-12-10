@@ -102,6 +102,34 @@ describe("validateLevelDef", () => {
     expect(validateLevelDef(lvl)).toEqual([]);
   });
 
+  it("validates rotated spring placement and rejects rotations on blocks", () => {
+    const lvl = cloneFirst();
+    lvl.columns = 8;
+    lvl.rows = 8;
+    lvl.terrainMap = Array.from({ length: 8 }, (_, y) =>
+      Array.from({ length: 8 }, (_, x) =>
+        x === 0 || x === 7 || y === 0 || y === 7 ? "#" : ".",
+      ).join(""),
+    );
+    const elements = Array.from({ length: 8 }, () => "........".split(""));
+    const directions = Array.from({ length: 8 }, () => "........".split(""));
+    elements[1]![1] = "P";
+    elements[1]![5] = "E";
+    elements[3]![3] = "U";
+    directions[3]![3] = ">";
+    lvl.elementsMap = elements.map((row) => row.join(""));
+    lvl.elementDirections = directions.map((row) => row.join(""));
+
+    expect(validateLevelDef(lvl)).toEqual([]);
+
+    elements[3]![3] = ".";
+    elements[3]![4] = "B";
+    directions[3]![3] = ".";
+    directions[3]![4] = ">";
+    lvl.elementsMap = elements.map((row) => row.join(""));
+    expect(validateLevelDef(lvl).some((error) => error.includes("no admite rotación"))).toBe(true);
+  });
+
   it("rejects custom board dimensions that do not match the map", () => {
     const lvl = cloneFirst();
     lvl.columns = 12;
@@ -172,6 +200,7 @@ describe("validateLevelDef", () => {
     expect(id).toBe(21);
     expect(draft.id).toBe(id);
     expect(draft.visualStyleId).toBe("classic");
+    expect(draft.elementDirections?.[1]?.[1]).toBe("^");
     expect(validateLevelDef(draft)).toEqual([]);
   });
 
