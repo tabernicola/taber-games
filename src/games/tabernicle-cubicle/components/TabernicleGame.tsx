@@ -11,6 +11,7 @@ import {
   type InputState,
 } from "../logic/engine";
 import { advancePlayerTimers } from "../logic/engine/player-actions";
+import { PLAYER_DEATH_ANIMATION_DURATION_SECONDS } from "../logic/engine/constants";
 import { loadTaberImages, renderGame, type LoadedImages } from "../logic/renderer";
 import {
   initMusic,
@@ -32,6 +33,7 @@ import type { LangSlug } from "@/platform/i18n";
 
 const LOCAL_STORAGE_KEY = "tabernicle_max_level";
 const LEVEL_INTRO_DURATION_SECONDS = 2.0;
+const TIMEOUT_METEOR_DURATION_SECONDS = 1.1;
 const PLAYER_DEATH_SCENE_DURATION_SECONDS = 3;
 const DAMAGE_DARKNESS_DURATION_SECONDS = 0.9;
 const DAMAGE_DARKNESS_MAX_OPACITY = 0.38;
@@ -39,6 +41,10 @@ const DAMAGE_DARKNESS_MAX_OPACITY = 0.38;
 interface PlayerDeathTransition {
   remainingSeconds: number;
   finishAsGameOver: boolean;
+}
+
+interface TimeoutMeteorTransition {
+  elapsedSeconds: number;
 }
 
 interface VictoryTransition {
@@ -70,6 +76,7 @@ export function TabernicleGame({ lang, initialLevel = 0 }: TabernicleGameProps) 
   const levelMusicStartedRef = useRef(false);
   const damageDarknessRemainingRef = useRef(0);
   const playerDeathTransitionRef = useRef<PlayerDeathTransition | null>(null);
+  const timeoutMeteorTransitionRef = useRef<TimeoutMeteorTransition | null>(null);
   const victoryTransitionRef = useRef<VictoryTransition | null>(null);
 
   // Modals
@@ -118,6 +125,7 @@ export function TabernicleGame({ lang, initialLevel = 0 }: TabernicleGameProps) 
     levelMusicStartedRef.current = false;
     damageDarknessRemainingRef.current = darkenScreen ? DAMAGE_DARKNESS_DURATION_SECONDS : 0;
     playerDeathTransitionRef.current = null;
+    timeoutMeteorTransitionRef.current = null;
     stopMusic();
   }, []);
 
@@ -312,6 +320,7 @@ export function TabernicleGame({ lang, initialLevel = 0 }: TabernicleGameProps) 
           const current = gameStateRef.current;
           const introActive = levelIntroElapsedRef.current < LEVEL_INTRO_DURATION_SECONDS;
           let victoryFlightProgress = 0;
+          let timeoutMeteorProgress: number | undefined;
 
           // Step physics and state
           if (current.status === "paused") {
@@ -334,8 +343,16 @@ export function TabernicleGame({ lang, initialLevel = 0 }: TabernicleGameProps) 
             inputRef.current.directionChanged = false;
           } else if (current.status === "playing") {
             const deathTransition = playerDeathTransitionRef.current;
-            const frameDt = deathTransition ? Math.min(dt, deathTransition.remainingSeconds) : dt;
-            if (deathTransition) {
+            const meteorTransition = timeoutMeteorTransitionRef.current;
+            const meteorRemaining = meteorTransition
+              ? TIMEOUT_METEOR_DURATION_SECONDS - meteorTransition.elapsedSeconds
+              : 0;
+            const frameDt = deathTransition
+              ? Math.min(dt, deathTransition.remainingSeconds)
+              : meteorTransition
+                ? Math.min(dt, meteorRemaining)
+                : dt;
+            if (deathTransition || meteorTransition) {
               inputRef.current.firePressed = false;
               inputRef.current.clubPressed = false;
               inputRef.current.directionChanged = false;
@@ -348,7 +365,7 @@ export function TabernicleGame({ lang, initialLevel = 0 }: TabernicleGameProps) 
             const next = stepGame(
               current,
               frameDt,
-              deathTransition
+              deathTransition || meteorTransition
                 ? {
                     direction: null,
                     firePressed: false,
@@ -356,7 +373,7 @@ export function TabernicleGame({ lang, initialLevel = 0 }: TabernicleGameProps) 
                     directionChanged: false,
                   }
                 : inputRef.current,
-              Boolean(deathTransition),
+              Boolean(deathTransition || meteorTransition),
             );
 
             // Reset single-frame action presses
@@ -396,6 +413,38 @@ export function TabernicleGame({ lang, initialLevel = 0 }: TabernicleGameProps) 
                   gameStateRef.current = next;
                   setGameState(next);
                 }
+              } else if (meteorTransition) {
+                meteorTransition.elapsedSeconds += frameDt;
+                next.status = "playing";
+                next.player.moving = false;
+                timeoutMeteorProgress = Math.min(
+                  1,
+                  meteorTransition.elapsedSeconds / TIMEOUT_METEOR_DURATION_SECONDS,
+                );
+                if (meteorTransition.elapsedSeconds >= TIMEOUT_METEOR_DURATION_SECONDS) {
+                  timeoutMeteorTransitionRef.current = null;
+                  next.player.action = "hit";
+                  next.player.actionTimer = PLAYER_DEATH_ANIMATION_DURATION_SECONDS;
+                  next.player.invincibleTimer = 3.1;
+                  timeoutMeteorProgress = undefined;
+                  playerDeathTransitionRef.current = {
+                    remainingSeconds: PLAYER_DEATH_SCENE_DURATION_SECONDS,
+                    finishAsGameOver: true,
+                  };
+                }
+                gameStateRef.current = next;
+                setGameState(next);
+              } else if (
+                next.status === "game_over" &&
+                next.levelTimeSeconds >= next.levelTimeLimitSeconds
+              ) {
+                next.status = "playing";
+                next.player.moving = false;
+                timeoutMeteorTransitionRef.current = { elapsedSeconds: 0 };
+                levelMusicStartedRef.current = false;
+                stopMusic();
+                gameStateRef.current = next;
+                setGameState(next);
               } else if (next.player.lives < current.player.lives) {
                 playerDeathTransitionRef.current = {
                   remainingSeconds: PLAYER_DEATH_SCENE_DURATION_SECONDS,
@@ -518,6 +567,7 @@ export function TabernicleGame({ lang, initialLevel = 0 }: TabernicleGameProps) 
               playerIntroProgress: introProgress,
               screenDarkness,
               victoryFlightProgress,
+              timeoutMeteorProgress,
               paused: gameStateRef.current.status === "paused",
               pauseTitle: lang === "en" ? "PAUSED" : lang === "eus" ? "PAUSATUTA" : "PAUSA",
               pausePrompt:

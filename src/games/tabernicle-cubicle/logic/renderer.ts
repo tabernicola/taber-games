@@ -11,6 +11,7 @@ import { renderBlockBreakEffects } from "./renderer/block-break-effects";
 import { renderPetrifiedSmoke } from "./renderer/petrified-smoke";
 import { renderCreatures } from "./renderer/creatures";
 import { renderFlames } from "./renderer/flames";
+import { renderMeteor } from "./renderer/meteor";
 import { renderPlayer } from "./renderer/player";
 
 export const SPRITE_COLS = 8;
@@ -33,6 +34,7 @@ export interface RenderEffects {
   playerIntroProgress?: number;
   screenDarkness?: number;
   victoryFlightProgress?: number;
+  timeoutMeteorProgress?: number;
   paused?: boolean;
   pauseTitle?: string;
   pausePrompt?: string;
@@ -140,6 +142,9 @@ export function renderGame(
     images.petrifiedRock,
   );
   renderFlames(ctx, state, cellW, cellH);
+  if (effects.timeoutMeteorProgress !== undefined) {
+    renderMeteor(ctx, state.player.x, state.player.y, cellW, cellH, effects.timeoutMeteorProgress);
+  }
   renderPlayer(
     ctx,
     state,
