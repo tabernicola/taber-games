@@ -3,6 +3,7 @@ import { renderGridBase } from "./renderer/grid";
 import { renderVolcanoes } from "./renderer/volcanoes";
 import { renderMounds } from "./renderer/mounds";
 import { renderEggs } from "./renderer/eggs";
+import { renderPrizeScoreEffects, renderPrizes } from "./renderer/prizes";
 import { renderBlocks } from "./renderer/blocks";
 import { renderRoughGround } from "./renderer/rough";
 import { renderSprings } from "./renderer/springs";
@@ -124,6 +125,7 @@ export function renderGame(
   renderVolcanoes(ctx, state, cellW, cellH, t);
   renderMounds(ctx, state, cellW, cellH);
   renderEggs(ctx, state, cellW, cellH, t);
+  renderPrizes(ctx, state, cellW, cellH, t);
   renderRoughGround(ctx, state, cellW, cellH);
   renderBlocks(ctx, state, cellW, cellH);
   renderSprings(ctx, state, cellW, cellH, images.springSpritesheet);
@@ -155,6 +157,7 @@ export function renderGame(
     effects.playerIntroProgress,
     effects.victoryFlightProgress,
   );
+  renderPrizeScoreEffects(ctx, state, cellW, cellH);
 
   if (effects.screenDarkness && effects.screenDarkness > 0) {
     ctx.fillStyle = `rgba(0, 0, 0, ${Math.min(1, effects.screenDarkness)})`;

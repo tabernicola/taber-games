@@ -95,6 +95,53 @@ describe("validateLevelDef", () => {
     expect(validateLevelDef(lvl)).toEqual([]);
   });
 
+  it("accepts each single-cell dessert prize marker in the element layer", () => {
+    const lvl = cloneFirst();
+    lvl.columns = 8;
+    lvl.rows = 8;
+    lvl.terrainMap = [
+      "########",
+      "#......#",
+      "#......#",
+      "#......#",
+      "#......#",
+      "#......#",
+      "#......#",
+      "########",
+    ];
+    lvl.elementsMap = [
+      "........",
+      ".P......",
+      "..abcd..",
+      "........",
+      "........",
+      "........",
+      "......E.",
+      "........",
+    ];
+    lvl.map = lvl.terrainMap;
+
+    expect(validateLevelDef(lvl)).toEqual([]);
+  });
+
+  it("accepts serialized prize markers in a legacy combined map", () => {
+    const lvl = cloneFirst();
+    lvl.columns = 8;
+    lvl.rows = 8;
+    const map: string[][] = Array.from({ length: 8 }, (_, y) =>
+      Array.from({ length: 8 }, (_, x) => (x === 0 || x === 7 || y === 0 || y === 7 ? "#" : ".")),
+    );
+    map[1]![1] = "P";
+    map[2]![2] = "a";
+    map[2]![3] = "b";
+    map[2]![4] = "c";
+    map[2]![5] = "d";
+    map[6]![6] = "E";
+    lvl.map = map.map((row) => row.join(""));
+
+    expect(validateLevelDef(lvl)).toEqual([]);
+  });
+
   it("accepts runner enemies and runner volcanoes in layered levels", () => {
     const lvl = cloneFirst();
     lvl.columns = 8;

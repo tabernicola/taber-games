@@ -1,4 +1,4 @@
-import type { CellType } from "../types";
+import type { CellType, PrizeCollectible } from "../types";
 import type { Direction } from "../types";
 import type { Hammer } from "../types";
 import type { Mound } from "../types";
@@ -56,6 +56,7 @@ export function isWalkableForCreature(
   blocks: StoneBlock[],
   hammers: Hammer[] = [],
   creatures: LavaCreature[] = [],
+  prizes: PrizeCollectible[] = [],
 ): boolean {
   if (x < 0 || x >= (grid[0]?.length ?? 0) || y < 0 || y >= grid.length) return false;
   const cell = grid[y][x];
@@ -71,6 +72,7 @@ export function isWalkableForCreature(
   ) {
     return false;
   }
+  if (prizes.some((prize) => !prize.collected && prize.x === x && prize.y === y)) return false;
 
   return true;
 }

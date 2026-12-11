@@ -5,6 +5,7 @@ import {
   advancePlayerMovement,
   advancePlayerTimers,
   collectEggAtPlayer,
+  collectPrizesAtPlayer,
   handleClubSmash,
   handlePlayerActions,
 } from "./player-actions";
@@ -20,6 +21,7 @@ import { advanceFlyingEggs } from "./egg-displacement";
 export {
   advancePlayerTimers,
   advancePlayerMovement,
+  collectPrizesAtPlayer,
   handleClubSmash,
   handlePlayerActions,
   handlePlayerHitHammer,
@@ -74,6 +76,8 @@ function cloneGameState(state: GameState, dt: number): GameState {
     })),
     springs: state.springs.map((spring) => ({ ...spring })),
     eggs: state.eggs.map((egg) => ({ ...egg })),
+    prizes: state.prizes.map((prize) => ({ ...prize })),
+    prizeScoreEffects: advanceEffects(state.prizeScoreEffects, dt),
     grid: state.grid,
     filledLava: state.filledLava.map((row) => [...row]),
   };
@@ -111,5 +115,6 @@ function advanceWorld(
   advanceFlyingEggs(state, dt);
   if (!state.player.moving) {
     collectEggAtPlayer(state, state.player);
+    collectPrizesAtPlayer(state, state.player);
   }
 }

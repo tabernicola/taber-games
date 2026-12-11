@@ -1,4 +1,5 @@
 import type { TabernicleVisualStyleId } from "./visualStyles";
+import type { PrizeMarker } from "./prizes";
 
 export const GRID_COLS = 21;
 export const GRID_ROWS = 14;
@@ -31,6 +32,22 @@ export interface DinoEgg {
   flyFromY?: number;
   flyElapsedSeconds?: number;
   flyDurationSeconds?: number;
+}
+
+export interface PrizeCollectible {
+  id: string;
+  x: number;
+  y: number;
+  marker: PrizeMarker;
+  collected: boolean;
+}
+
+export interface PrizeScoreEffect {
+  x: number;
+  y: number;
+  text: string;
+  timeRemaining: number;
+  duration: number;
 }
 
 export interface Mound {
@@ -201,6 +218,8 @@ export interface GameState {
   springs: Spring[];
   hammers: Hammer[];
   eggs: DinoEgg[];
+  prizes: PrizeCollectible[];
+  prizeScoreEffects: PrizeScoreEffect[];
   eggsCollected: number;
   totalEggs: number;
   status: "playing" | "level_won" | "game_over" | "game_completed" | "paused";

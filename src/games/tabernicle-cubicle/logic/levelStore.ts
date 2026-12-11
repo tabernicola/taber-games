@@ -38,6 +38,10 @@ export const ALLOWED_ELEMENT_CHARS = new Set([
   "J",
   "K",
   "O",
+  "a",
+  "b",
+  "c",
+  "d",
 ]);
 const ALLOWED_DIRECTION_MARKERS = new Set([".", "^", ">", "v", "<"]);
 const DIRECTIONAL_ELEMENT_CHARS = new Set([
@@ -78,6 +82,10 @@ export const ALLOWED_MAP_CHARS = new Set([
   "K",
   "S",
   "O",
+  "a",
+  "b",
+  "c",
+  "d",
 ]);
 export const TABERNICLE_LEVELS_QUERY_KEY = ["tabernicle-levels"] as const;
 

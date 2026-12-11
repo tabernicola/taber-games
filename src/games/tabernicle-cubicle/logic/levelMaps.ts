@@ -20,6 +20,10 @@ const ELEMENT_CHARS = new Set([
   "J",
   "K",
   "O",
+  "a",
+  "b",
+  "c",
+  "d",
 ]);
 
 /**

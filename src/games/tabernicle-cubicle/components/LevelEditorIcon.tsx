@@ -1,5 +1,6 @@
 import { useId, type CSSProperties } from "react";
 import type { Direction } from "../logic/types";
+import { getPrizeDefinition } from "../logic/prizes";
 
 interface LevelEditorIconProps {
   char: string;
@@ -208,6 +209,14 @@ export function LevelEditorIcon({
     return <VolcanoIcon runner={char === "W"} className={className} />;
   }
   if (char === "O") return <MoundIcon className={className} />;
+  const prize = getPrizeDefinition(char);
+  if (prize) {
+    return (
+      <span aria-hidden="true" className={`flex items-center justify-center ${className}`}>
+        {prize.emoji}
+      </span>
+    );
+  }
   return <TerrainIcon char={char} className={className} />;
 }
 

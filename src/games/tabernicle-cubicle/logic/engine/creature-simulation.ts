@@ -20,6 +20,7 @@ import {
 import { playBlockBreak, playCalcine, playCreatureSpawn, playHurt, playLavaFill } from "../audio";
 import { PETRIFIED_ROCK_LIFETIME_SECONDS } from "./constants";
 import { SPRING_COMPRESSION_DURATION_SECONDS, SPRING_TRIGGER_DISTANCE_TILES } from "../springs";
+import { collectPrizeAt } from "./prize-collection";
 
 type Creature = GameState["creatures"][number];
 const CREATURE_RETARGET_INTERVAL_MOVES = 3;
@@ -170,11 +171,36 @@ export function pushFrozenBall(
     creature.pushedDirection = direction;
     return true;
   }
+  if (destroyEnemyAhead(state, creature, nextX, nextY)) {
+    creature.pushedDirection = direction;
+    return true;
+  }
   if (isFrozenBallPathBlocked(state, creature, nextX, nextY)) {
     destroyPushedFrozenBall(state, creature, direction);
     return false;
   }
   creature.pushedDirection = direction;
+  return true;
+}
+
+/** Removes a living enemy directly ahead of a frozen ball being pushed by the player. */
+function destroyEnemyAhead(
+  state: GameState,
+  source: Creature,
+  tileX: number,
+  tileY: number,
+): boolean {
+  const enemyIndex = state.creatures.findIndex(
+    (creature) =>
+      creature.id !== source.id &&
+      creature.alive &&
+      creature.tileX === tileX &&
+      creature.tileY === tileY &&
+      (creature.kind === "runner" || (creature.frozenSecondsRemaining ?? 0) <= 0),
+  );
+  if (enemyIndex < 0) return false;
+  state.creatures.splice(enemyIndex, 1);
+  state.score += 50;
   return true;
 }
 
@@ -207,13 +233,7 @@ function advancePushedFrozenBall(state: GameState, creature: Creature, dt: numbe
     if (handleFrozenBallHammerImpact(state, creature, nextX, nextY, creature.pushedDirection)) {
       return;
     }
-    const blockingBall = findFrozenBallAt(state, creature, nextX, nextY);
-    if (blockingBall) {
-      const direction = creature.pushedDirection;
-      creature.pushedDirection = undefined;
-      blockingBall.pushedDirection ??= direction;
-      return;
-    }
+    if (resolvePushedFrozenBallCreatureCollision(state, creature, nextX, nextY)) return;
     if (!canEnterFrozenSpringCell(state, creature, nextX, nextY, creature.pushedDirection)) {
       creature.pushedDirection = undefined;
       return;
@@ -226,9 +246,37 @@ function advancePushedFrozenBall(state: GameState, creature: Creature, dt: numbe
     const previousY = creature.tileY;
     creature.tileX = nextX;
     creature.tileY = nextY;
+    collectPrizeAt(state, nextX, nextY, 2);
     displaceEggAt(state, nextX, nextY, previousX, previousY);
   }
   fillLavaUnderFrozenBall(state, creature);
+}
+
+/** Destroys ordinary enemies or transfers momentum to a struck frozen ball. */
+function resolvePushedFrozenBallCreatureCollision(
+  state: GameState,
+  source: Creature,
+  tileX: number,
+  tileY: number,
+): boolean {
+  const target = state.creatures.find(
+    (creature) =>
+      creature.id !== source.id &&
+      creature.alive &&
+      creature.tileX === tileX &&
+      creature.tileY === tileY,
+  );
+  if (!target) return false;
+
+  if (target.kind !== "runner" && (target.frozenSecondsRemaining ?? 0) > 0) {
+    target.pushedDirection = source.pushedDirection;
+    source.pushedDirection = undefined;
+    return true;
+  }
+
+  state.creatures.splice(state.creatures.indexOf(target), 1);
+  state.score += 50;
+  return false;
 }
 
 /** Checks terrain and occupants before a pushed frozen ball enters a tile. */
@@ -240,7 +288,7 @@ function isFrozenBallPathBlocked(
 ): boolean {
   if (x < 0 || x >= (state.grid[0]?.length ?? 0) || y < 0 || y >= state.grid.length) return true;
   const cell = state.grid[y][x];
-  const isBlockedTerrain = cell === "wall" || cell === "volcano" || cell === "rough";
+  const isBlockedTerrain = cell === "wall" || cell === "volcano";
   return (
     isBlockedTerrain ||
     state.creatures.some(
@@ -501,6 +549,7 @@ function canSpawnAt(
   return (
     isSpawnFloor &&
     !state.mounds.some((mound) => mound.x === x && mound.y === y) &&
+    !state.prizes.some((prize) => !prize.collected && prize.x === x && prize.y === y) &&
     !state.blocks.some((block) => block.tileX === x && block.tileY === y) &&
     !state.creatures.some((creature) => creature.tileX === x && creature.tileY === y)
   );
@@ -661,6 +710,7 @@ function attemptCreatureStep(
       state.blocks,
       state.hammers,
       state.creatures,
+      state.prizes,
     );
   if (!canMove) {
     creature.dir = rotateDirCW(creature.dir);

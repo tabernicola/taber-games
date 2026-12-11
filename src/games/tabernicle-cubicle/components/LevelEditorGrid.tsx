@@ -71,6 +71,10 @@ const ELEMENT_TOOLS: TileTool[] = [
     rotatable: true,
   },
   { char: "O", label: "Montículo", cellClass: "bg-emerald-800 text-emerald-100" },
+  { char: "a", label: "Helado · 400 puntos", cellClass: "bg-sky-800 text-sky-100" },
+  { char: "b", label: "Dónut · 600 puntos", cellClass: "bg-pink-800 text-pink-100" },
+  { char: "c", label: "Pastel · 1000 puntos", cellClass: "bg-rose-800 text-rose-100" },
+  { char: "d", label: "Copa de helado · 1500 puntos", cellClass: "bg-violet-800 text-violet-100" },
 ];
 const TERRAIN_TOOL_BY_CHAR = new Map(TERRAIN_TOOLS.map((tool) => [tool.char, tool]));
 const LEGACY_ELEMENT_TOOLS: TileTool[] = [

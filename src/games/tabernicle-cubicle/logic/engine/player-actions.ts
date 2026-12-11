@@ -19,6 +19,7 @@ import {
   HAMMER_SWING_DURATION_SECONDS,
   PLAYER_MOVE_TILES_PER_SECOND,
 } from "./constants";
+import { collectPrizeAt } from "./prize-collection";
 
 /** Reduces player cooldowns and returns completed actions to idle. */
 export function advancePlayerTimers(p: GameState["player"], dt: number): void {
@@ -275,6 +276,12 @@ function advanceMovingPlayer(state: GameState, player: GameState["player"], dt: 
   playFootstep();
   if (player.action === "walking") player.action = "idle";
   collectEggAtPlayer(state, player);
+  collectPrizesAtPlayer(state, player);
+}
+
+/** Collects the prize on the player's tile without affecting egg-based level completion. */
+export function collectPrizesAtPlayer(state: GameState, player: GameState["player"]): void {
+  collectPrizeAt(state, player.tileX, player.tileY, 1);
 }
 
 /** Collects the egg on the player's tile and checks for a level win. */

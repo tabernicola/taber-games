@@ -1,6 +1,6 @@
 import type { CellType } from "../types";
 import type { Direction } from "../types";
-import type { DinoEgg } from "../types";
+import type { DinoEgg, PrizeCollectible } from "../types";
 import type { GameState } from "../types";
 import type { Hammer } from "../types";
 import type { LavaCreature } from "../types";
@@ -21,6 +21,7 @@ import {
 } from "../levelMaps";
 import { PETRIFIED_ROCK_LIFETIME_SECONDS, RUNNER_MOVE_INTERVAL_SECONDS } from "./constants";
 import { getElementDirection, getLegacyElementDirection } from "../elementDirections";
+import { getPrizeDefinition } from "../prizes";
 
 export function initLevel(
   levelIndex: number,
@@ -43,10 +44,12 @@ export function initLevel(
   const creatures: LavaCreature[] = [];
   const volcanoes: VolcanoSpawner[] = [];
   const eggs: DinoEgg[] = [];
+  const prizes: PrizeCollectible[] = [];
   let startPlayerPos = { x: 2, y: 2, dir: "down" as Direction };
 
   let creatureCounter = 0;
   let eggCounter = 0;
+  let prizeCounter = 0;
 
   for (let r = 0; r < gridRows; r++) {
     const rowStr = elementsMap[r] || ".".repeat(gridCols);
@@ -121,6 +124,20 @@ export function initLevel(
         case "O":
           mounds.push({ x: c, y: r });
           break;
+        case "a":
+        case "b":
+        case "c":
+        case "d":
+          if (getPrizeDefinition(char)) {
+            prizes.push({
+              id: `prize-${++prizeCounter}`,
+              x: c,
+              y: r,
+              marker: char,
+              collected: false,
+            });
+          }
+          break;
       }
     }
   }
@@ -146,6 +163,8 @@ export function initLevel(
     springs,
     hammers,
     eggs,
+    prizes,
+    prizeScoreEffects: [],
     eggsCollected: 0,
     totalEggs: eggs.length,
     status: "playing",

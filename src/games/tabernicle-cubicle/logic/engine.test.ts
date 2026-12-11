@@ -52,6 +52,65 @@ function createRunnerTestLevel(): LevelDef {
 }
 
 describe("Tabernicle Cubicle Engine", () => {
+  it("initializes and collects dessert prizes without affecting egg completion", () => {
+    const terrainMap = [
+      "########",
+      "#......#",
+      "#......#",
+      "#......#",
+      "#......#",
+      "#......#",
+      "#......#",
+      "########",
+    ];
+    const elementsMap = [
+      "........",
+      ".P......",
+      "..abcd..",
+      "........",
+      "........",
+      "........",
+      "......E.",
+      "........",
+    ];
+    const level: LevelDef = {
+      ...LEVELS[0]!,
+      columns: 8,
+      rows: 8,
+      terrainMap,
+      elementsMap,
+      map: terrainMap,
+    };
+    let state = initLevel(0, 3, 0, [level]);
+
+    expect(state.prizes.map((prize) => prize.marker)).toEqual(["a", "b", "c", "d"]);
+    expect(state.prizes.map((prize) => [prize.x, prize.y])).toEqual([
+      [2, 2],
+      [3, 2],
+      [4, 2],
+      [5, 2],
+    ]);
+
+    for (const [index, points] of [400, 600, 1000, 1500].entries()) {
+      const prize = state.prizes[index]!;
+      state.player.tileX = prize.x;
+      state.player.tileY = prize.y;
+      state = stepGame(state, 0.01, {
+        direction: null,
+        firePressed: false,
+        clubPressed: false,
+        directionChanged: false,
+      });
+      expect(state.prizes[index]!.collected).toBe(true);
+      expect(state.score).toBe(
+        [400, 600, 1000, 1500].slice(0, index + 1).reduce((a, b) => a + b, 0),
+      );
+      expect(state.prizeScoreEffects.at(-1)?.text).toBe(`${points}`);
+      expect(state.status).toBe("playing");
+      expect(state.totalEggs).toBe(1);
+    }
+  });
+
   it("initializes ball and runner types with their matching volcanoes", () => {
     const level = createRunnerTestLevel();
     const map = level.map.map((row) => row.split(""));
@@ -684,6 +743,117 @@ describe("Tabernicle Cubicle Engine", () => {
     expect(
       isWalkableForCreature(x, y, state.grid, state.filledLava, state.mounds, state.blocks),
     ).toBe(false);
+  });
+
+  it("prevents living creatures from walking through an uncollected prize", () => {
+    let state = initLevel(0);
+    state.blocks = [];
+    state.volcanoes = [];
+    state.prizes = [{ id: "creature-blocking-prize", x: 6, y: 5, marker: "a", collected: false }];
+    state.creatures = [
+      {
+        id: "prize-blocked-enemy",
+        kind: "ball",
+        x: 5,
+        y: 5,
+        tileX: 5,
+        tileY: 5,
+        dir: "right",
+        moveCooldown: 0,
+        movesSinceRetarget: 0,
+        alive: true,
+      },
+    ];
+
+    state = stepGame(state, 0.05, {
+      direction: null,
+      firePressed: false,
+      clubPressed: false,
+    });
+
+    expect(state.creatures[0]).toMatchObject({ tileX: 5, tileY: 5 });
+    expect(state.prizes[0]?.collected).toBe(false);
+  });
+
+  it("collects a prize with a frozen ball for double points and shows a multiplier", () => {
+    let state = initLevel(0);
+    state.blocks = [];
+    state.volcanoes = [];
+    state.prizes = [{ id: "frozen-ball-prize", x: 4, y: 5, marker: "a", collected: false }];
+    state.creatures = [
+      {
+        id: "prize-collecting-frozen-ball",
+        kind: "ball",
+        x: 3,
+        y: 5,
+        tileX: 3,
+        tileY: 5,
+        dir: "right",
+        moveCooldown: 0,
+        frozenSecondsRemaining: 25,
+        pushedDirection: "right",
+        alive: true,
+      },
+    ];
+
+    state = stepGame(state, 0.05, {
+      direction: null,
+      firePressed: false,
+      clubPressed: false,
+    });
+
+    expect(state.prizes[0]?.collected).toBe(true);
+    expect(state.score).toBe(800);
+    expect(state.prizeScoreEffects[0]).toMatchObject({
+      x: 4,
+      y: 5,
+      text: "2 x 400",
+    });
+  });
+
+  it("allows a pushed frozen ball to cross rough ground", () => {
+    let state = initLevel(0);
+    state.blocks = [];
+    state.volcanoes = [];
+    state.player.x = 5;
+    state.player.y = 5;
+    state.player.tileX = 5;
+    state.player.tileY = 5;
+    state.player.dir = "right";
+    state.grid[5]![7] = "rough";
+    state.grid[5]![8] = "wall";
+    state.creatures = [
+      {
+        id: "rough-ground-frozen-ball",
+        kind: "ball",
+        x: 6,
+        y: 5,
+        tileX: 6,
+        tileY: 5,
+        dir: "left",
+        moveCooldown: 0,
+        frozenSecondsRemaining: 25,
+        alive: true,
+      },
+    ];
+
+    state = stepGame(state, 0.016, {
+      direction: null,
+      firePressed: true,
+      clubPressed: false,
+    });
+    state = stepGame(state, 0.12, {
+      direction: null,
+      firePressed: false,
+      clubPressed: false,
+    });
+
+    expect(state.creatures[0]).toMatchObject({
+      tileX: 7,
+      tileY: 5,
+      pushedDirection: undefined,
+    });
+    expect(state.creatures[0]?.x).toBe(7);
   });
 
   it("keeps a block stopped when it contacts the outer side of the hammer head", () => {
@@ -1483,6 +1653,57 @@ describe("Tabernicle Cubicle Engine", () => {
     expect(state.creatures[0]?.frozenSecondsRemaining).toBeLessThan(25);
   });
 
+  it("destroys an adjacent enemy when the player pushes a frozen block into it", () => {
+    let state = initLevel(0);
+    state.blocks = [];
+    state.volcanoes = [];
+    state.player.x = 5;
+    state.player.y = 5;
+    state.player.tileX = 5;
+    state.player.tileY = 5;
+    state.player.dir = "right";
+    state.creatures = [
+      {
+        id: "pushed-frozen-block",
+        kind: "ball",
+        x: 6,
+        y: 5,
+        tileX: 6,
+        tileY: 5,
+        dir: "left",
+        moveCooldown: 0,
+        frozenSecondsRemaining: 25,
+        alive: true,
+      },
+      {
+        id: "adjacent-enemy",
+        kind: "runner",
+        x: 7,
+        y: 5,
+        tileX: 7,
+        tileY: 5,
+        dir: "left",
+        moveCooldown: 100,
+        alive: true,
+      },
+    ];
+
+    state = stepGame(state, 0.016, {
+      direction: null,
+      firePressed: true,
+      clubPressed: false,
+    });
+    state = stepGame(state, 0.05, {
+      direction: null,
+      firePressed: false,
+      clubPressed: false,
+    });
+
+    expect(state.creatures.map((creature) => creature.id)).toEqual(["pushed-frozen-block"]);
+    expect(state.creatures[0]).toMatchObject({ pushedDirection: "right", tileX: 7 });
+    expect(state.score).toBe(50);
+  });
+
   it("resets a frozen ball's lifetime when shot from a non-adjacent tile", () => {
     let state = initLevel(0);
     const frozenBall = state.creatures.find((creature) => creature.frozenSecondsRemaining)!;
@@ -1672,6 +1893,51 @@ describe("Tabernicle Cubicle Engine", () => {
       tileX: 7,
       pushedDirection: "right",
     });
+  });
+
+  it("destroys an enemy hit by a launched frozen ball and continues its movement", () => {
+    let state = initLevel(0);
+    state.blocks = [];
+    state.volcanoes = [];
+    state.creatures = [
+      {
+        id: "launched-frozen-ball",
+        kind: "ball",
+        x: 3,
+        y: 5,
+        tileX: 3,
+        tileY: 5,
+        dir: "right",
+        moveCooldown: 0,
+        frozenSecondsRemaining: 25,
+        pushedDirection: "right",
+        alive: true,
+      },
+      {
+        id: "enemy-in-path",
+        kind: "runner",
+        x: 4,
+        y: 5,
+        tileX: 4,
+        tileY: 5,
+        dir: "left",
+        moveCooldown: 100,
+        alive: true,
+      },
+    ];
+
+    state = stepGame(state, 0.05, {
+      direction: null,
+      firePressed: false,
+      clubPressed: false,
+    });
+
+    expect(state.creatures.map((creature) => creature.id)).toEqual(["launched-frozen-ball"]);
+    expect(state.creatures[0]).toMatchObject({
+      tileX: 4,
+      pushedDirection: "right",
+    });
+    expect(state.score).toBe(50);
   });
 
   it("launches a pushed frozen block from the spring and animates the spring", () => {
