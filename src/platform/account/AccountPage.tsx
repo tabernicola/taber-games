@@ -41,7 +41,9 @@ export function AccountPage() {
     <div className="min-h-screen bg-background">
       <SiteHeader />
       <main className="mx-auto max-w-2xl px-4 py-10 sm:py-14">
-        <h1 className="font-display text-3xl tracking-wide text-neon-pink text-glow-pink">{tx.title}</h1>
+        <h1 className="font-display text-3xl tracking-wide text-neon-pink text-glow-pink">
+          {tx.title}
+        </h1>
         <p className="mt-3 text-sm text-muted-foreground">{tx.description}</p>
         <div className="mt-5 flex items-center gap-3 rounded-xl border border-border bg-card px-4 py-3 text-sm">
           <Mail className="h-4 w-4 text-neon-cyan" aria-hidden="true" />
@@ -143,7 +145,10 @@ function PasswordForm() {
   const [submitted, setSubmitted] = useState(false);
   const mutation = useMutation({
     mutationFn: async () => {
-      const { error } = await supabase.auth.updateUser({ password: next, current_password: current });
+      const { error } = await supabase.auth.updateUser({
+        password: next,
+        current_password: current,
+      });
       if (error) throw error;
     },
     onSuccess: () => {
@@ -180,9 +185,27 @@ function PasswordForm() {
         <h2 className="font-display text-lg text-foreground">{tx.passwordTitle}</h2>
       </div>
       <form onSubmit={submit} className="mt-5 space-y-4">
-        <PasswordInput id="current-password" label={tx.currentPassword} value={current} onChange={setCurrent} autoComplete="current-password" />
-        <PasswordInput id="new-password" label={tx.newPassword} value={next} onChange={setNext} autoComplete="new-password" />
-        <PasswordInput id="confirm-password" label={tx.confirmPassword} value={confirmation} onChange={setConfirmation} autoComplete="new-password" />
+        <PasswordInput
+          id="current-password"
+          label={tx.currentPassword}
+          value={current}
+          onChange={setCurrent}
+          autoComplete="current-password"
+        />
+        <PasswordInput
+          id="new-password"
+          label={tx.newPassword}
+          value={next}
+          onChange={setNext}
+          autoComplete="new-password"
+        />
+        <PasswordInput
+          id="confirm-password"
+          label={tx.confirmPassword}
+          value={confirmation}
+          onChange={setConfirmation}
+          autoComplete="new-password"
+        />
         {validationMessage && <p className="text-sm text-destructive">{validationMessage}</p>}
         {mutation.isError && <p className="text-sm text-destructive">{tx.passwordError}</p>}
         {saved && <p className="text-sm text-neon-cyan">{tx.passwordSaved}</p>}
