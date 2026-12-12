@@ -1,4 +1,5 @@
 import type { GameState } from "./types";
+import type { VisibleMeteor } from "./meteorShower";
 import { renderGridBase } from "./renderer/grid";
 import { renderVolcanoes } from "./renderer/volcanoes";
 import { renderMounds } from "./renderer/mounds";
@@ -37,10 +38,7 @@ export interface RenderEffects {
   playerIntroProgress?: number;
   screenDarkness?: number;
   victoryFlightProgress?: number;
-  timeoutMeteor?: {
-    elapsedSeconds: number;
-    fallDurationSeconds: number;
-  };
+  timeoutMeteors?: VisibleMeteor[];
   helpText?: string;
   paused?: boolean;
   pauseTitle?: string;
@@ -154,18 +152,18 @@ export function renderGame(
     images.petrifiedRock,
   );
   renderFlames(ctx, state, cellW, cellH);
-  if (effects.timeoutMeteor) {
+  for (const meteor of effects.timeoutMeteors ?? []) {
     renderMeteor(
       ctx,
       images.meteor,
-      state.player.x,
-      state.player.y,
+      meteor.targetX,
+      meteor.targetY,
       cellW,
       cellH,
       width,
       height,
-      effects.timeoutMeteor.elapsedSeconds,
-      effects.timeoutMeteor.fallDurationSeconds,
+      meteor.elapsedSeconds,
+      meteor.fallDurationSeconds,
     );
   }
   renderPlayer(

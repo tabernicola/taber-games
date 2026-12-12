@@ -11,3 +11,8 @@
 - [x] Link the account area from the header and preserve sign-in destinations.
 - [x] Prefill new ranking submissions from the profile without renaming old scores.
 - [ ] Verify the signed-in name and password changes in the browser (test-session creation was declined).
+
+# Timeout meteor shower
+
+- [x] Add 25 staggered meteors with the player hit by number 13.
+- [x] Test the impact order, distinct targets and full end-of-game sequence (108 game tests and browser checks, including pause and retry).

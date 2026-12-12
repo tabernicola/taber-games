@@ -31,10 +31,11 @@ import { LEVELS } from "../logic/levels";
 import { useTabernicleLevels } from "../logic/levelStore";
 import { advanceHelpTileDisplay, type HelpTileDwell } from "../logic/helpTileDisplay";
 import {
-  getMeteorFallDurationSeconds,
-  getMeteorPath,
-  METEOR_EXPLOSION_DURATION_SECONDS,
-} from "../logic/meteorAnimation";
+  createMeteorShower,
+  getVisibleMeteors,
+  hasPlayerMeteorHit,
+  type MeteorShower,
+} from "../logic/meteorShower";
 import type { LangSlug } from "@/platform/i18n";
 
 const LOCAL_STORAGE_KEY = "tabernicle_max_level";
@@ -46,11 +47,6 @@ const DAMAGE_DARKNESS_MAX_OPACITY = 0.38;
 interface PlayerDeathTransition {
   remainingSeconds: number;
   finishAsGameOver: boolean;
-}
-
-interface TimeoutMeteorTransition {
-  elapsedSeconds: number;
-  fallDurationSeconds: number;
 }
 
 interface VictoryTransition {
@@ -100,7 +96,7 @@ export function TabernicleGame({ lang, initialLevel = 0 }: TabernicleGameProps) 
   const levelMusicStartedRef = useRef(false);
   const damageDarknessRemainingRef = useRef(0);
   const playerDeathTransitionRef = useRef<PlayerDeathTransition | null>(null);
-  const timeoutMeteorTransitionRef = useRef<TimeoutMeteorTransition | null>(null);
+  const timeoutMeteorTransitionRef = useRef<MeteorShower | null>(null);
   const victoryTransitionRef = useRef<VictoryTransition | null>(null);
   const helpTileDwellRef = useRef<HelpTileDwell>({ key: null, elapsedSeconds: 0 });
 
@@ -347,7 +343,7 @@ export function TabernicleGame({ lang, initialLevel = 0 }: TabernicleGameProps) 
           const current = gameStateRef.current;
           const introActive = levelIntroElapsedRef.current < LEVEL_INTRO_DURATION_SECONDS;
           let victoryFlightProgress = 0;
-          let timeoutMeteor: TimeoutMeteorTransition | undefined;
+          let timeoutMeteor = timeoutMeteorTransitionRef.current;
 
           // Step physics and state
           if (current.status === "paused") {
@@ -372,9 +368,7 @@ export function TabernicleGame({ lang, initialLevel = 0 }: TabernicleGameProps) 
             const deathTransition = playerDeathTransitionRef.current;
             const meteorTransition = timeoutMeteorTransitionRef.current;
             const meteorRemaining = meteorTransition
-              ? meteorTransition.fallDurationSeconds +
-                METEOR_EXPLOSION_DURATION_SECONDS -
-                meteorTransition.elapsedSeconds
+              ? meteorTransition.durationSeconds - meteorTransition.elapsedSeconds
               : 0;
             const frameDt = Math.min(
               dt,
@@ -391,19 +385,22 @@ export function TabernicleGame({ lang, initialLevel = 0 }: TabernicleGameProps) 
               prevDirectionRef.current = inputRef.current.direction;
             }
 
-            const next = stepGame(
-              current,
-              frameDt,
-              deathTransition || meteorTransition
-                ? {
-                    direction: null,
-                    firePressed: false,
-                    clubPressed: false,
-                    directionChanged: false,
-                  }
-                : inputRef.current,
-              Boolean(deathTransition || meteorTransition),
-            );
+            // Freeze the world during the shower so only its thirteenth impact can hit Taber.
+            const next = meteorTransition
+              ? { ...current, player: { ...current.player } }
+              : stepGame(
+                  current,
+                  frameDt,
+                  deathTransition || meteorTransition
+                    ? {
+                        direction: null,
+                        firePressed: false,
+                        clubPressed: false,
+                        directionChanged: false,
+                      }
+                    : inputRef.current,
+                  Boolean(deathTransition || meteorTransition),
+                );
 
             // Reset single-frame action presses
             inputRef.current.firePressed = false;
@@ -412,18 +409,6 @@ export function TabernicleGame({ lang, initialLevel = 0 }: TabernicleGameProps) 
 
             if (next !== current) {
               if (deathTransition) {
-                if (meteorTransition) {
-                  meteorTransition.elapsedSeconds += frameDt;
-                  const meteorDuration =
-                    meteorTransition.fallDurationSeconds + METEOR_EXPLOSION_DURATION_SECONDS;
-                  timeoutMeteor = {
-                    ...meteorTransition,
-                    elapsedSeconds: Math.min(meteorDuration, meteorTransition.elapsedSeconds),
-                  };
-                  if (meteorTransition.elapsedSeconds >= meteorDuration) {
-                    timeoutMeteorTransitionRef.current = null;
-                  }
-                }
                 deathTransition.remainingSeconds -= frameDt;
                 next.status = "playing";
                 next.player.moving = false;
@@ -458,23 +443,26 @@ export function TabernicleGame({ lang, initialLevel = 0 }: TabernicleGameProps) 
                 meteorTransition.elapsedSeconds += frameDt;
                 next.status = "playing";
                 next.player.moving = false;
-                const meteorDuration =
-                  meteorTransition.fallDurationSeconds + METEOR_EXPLOSION_DURATION_SECONDS;
-                timeoutMeteor = {
-                  ...meteorTransition,
-                  elapsedSeconds: Math.min(meteorDuration, meteorTransition.elapsedSeconds),
-                };
-                if (meteorTransition.elapsedSeconds >= meteorTransition.fallDurationSeconds) {
+                timeoutMeteor = meteorTransition;
+                if (hasPlayerMeteorHit(meteorTransition)) {
                   next.player.action = "hit";
-                  next.player.actionTimer = PLAYER_DEATH_ANIMATION_DURATION_SECONDS;
+                  next.player.actionTimer = Math.max(
+                    0,
+                    PLAYER_DEATH_ANIMATION_DURATION_SECONDS -
+                      (meteorTransition.elapsedSeconds - meteorTransition.playerImpactSeconds),
+                  );
                   next.player.invincibleTimer = 3.1;
+                }
+                if (meteorTransition.elapsedSeconds >= meteorTransition.durationSeconds) {
+                  timeoutMeteorTransitionRef.current = null;
                   playerDeathTransitionRef.current = {
-                    remainingSeconds: PLAYER_DEATH_SCENE_DURATION_SECONDS,
+                    remainingSeconds: Math.max(
+                      0.01,
+                      PLAYER_DEATH_SCENE_DURATION_SECONDS -
+                        (meteorTransition.elapsedSeconds - meteorTransition.playerImpactSeconds),
+                    ),
                     finishAsGameOver: true,
                   };
-                }
-                if (meteorTransition.elapsedSeconds >= meteorDuration) {
-                  timeoutMeteorTransitionRef.current = null;
                 }
                 gameStateRef.current = next;
                 setGameState(next);
@@ -484,18 +472,12 @@ export function TabernicleGame({ lang, initialLevel = 0 }: TabernicleGameProps) 
               ) {
                 next.status = "playing";
                 next.player.moving = false;
-                const cellW = displaySize.width / (next.grid[0]?.length ?? 1);
-                const cellH = displaySize.height / (next.grid.length || 1);
-                const path = getMeteorPath(
-                  (next.player.x + 0.5) * cellW,
-                  (next.player.y + 0.5) * cellH,
+                timeoutMeteorTransitionRef.current = createMeteorShower(
+                  next,
                   displaySize.width,
                   displaySize.height,
                 );
-                timeoutMeteorTransitionRef.current = {
-                  elapsedSeconds: 0,
-                  fallDurationSeconds: getMeteorFallDurationSeconds(path),
-                };
+                timeoutMeteor = timeoutMeteorTransitionRef.current;
                 levelMusicStartedRef.current = false;
                 stopMusic();
                 gameStateRef.current = next;
@@ -639,7 +621,7 @@ export function TabernicleGame({ lang, initialLevel = 0 }: TabernicleGameProps) 
               playerIntroProgress: introProgress,
               screenDarkness,
               victoryFlightProgress,
-              timeoutMeteor,
+              timeoutMeteors: timeoutMeteor ? getVisibleMeteors(timeoutMeteor) : [],
               helpText,
               paused: gameStateRef.current.status === "paused",
               pauseTitle: lang === "en" ? "PAUSED" : lang === "eus" ? "PAUSATUTA" : "PAUSA",
