@@ -6,7 +6,7 @@ import {
 import type { GameState } from "./types";
 
 export const METEOR_COUNT = 25;
-export const PLAYER_METEOR_INDEX = 12;
+export const PLAYER_METEOR_INDEX = 0;
 export const METEOR_IMPACT_INTERVAL_SECONDS = 0.25;
 
 export interface ScheduledMeteor {
@@ -95,7 +95,7 @@ export function getVisibleMeteors(shower: MeteorShower): VisibleMeteor[] {
   });
 }
 
-/** The player's hit starts exactly at the thirteenth impact, never at an earlier launch. */
+/** The player's hit starts exactly at the first impact, never at an earlier launch. */
 export function hasPlayerMeteorHit(shower: MeteorShower): boolean {
   return shower.elapsedSeconds >= shower.playerImpactSeconds;
 }

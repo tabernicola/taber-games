@@ -385,7 +385,7 @@ export function TabernicleGame({ lang, initialLevel = 0 }: TabernicleGameProps) 
               prevDirectionRef.current = inputRef.current.direction;
             }
 
-            // Freeze the world during the shower so only its thirteenth impact can hit Taber.
+            // Freeze the world during the shower so only its first impact can hit Taber.
             const next = meteorTransition
               ? { ...current, player: { ...current.player } }
               : stepGame(

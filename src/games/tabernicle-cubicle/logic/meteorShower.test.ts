@@ -20,7 +20,7 @@ describe("timeout meteor shower", () => {
     expect(shower.meteors).toHaveLength(25);
     const cells = shower.meteors.map((meteor) => `${meteor.targetX},${meteor.targetY}`);
     expect(new Set(cells).size).toBe(25);
-    expect(shower.meteors[12]).toMatchObject({ targetX: state.player.x, targetY: state.player.y });
+    expect(shower.meteors[0]).toMatchObject({ targetX: state.player.x, targetY: state.player.y });
     shower.meteors.forEach((meteor) => {
       expect(meteor.targetX).toBeGreaterThanOrEqual(0);
       expect(meteor.targetX).toBeLessThan(state.grid[0]!.length);
@@ -49,18 +49,18 @@ describe("timeout meteor shower", () => {
     }
   });
 
-  it("hits the player exactly on impact 13 and not during the first twelve", () => {
+  it("hits the player exactly on the first impact, not before it", () => {
     const { shower } = fixture();
     shower.elapsedSeconds = shower.playerImpactSeconds - 0.001;
     expect(hasPlayerMeteorHit(shower)).toBe(false);
     expect(
       shower.meteors.filter((meteor) => meteor.impactSeconds <= shower.elapsedSeconds),
-    ).toHaveLength(12);
+    ).toHaveLength(0);
     shower.elapsedSeconds = shower.playerImpactSeconds;
     expect(hasPlayerMeteorHit(shower)).toBe(true);
     expect(
       shower.meteors.filter((meteor) => meteor.impactSeconds <= shower.elapsedSeconds),
-    ).toHaveLength(13);
+    ).toHaveLength(1);
   });
 
   it("keeps the final meteor visible through its explosion and then ends", () => {

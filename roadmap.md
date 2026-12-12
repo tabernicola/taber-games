@@ -14,5 +14,5 @@
 
 # Timeout meteor shower
 
-- [x] Add 25 staggered meteors with the player hit by number 13.
+- [x] Add 25 staggered meteors with the player hit by the first meteor.
 - [x] Test the impact order, distinct targets and full end-of-game sequence (108 game tests and browser checks, including pause and retry).
