@@ -198,6 +198,8 @@ function charToCellType(char: string): CellType {
       return "lava";
     case "S":
       return "rough";
+    case "?":
+      return "help";
     default:
       return "empty";
   }

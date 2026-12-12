@@ -29,11 +29,16 @@ import { HowToPlayModal } from "./HowToPlayModal";
 import { VictoryModal } from "./VictoryModal";
 import { LEVELS } from "../logic/levels";
 import { useTabernicleLevels } from "../logic/levelStore";
+import { advanceHelpTileDisplay, type HelpTileDwell } from "../logic/helpTileDisplay";
+import {
+  getMeteorFallDurationSeconds,
+  getMeteorPath,
+  METEOR_EXPLOSION_DURATION_SECONDS,
+} from "../logic/meteorAnimation";
 import type { LangSlug } from "@/platform/i18n";
 
 const LOCAL_STORAGE_KEY = "tabernicle_max_level";
 const LEVEL_INTRO_DURATION_SECONDS = 2.0;
-const TIMEOUT_METEOR_DURATION_SECONDS = 1.1;
 const PLAYER_DEATH_SCENE_DURATION_SECONDS = 3;
 const DAMAGE_DARKNESS_DURATION_SECONDS = 0.9;
 const DAMAGE_DARKNESS_MAX_OPACITY = 0.38;
@@ -45,6 +50,7 @@ interface PlayerDeathTransition {
 
 interface TimeoutMeteorTransition {
   elapsedSeconds: number;
+  fallDurationSeconds: number;
 }
 
 interface VictoryTransition {
@@ -57,6 +63,24 @@ interface VictoryTransition {
 interface TabernicleGameProps {
   lang: LangSlug;
   initialLevel?: number;
+}
+
+/** Keeps the canvas backing store sharp on responsive and high-density displays. */
+function prepareCanvasForDisplay(
+  canvas: HTMLCanvasElement,
+  ctx: CanvasRenderingContext2D,
+): { width: number; height: number } {
+  const pixelRatio = window.devicePixelRatio || 1;
+  const width = canvas.clientWidth || canvas.width / pixelRatio;
+  const height = canvas.clientHeight || canvas.height / pixelRatio;
+  const pixelWidth = Math.round(width * pixelRatio);
+  const pixelHeight = Math.round(height * pixelRatio);
+
+  if (canvas.width !== pixelWidth) canvas.width = pixelWidth;
+  if (canvas.height !== pixelHeight) canvas.height = pixelHeight;
+
+  ctx.setTransform(canvas.width / width, 0, 0, canvas.height / height, 0, 0);
+  return { width, height };
 }
 
 export function TabernicleGame({ lang, initialLevel = 0 }: TabernicleGameProps) {
@@ -78,6 +102,7 @@ export function TabernicleGame({ lang, initialLevel = 0 }: TabernicleGameProps) 
   const playerDeathTransitionRef = useRef<PlayerDeathTransition | null>(null);
   const timeoutMeteorTransitionRef = useRef<TimeoutMeteorTransition | null>(null);
   const victoryTransitionRef = useRef<VictoryTransition | null>(null);
+  const helpTileDwellRef = useRef<HelpTileDwell>({ key: null, elapsedSeconds: 0 });
 
   // Modals
   const [helpOpen, setHelpOpen] = useState(false);
@@ -105,6 +130,7 @@ export function TabernicleGame({ lang, initialLevel = 0 }: TabernicleGameProps) 
     lavaTexture: null,
     petrifiedRock: null,
     petrifiedRunner: null,
+    meteor: null,
   });
 
   // Update max level in localStorage
@@ -317,10 +343,11 @@ export function TabernicleGame({ lang, initialLevel = 0 }: TabernicleGameProps) 
       if (canvas) {
         const ctx = canvas.getContext("2d");
         if (ctx) {
+          const displaySize = prepareCanvasForDisplay(canvas, ctx);
           const current = gameStateRef.current;
           const introActive = levelIntroElapsedRef.current < LEVEL_INTRO_DURATION_SECONDS;
           let victoryFlightProgress = 0;
-          let timeoutMeteorProgress: number | undefined;
+          let timeoutMeteor: TimeoutMeteorTransition | undefined;
 
           // Step physics and state
           if (current.status === "paused") {
@@ -345,13 +372,15 @@ export function TabernicleGame({ lang, initialLevel = 0 }: TabernicleGameProps) 
             const deathTransition = playerDeathTransitionRef.current;
             const meteorTransition = timeoutMeteorTransitionRef.current;
             const meteorRemaining = meteorTransition
-              ? TIMEOUT_METEOR_DURATION_SECONDS - meteorTransition.elapsedSeconds
+              ? meteorTransition.fallDurationSeconds +
+                METEOR_EXPLOSION_DURATION_SECONDS -
+                meteorTransition.elapsedSeconds
               : 0;
-            const frameDt = deathTransition
-              ? Math.min(dt, deathTransition.remainingSeconds)
-              : meteorTransition
-                ? Math.min(dt, meteorRemaining)
-                : dt;
+            const frameDt = Math.min(
+              dt,
+              deathTransition?.remainingSeconds ?? dt,
+              meteorTransition ? meteorRemaining : dt,
+            );
             if (deathTransition || meteorTransition) {
               inputRef.current.firePressed = false;
               inputRef.current.clubPressed = false;
@@ -383,6 +412,18 @@ export function TabernicleGame({ lang, initialLevel = 0 }: TabernicleGameProps) 
 
             if (next !== current) {
               if (deathTransition) {
+                if (meteorTransition) {
+                  meteorTransition.elapsedSeconds += frameDt;
+                  const meteorDuration =
+                    meteorTransition.fallDurationSeconds + METEOR_EXPLOSION_DURATION_SECONDS;
+                  timeoutMeteor = {
+                    ...meteorTransition,
+                    elapsedSeconds: Math.min(meteorDuration, meteorTransition.elapsedSeconds),
+                  };
+                  if (meteorTransition.elapsedSeconds >= meteorDuration) {
+                    timeoutMeteorTransitionRef.current = null;
+                  }
+                }
                 deathTransition.remainingSeconds -= frameDt;
                 next.status = "playing";
                 next.player.moving = false;
@@ -417,20 +458,23 @@ export function TabernicleGame({ lang, initialLevel = 0 }: TabernicleGameProps) 
                 meteorTransition.elapsedSeconds += frameDt;
                 next.status = "playing";
                 next.player.moving = false;
-                timeoutMeteorProgress = Math.min(
-                  1,
-                  meteorTransition.elapsedSeconds / TIMEOUT_METEOR_DURATION_SECONDS,
-                );
-                if (meteorTransition.elapsedSeconds >= TIMEOUT_METEOR_DURATION_SECONDS) {
-                  timeoutMeteorTransitionRef.current = null;
+                const meteorDuration =
+                  meteorTransition.fallDurationSeconds + METEOR_EXPLOSION_DURATION_SECONDS;
+                timeoutMeteor = {
+                  ...meteorTransition,
+                  elapsedSeconds: Math.min(meteorDuration, meteorTransition.elapsedSeconds),
+                };
+                if (meteorTransition.elapsedSeconds >= meteorTransition.fallDurationSeconds) {
                   next.player.action = "hit";
                   next.player.actionTimer = PLAYER_DEATH_ANIMATION_DURATION_SECONDS;
                   next.player.invincibleTimer = 3.1;
-                  timeoutMeteorProgress = undefined;
                   playerDeathTransitionRef.current = {
                     remainingSeconds: PLAYER_DEATH_SCENE_DURATION_SECONDS,
                     finishAsGameOver: true,
                   };
+                }
+                if (meteorTransition.elapsedSeconds >= meteorDuration) {
+                  timeoutMeteorTransitionRef.current = null;
                 }
                 gameStateRef.current = next;
                 setGameState(next);
@@ -440,7 +484,18 @@ export function TabernicleGame({ lang, initialLevel = 0 }: TabernicleGameProps) 
               ) {
                 next.status = "playing";
                 next.player.moving = false;
-                timeoutMeteorTransitionRef.current = { elapsedSeconds: 0 };
+                const cellW = displaySize.width / (next.grid[0]?.length ?? 1);
+                const cellH = displaySize.height / (next.grid.length || 1);
+                const path = getMeteorPath(
+                  (next.player.x + 0.5) * cellW,
+                  (next.player.y + 0.5) * cellH,
+                  displaySize.width,
+                  displaySize.height,
+                );
+                timeoutMeteorTransitionRef.current = {
+                  elapsedSeconds: 0,
+                  fallDurationSeconds: getMeteorFallDurationSeconds(path),
+                };
                 levelMusicStartedRef.current = false;
                 stopMusic();
                 gameStateRef.current = next;
@@ -554,20 +609,38 @@ export function TabernicleGame({ lang, initialLevel = 0 }: TabernicleGameProps) 
           const screenDarkness =
             DAMAGE_DARKNESS_MAX_OPACITY *
             (damageDarknessRemainingRef.current / DAMAGE_DARKNESS_DURATION_SECONDS);
+          const currentState = gameStateRef.current;
+          const remainedOnTile =
+            current.player.tileX === currentState.player.tileX &&
+            current.player.tileY === currentState.player.tileY;
+          const helpText = advanceHelpTileDisplay(
+            currentState,
+            activeLevelsRef.current,
+            helpTileDwellRef.current,
+            dt,
+            !introActive &&
+              current.status === "playing" &&
+              currentState.status === "playing" &&
+              remainedOnTile &&
+              !current.player.moving &&
+              !currentState.player.moving,
+            lang,
+          );
 
           // Render frame
           renderGame(
             ctx,
             gameStateRef.current,
             imagesRef.current,
-            canvas.width,
-            canvas.height,
+            displaySize.width,
+            displaySize.height,
             now,
             {
               playerIntroProgress: introProgress,
               screenDarkness,
               victoryFlightProgress,
-              timeoutMeteorProgress,
+              timeoutMeteor,
+              helpText,
               paused: gameStateRef.current.status === "paused",
               pauseTitle: lang === "en" ? "PAUSED" : lang === "eus" ? "PAUSATUTA" : "PAUSA",
               pausePrompt:
@@ -628,8 +701,6 @@ export function TabernicleGame({ lang, initialLevel = 0 }: TabernicleGameProps) 
     inputRef.current.clubPressed = true;
   };
 
-  const levelHint = activeLevels[gameState.levelIndex]?.hint;
-  const levelHintText = levelHint?.[lang === "eus" ? "eu" : lang];
   const boardColumns = gameState.grid[0]?.length ?? 21;
   const boardRows = gameState.grid.length || 14;
 
@@ -669,13 +740,6 @@ export function TabernicleGame({ lang, initialLevel = 0 }: TabernicleGameProps) 
           className="block h-auto w-full object-contain"
         />
       </div>
-
-      {/* Level hint outside the canvas */}
-      {levelHintText && (
-        <p className="w-full rounded-lg border border-amber-500/30 bg-stone-950/80 px-4 py-2 text-center text-sm font-medium text-amber-200/90">
-          💡 {levelHintText}
-        </p>
-      )}
 
       {/* On-screen Controls for Mobile */}
       <TouchControls

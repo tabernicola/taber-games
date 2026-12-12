@@ -247,5 +247,15 @@ function TerrainIcon({ char, className }: { char: string; className: string }) {
       </svg>
     );
   }
+  if (char === "?") {
+    return (
+      <span
+        aria-hidden="true"
+        className={`flex items-center justify-center font-bold text-amber-100 ${className}`}
+      >
+        ?
+      </span>
+    );
+  }
   return <span aria-hidden="true" className={className} />;
 }

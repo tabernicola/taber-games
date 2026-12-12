@@ -184,6 +184,15 @@ export function renderGridBase(
       } else if (cell === "rough") {
         ctx.fillStyle = style.rough.base;
         ctx.fillRect(x, y, cellW, cellH);
+      } else if (cell === "help") {
+        renderFloorCell(ctx, x, y, cellW, cellH, c, r, style.floor, style.floorBorder);
+        ctx.save();
+        ctx.fillStyle = "#ffe681";
+        ctx.font = `bold ${Math.min(cellW, cellH) * 0.62}px sans-serif`;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText("?", x + cellW / 2, y + cellH / 2);
+        ctx.restore();
       } else {
         renderFloorCell(ctx, x, y, cellW, cellH, c, r, style.floor, style.floorBorder);
       }

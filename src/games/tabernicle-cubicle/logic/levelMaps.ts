@@ -1,6 +1,6 @@
 import type { LevelDef } from "./types";
 
-const TERRAIN_CHARS = new Set(["#", ".", "~", "S"]);
+const TERRAIN_CHARS = new Set(["#", ".", "~", "S", "?"]);
 const ELEMENT_CHARS = new Set([
   ".",
   "V",

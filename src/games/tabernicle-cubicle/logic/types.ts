@@ -21,7 +21,25 @@ export const HAMMER_MARKER_ROTATIONS: Record<string, number> = {
 
 export const HAMMER_MARKERS = ["H", "I", "J", "K"] as const;
 
-export type CellType = "empty" | "wall" | "lava" | "volcano" | "spring" | "hammer" | "rough";
+export type CellType =
+  | "empty"
+  | "wall"
+  | "lava"
+  | "volcano"
+  | "spring"
+  | "hammer"
+  | "rough"
+  | "help";
+
+export interface HelpTile {
+  x: number;
+  y: number;
+  text: {
+    es: string;
+    en: string;
+    eu: string;
+  };
+}
 
 export interface DinoEgg {
   id: string;
@@ -191,6 +209,7 @@ export interface LevelDef {
   terrainMap?: string[];
   elementsMap?: string[];
   elementDirections?: string[];
+  helpTiles?: HelpTile[];
   columns?: number;
   rows?: number;
   /** Legacy shared enemy cap, used when per-kind caps are absent. */

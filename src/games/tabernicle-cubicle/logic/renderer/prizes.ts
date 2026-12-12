@@ -9,7 +9,6 @@ export function renderPrizes(
   state: GameState,
   cellW: number,
   cellH: number,
-  t: number,
 ): void {
   for (const prize of state.prizes) {
     if (prize.collected) continue;
@@ -17,16 +16,17 @@ export function renderPrizes(
     if (!definition) continue;
 
     ctx.save();
+    ctx.fillStyle = '#000000';
+    ctx.globalAlpha = 1;
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.font = `${Math.min(cellW, cellH) * 0.72}px sans-serif`;
-    ctx.shadowColor = "rgba(0, 0, 0, 0.7)";
-    ctx.shadowBlur = Math.min(cellW, cellH) * 0.12;
-    ctx.fillText(
-      definition.emoji,
-      (prize.x + 0.5) * cellW,
-      (prize.y + 0.48 + Math.sin(t * 3 + prize.x) * 0.025) * cellH,
-    );
+    ctx.font = `${Math.min(cellW, cellH) * 0.75}px sans-serif`;
+    ctx.filter = "none";
+    ctx.shadowColor = "transparent";
+    ctx.shadowBlur = 0;
+    ctx.shadowOffsetX = 0;
+    ctx.shadowOffsetY = 0;
+    ctx.fillText(definition.emoji, (prize.x + 0.5) * cellW, (prize.y + 0.5) * cellH);
     ctx.restore();
   }
 }

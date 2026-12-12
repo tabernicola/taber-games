@@ -21,8 +21,6 @@ export function PlayPage() {
       <main className="mx-auto max-w-5xl px-3 pb-16 pt-4 sm:px-4">
         {/* Game Canvas Container */}
         <TabernicleGame lang={slug} initialLevel={requestedStage} />
-
-        <GameFooter basedOn="Tabernicle Cubicle: inspirado en Kickle Cubicle (Irem, 1988) con mecánica invertida de fuego y lava." />
       </main>
     </div>
   );

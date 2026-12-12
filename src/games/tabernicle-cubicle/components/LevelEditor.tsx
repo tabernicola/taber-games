@@ -14,6 +14,7 @@ import {
   MAX_GRID_ROWS,
   MIN_GRID_COLS,
   MIN_GRID_ROWS,
+  type HelpTile,
   type LevelDef,
 } from "../logic/types";
 import {
@@ -54,8 +55,40 @@ function cloneLevel(lvl: LevelDef): LevelDef {
     terrainMap,
     elementsMap,
     elementDirections,
+    helpTiles: syncHelpTiles(terrainMap, lvl.helpTiles ?? [], columns, rows),
     map: composeLegacyMap(terrainMap, elementsMap),
   };
+}
+
+/** Keeps one localized text definition for every help-floor cell on the map. */
+function syncHelpTiles(
+  terrainMap: string[],
+  helpTiles: HelpTile[],
+  columns: number,
+  rows: number,
+): HelpTile[] {
+  const existing = new Map(helpTiles.map((tile) => [`${tile.x},${tile.y}`, tile]));
+  const synchronized: HelpTile[] = [];
+  for (let y = 0; y < rows; y++) {
+    for (let x = 0; x < columns; x++) {
+      if (terrainMap[y]?.[x] !== "?") continue;
+      synchronized.push(existing.get(`${x},${y}`) ?? { x, y, text: { es: "", en: "", eu: "" } });
+    }
+  }
+  return synchronized;
+}
+
+/** Replaces one localized message while preserving the other languages. */
+function updateHelpTileText(
+  helpTiles: HelpTile[],
+  x: number,
+  y: number,
+  lang: "es" | "en" | "eu",
+  text: string,
+): HelpTile[] {
+  return helpTiles.map((tile) =>
+    tile.x === x && tile.y === y ? { ...tile, text: { ...tile.text, [lang]: text } } : tile,
+  );
 }
 
 /**
@@ -148,6 +181,7 @@ export function LevelEditor({ lang }: LevelEditorProps) {
         terrainMap,
         elementsMap,
         elementDirections,
+        helpTiles: syncHelpTiles(terrainMap, current.helpTiles ?? [], columns, rows),
         map: composeLegacyMap(terrainMap, elementsMap),
       };
     });
@@ -317,6 +351,12 @@ export function LevelEditor({ lang }: LevelEditorProps) {
             setDraft((prev) => ({
               ...prev,
               terrainMap,
+              helpTiles: syncHelpTiles(
+                terrainMap,
+                prev.helpTiles ?? [],
+                prev.columns ?? GRID_COLS,
+                prev.rows ?? GRID_ROWS,
+              ),
               map: composeLegacyMap(terrainMap, prev.elementsMap ?? []),
             }))
           }
@@ -331,6 +371,59 @@ export function LevelEditor({ lang }: LevelEditorProps) {
             setDraft((prev) => ({ ...prev, elementDirections }))
           }
         />
+
+        <section className="space-y-3 rounded-xl border border-border bg-card p-4">
+          <div>
+            <h3 className="text-sm font-semibold text-foreground">
+              Textos de las casillas de ayuda
+            </h3>
+            <p className="text-xs text-muted-foreground">
+              El jugador verá el mensaje al situarse sobre cada casilla marcada con ?.
+            </p>
+          </div>
+          {(draft.helpTiles ?? []).length === 0 ? (
+            <p className="text-xs text-muted-foreground">
+              Coloca primero una casilla de ayuda en la capa Terreno.
+            </p>
+          ) : (
+            <div className="grid gap-4 lg:grid-cols-2">
+              {(draft.helpTiles ?? []).map((tile) => (
+                <fieldset
+                  key={`${tile.x},${tile.y}`}
+                  className="grid gap-3 rounded-lg border border-border p-3 sm:grid-cols-3"
+                >
+                  <legend className="px-1 text-xs font-semibold text-amber-200">
+                    Fila {tile.y + 1}, columna {tile.x + 1}
+                  </legend>
+                  {(["es", "en", "eu"] as const).map((code) => (
+                    <label key={code} className="space-y-1 text-xs">
+                      <span className="font-semibold uppercase text-muted-foreground">
+                        Ayuda ({code})
+                      </span>
+                      <textarea
+                        rows={3}
+                        value={tile.text[code]}
+                        onChange={(event) =>
+                          setDraft((current) => ({
+                            ...current,
+                            helpTiles: updateHelpTileText(
+                              current.helpTiles ?? [],
+                              tile.x,
+                              tile.y,
+                              code,
+                              event.target.value,
+                            ),
+                          }))
+                        }
+                        className="w-full rounded-md border border-input bg-background px-2.5 py-1.5 text-xs"
+                      />
+                    </label>
+                  ))}
+                </fieldset>
+              ))}
+            </div>
+          )}
+        </section>
 
         <div className="grid gap-4 rounded-xl border border-border bg-card p-4 sm:grid-cols-3">
           <label className="space-y-1 text-xs">

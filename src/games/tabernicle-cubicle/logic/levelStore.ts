@@ -18,7 +18,7 @@ import { isTabernicleVisualStyleId, TABERNICLE_VISUAL_STYLES } from "./visualSty
 import { composeLegacyMap, getLevelElementsMap, getLevelTerrainMap } from "./levelMaps";
 import { getDirectionFromMarker } from "./elementDirections";
 
-export const ALLOWED_TERRAIN_CHARS = new Set(["#", ".", "~", "S"]);
+export const ALLOWED_TERRAIN_CHARS = new Set(["#", ".", "~", "S", "?"]);
 export const ALLOWED_ELEMENT_CHARS = new Set([
   ".",
   "V",
@@ -81,6 +81,7 @@ export const ALLOWED_MAP_CHARS = new Set([
   "J",
   "K",
   "S",
+  "?",
   "O",
   "a",
   "b",
@@ -142,6 +143,7 @@ export function validateLevelDef(def: LevelDef): string[] {
   const terrainMap = getLevelTerrainMap(def, columns, rows);
   const elementsMap = getLevelElementsMap(def, columns, rows);
   const elementDirections = def.elementDirections ?? [];
+  validateHelpTiles(def, terrainMap, columns, rows, errors);
   if (!def.terrainMap && !def.elementsMap) {
     def.map.forEach((row, r) =>
       [...row].forEach((char, c) => {
@@ -259,6 +261,51 @@ export function validateLevelDef(def: LevelDef): string[] {
     errors.push("Debe haber al menos 1 anillo dorado (E).");
   }
   return errors;
+}
+
+/**
+ * Validates per-cell help text coordinates and requires a Spanish fallback.
+ */
+function validateHelpTiles(
+  def: LevelDef,
+  terrainMap: string[],
+  columns: number,
+  rows: number,
+  errors: string[],
+): void {
+  const seen = new Set<string>();
+  for (const tile of def.helpTiles ?? []) {
+    const key = `${tile.x},${tile.y}`;
+    if (
+      !Number.isInteger(tile.x) ||
+      !Number.isInteger(tile.y) ||
+      tile.x < 0 ||
+      tile.x >= columns ||
+      tile.y < 0 ||
+      tile.y >= rows
+    ) {
+      errors.push(`La casilla de ayuda (${tile.x + 1}, ${tile.y + 1}) está fuera del tablero.`);
+      continue;
+    }
+    if (seen.has(key)) {
+      errors.push(`Hay más de un texto de ayuda en (${tile.y + 1}, ${tile.x + 1}).`);
+      continue;
+    }
+    seen.add(key);
+    if (terrainMap[tile.y]?.[tile.x] !== "?") {
+      errors.push(`El texto de ayuda en (${tile.y + 1}, ${tile.x + 1}) no tiene su casilla.`);
+    }
+    if (!tile.text.es.trim()) {
+      errors.push(`El texto de ayuda en (${tile.y + 1}, ${tile.x + 1}) requiere texto en español.`);
+    }
+  }
+  for (let y = 0; y < rows; y++) {
+    for (let x = 0; x < columns; x++) {
+      if (terrainMap[y]?.[x] === "?" && !seen.has(`${x},${y}`)) {
+        errors.push(`La casilla de ayuda en (${y + 1}, ${x + 1}) necesita un texto.`);
+      }
+    }
+  }
 }
 
 /**

@@ -24,6 +24,7 @@ const TERRAIN_TOOLS: TileTool[] = [
   { char: ".", label: "Suelo", cellClass: "bg-amber-950/40 text-stone-500" },
   { char: "~", label: "Lava", cellClass: "bg-orange-600/80 text-yellow-100" },
   { char: "S", label: "Suelo rocoso", cellClass: "bg-stone-600 text-stone-200" },
+  { char: "?", label: "Suelo de ayuda", cellClass: "bg-amber-800 text-amber-100" },
 ];
 const ELEMENT_TOOLS: TileTool[] = [
   {

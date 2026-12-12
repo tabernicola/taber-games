@@ -13,6 +13,7 @@ export function renderMounds(
     const mx = mound.x * cellW;
     const my = mound.y * cellH;
 
+    ctx.fillStyle = '#000000';
     ctx.font = `bold ${Math.max(24, cellW * 0.8)}px sans-serif`;
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";

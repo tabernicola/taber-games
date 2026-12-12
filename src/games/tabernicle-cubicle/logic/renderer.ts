@@ -14,6 +14,7 @@ import { renderCreatures } from "./renderer/creatures";
 import { renderFlames } from "./renderer/flames";
 import { renderMeteor } from "./renderer/meteor";
 import { renderPlayer } from "./renderer/player";
+import { renderHelpBubble } from "./renderer/help-bubble";
 
 export const SPRITE_COLS = 8;
 export const SPRITE_ROWS = 4;
@@ -29,13 +30,18 @@ export interface LoadedImages {
   lavaTexture: HTMLImageElement | null;
   petrifiedRock: HTMLImageElement | null;
   petrifiedRunner: HTMLImageElement | null;
+  meteor: HTMLImageElement | null;
 }
 
 export interface RenderEffects {
   playerIntroProgress?: number;
   screenDarkness?: number;
   victoryFlightProgress?: number;
-  timeoutMeteorProgress?: number;
+  timeoutMeteor?: {
+    elapsedSeconds: number;
+    fallDurationSeconds: number;
+  };
+  helpText?: string;
   paused?: boolean;
   pauseTitle?: string;
   pausePrompt?: string;
@@ -63,6 +69,7 @@ export function loadTaberImages(): LoadedImages {
       lavaTexture: null,
       petrifiedRock: null,
       petrifiedRunner: null,
+      meteor: null,
     };
   }
 
@@ -86,6 +93,8 @@ export function loadTaberImages(): LoadedImages {
   petrifiedRock.src = "/tabernicle-cubicle/sprites/petrified-rock.png";
   const petrifiedRunner = new Image();
   petrifiedRunner.src = "/tabernicle-cubicle/sprites/petrified-runner.png";
+  const meteor = new Image();
+  meteor.src = "/tabernicle-cubicle/sprites/meteor.png";
 
   return {
     spritesheet,
@@ -98,6 +107,7 @@ export function loadTaberImages(): LoadedImages {
     lavaTexture,
     petrifiedRock,
     petrifiedRunner,
+    meteor,
   };
 }
 
@@ -125,11 +135,11 @@ export function renderGame(
   renderVolcanoes(ctx, state, cellW, cellH, t);
   renderMounds(ctx, state, cellW, cellH);
   renderEggs(ctx, state, cellW, cellH, t);
-  renderPrizes(ctx, state, cellW, cellH, t);
   renderRoughGround(ctx, state, cellW, cellH);
   renderBlocks(ctx, state, cellW, cellH);
   renderSprings(ctx, state, cellW, cellH, images.springSpritesheet);
   renderHammers(ctx, state, cellW, cellH, images.hammerSprite);
+  renderPrizes(ctx, state, cellW, cellH);
   renderBlockBreakEffects(ctx, state, cellW, cellH);
   renderPetrifiedSmoke(ctx, state, cellW, cellH, images.petrifiedRock, images.petrifiedRunner);
   renderCreatures(
@@ -144,8 +154,19 @@ export function renderGame(
     images.petrifiedRock,
   );
   renderFlames(ctx, state, cellW, cellH);
-  if (effects.timeoutMeteorProgress !== undefined) {
-    renderMeteor(ctx, state.player.x, state.player.y, cellW, cellH, effects.timeoutMeteorProgress);
+  if (effects.timeoutMeteor) {
+    renderMeteor(
+      ctx,
+      images.meteor,
+      state.player.x,
+      state.player.y,
+      cellW,
+      cellH,
+      width,
+      height,
+      effects.timeoutMeteor.elapsedSeconds,
+      effects.timeoutMeteor.fallDurationSeconds,
+    );
   }
   renderPlayer(
     ctx,
@@ -157,6 +178,9 @@ export function renderGame(
     effects.playerIntroProgress,
     effects.victoryFlightProgress,
   );
+  if (effects.helpText) {
+    renderHelpBubble(ctx, state, effects.helpText, width, height, cellW, cellH);
+  }
   renderPrizeScoreEffects(ctx, state, cellW, cellH);
 
   if (effects.screenDarkness && effects.screenDarkness > 0) {

@@ -142,6 +142,27 @@ describe("validateLevelDef", () => {
     expect(validateLevelDef(lvl)).toEqual([]);
   });
 
+  it("accepts a help-floor cell with its own localized text", () => {
+    const lvl = cloneFirst();
+    lvl.map = lvl.map.map((row, index) => (index === 1 ? row.replace(".", "?") : row));
+    lvl.helpTiles = [
+      {
+        x: 1,
+        y: 1,
+        text: { es: "Empuja el bloque", en: "Push the block", eu: "Bultzatu blokea" },
+      },
+    ];
+
+    expect(validateLevelDef(lvl)).toEqual([]);
+  });
+
+  it("requires a message for each help-floor cell", () => {
+    const lvl = cloneFirst();
+    lvl.map = lvl.map.map((row, index) => (index === 1 ? row.replace(".", "?") : row));
+
+    expect(validateLevelDef(lvl).some((error) => error.includes("necesita un texto"))).toBe(true);
+  });
+
   it("accepts runner enemies and runner volcanoes in layered levels", () => {
     const lvl = cloneFirst();
     lvl.columns = 8;
