@@ -125,6 +125,7 @@ export function TabernicleGame({ lang, initialLevel = 0 }: TabernicleGameProps) 
     deathSpritesheet: null,
     enemySpritesheet: null,
     runnerSpritesheet: null,
+    bombSpritesheet: null,
     springSpritesheet: null,
     hammerSprite: null,
     lavaTexture: null,

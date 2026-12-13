@@ -40,6 +40,12 @@ const ELEMENT_TOOLS: TileTool[] = [
     rotatable: true,
   },
   {
+    char: "Z",
+    label: "Volcán de bombas",
+    cellClass: "bg-fuchsia-950 text-rose-200",
+    rotatable: true,
+  },
+  {
     char: "P",
     label: "Taber",
     cellClass: "bg-amber-500 text-stone-950",
@@ -57,6 +63,12 @@ const ELEMENT_TOOLS: TileTool[] = [
     char: "N",
     label: "Runner",
     cellClass: "bg-orange-700 text-orange-100",
+    rotatable: true,
+  },
+  {
+    char: "X",
+    label: "Bomba",
+    cellClass: "bg-rose-950 text-rose-200",
     rotatable: true,
   },
   {
@@ -128,9 +140,11 @@ const ELEMENT_TOOL_BY_CHAR = new Map(
 const ROTATABLE_CHARS = new Set([
   "V",
   "W",
+  "Z",
   "P",
   "C",
   "N",
+  "X",
   "U",
   "R",
   "L",
@@ -519,7 +533,7 @@ function getCellDirection(map: string[], directions: string[], x: number, y: num
   }
   const legacy = getLegacyElementDirection(marker);
   if (legacy) return legacy;
-  if (marker === "P" || marker === "V" || marker === "W") return "down";
+  if (marker === "P" || marker === "V" || marker === "W" || marker === "Z") return "down";
   return "up";
 }
 

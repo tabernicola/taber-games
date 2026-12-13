@@ -2336,4 +2336,115 @@ describe("Tabernicle Cubicle Engine", () => {
     expect(state.eggs[0].collected).toBe(true);
     expect(state.status).toBe("level_won");
   });
+
+  it("transitions a bomb from running to priming after 10 seconds and blasts 3 left, 3 right, 1 up, 1 down", () => {
+    let state = initLevel(0);
+    state.volcanoes = [];
+    state.player.tileX = 13; // exactly 3 tiles right of bomb at 10
+    state.player.tileY = 6; // 1 tile down from bomb at 5
+    state.player.x = 13;
+    state.player.y = 6;
+    state.creatures = [
+      {
+        id: "bomb-1",
+        kind: "bomb",
+        x: 10,
+        y: 5,
+        tileX: 10,
+        tileY: 5,
+        dir: "right",
+        moveCooldown: 99,
+        bombPhase: "running",
+        bombTimerSeconds: 9.95,
+        alive: true,
+      },
+      {
+        id: "victim-in",
+        kind: "ball",
+        x: 7, // 3 tiles left
+        y: 4, // 1 tile up
+        tileX: 7,
+        tileY: 4,
+        dir: "down",
+        moveCooldown: 99,
+        alive: true,
+      },
+      {
+        id: "survivor-out",
+        kind: "ball",
+        x: 14, // 4 tiles right (outside blast)
+        y: 5,
+        tileX: 14,
+        tileY: 5,
+        dir: "down",
+        moveCooldown: 99,
+        alive: true,
+      },
+    ];
+
+    // Cross 10s fuse -> priming
+    state = stepGame(state, 0.1, {
+      direction: null,
+      firePressed: false,
+      clubPressed: false,
+      directionChanged: false,
+    });
+    expect(state.creatures.find((c) => c.id === "bomb-1")?.bombPhase).toBe("priming");
+
+    // Advance past priming (0.8s) -> exploding & blast applied
+    state = stepGame(state, 0.85, {
+      direction: null,
+      firePressed: false,
+      clubPressed: false,
+      directionChanged: false,
+    });
+    const bomb = state.creatures.find((c) => c.id === "bomb-1");
+    expect(bomb?.bombPhase).toBe("exploding");
+    expect(state.player.lives).toBe(2);
+    expect(state.creatures.find((c) => c.id === "victim-in")).toBeUndefined();
+    expect(state.creatures.find((c) => c.id === "survivor-out")).toBeDefined();
+
+    // Advance past explosion (0.64s) -> bomb removed
+    state = stepGame(state, 0.7, {
+      direction: null,
+      firePressed: false,
+      clubPressed: false,
+      directionChanged: false,
+    });
+    expect(state.creatures.find((c) => c.id === "bomb-1")).toBeUndefined();
+  });
+
+  it("spawns bomb enemies from bomb volcanoes (Z) respecting maxBombs", () => {
+    const level = {
+      ...LEVELS[0]!,
+      columns: 7,
+      rows: 5,
+      map: ["#######", "#P...E#", "#..Z..#", "#.....#", "#######"],
+      terrainMap: ["#######", "#.....#", "#.....#", "#.....#", "#######"],
+      elementsMap: [
+        ".P...E.".padEnd(7, ".").replace(/^./, "."),
+        ".P...E.",
+        "...Z...",
+        ".......",
+        ".......",
+      ],
+      maxCreatures: 0,
+      maxBombs: 1,
+      volcanoCooldown: 1,
+    };
+    level.elementsMap = [".......", ".P...E.", "...Z...", ".......", "......."];
+    let state = initLevel(0, 3, 0, [level]);
+    expect(state.volcanoes[0]?.kind).toBe("bomb");
+    expect(state.volcanoes[0]?.maxCreatures).toBe(1);
+
+    state = stepGame(state, 1.05, {
+      direction: null,
+      firePressed: false,
+      clubPressed: false,
+      directionChanged: false,
+    });
+    const bombs = state.creatures.filter((c) => c.kind === "bomb");
+    expect(bombs).toHaveLength(1);
+    expect(bombs[0]?.bombPhase).toBe("running");
+  });
 });

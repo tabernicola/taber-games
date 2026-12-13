@@ -114,9 +114,11 @@ export interface PetrifiedSmokeEffect {
   kind?: "rock" | "runner";
 }
 
+export type CreatureKind = "ball" | "runner" | "bomb";
+
 export interface LavaCreature {
   id: string;
-  kind?: "ball" | "runner";
+  kind?: CreatureKind;
   pushedDirection?: Direction;
   springPauseSeconds?: number;
   springBounceId?: string;
@@ -131,13 +133,16 @@ export interface LavaCreature {
   targetPivotX?: number;
   targetPivotY?: number;
   turnsBesidePivot?: number;
+  bombPhase?: "running" | "priming" | "exploding";
+  bombTimerSeconds?: number;
+  bombBlastApplied?: boolean;
   alive: boolean;
 }
 
 export interface VolcanoSpawner {
   x: number;
   y: number;
-  kind?: "ball" | "runner";
+  kind?: CreatureKind;
   direction?: Direction;
   cooldown: number;
   timer: number;
@@ -216,6 +221,7 @@ export interface LevelDef {
   maxCreatures: number;
   maxBalls?: number;
   maxRunners?: number;
+  maxBombs?: number;
   volcanoCooldown: number;
   timeLimitSeconds?: number;
   visualStyleId?: TabernicleVisualStyleId;

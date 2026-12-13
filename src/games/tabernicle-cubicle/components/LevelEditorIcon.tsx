@@ -52,6 +52,9 @@ function getActorSpriteFrame(char: string, direction: Direction): SpriteFrame | 
       SPRITE_DIRECTION_ROW[direction],
     );
   }
+  if (char === "X") {
+    return createSpriteFrame(`${SPRITE_ROOT}enemy3.png`, 8, 6, SPRITE_DIRECTION_ROW[direction]);
+  }
 }
 
 /**
@@ -142,13 +145,20 @@ function RingIcon({ className }: { className?: string }) {
 /**
  * Draws the same cone, crater and smoke used by the volcano renderer.
  */
-function VolcanoIcon({ runner, className }: { runner: boolean; className?: string }) {
-  const base = runner ? "#172c43" : "#382015";
-  const outline = runner ? "#081522" : "#1b0d07";
-  const glow = runner ? "#27dcff" : "#ff7800";
+function VolcanoIcon({
+  kind,
+  className,
+}: {
+  kind: "ball" | "runner" | "bomb";
+  className?: string;
+}) {
+  const base = kind === "runner" ? "#172c43" : kind === "bomb" ? "#2a1828" : "#382015";
+  const outline = kind === "runner" ? "#081522" : kind === "bomb" ? "#140814" : "#1b0d07";
+  const glow = kind === "runner" ? "#27dcff" : kind === "bomb" ? "#ff2a6d" : "#ff7800";
+  const smoke = kind === "runner" ? "#64bef5" : kind === "bomb" ? "#ff5a8c" : "#b4a098";
   return (
     <svg aria-hidden="true" className={className} viewBox="0 0 64 64">
-      <circle cx="32" cy="11" r="8" fill={runner ? "#64bef5" : "#b4a098"} opacity=".5" />
+      <circle cx="32" cy="11" r="8" fill={smoke} opacity=".5" />
       <path d="M7 59 22 17h20l15 42Z" fill={base} stroke={outline} strokeWidth="4" />
       <ellipse cx="32" cy="17" rx="12" ry="6" fill={glow} />
     </svg>
@@ -205,8 +215,13 @@ export function LevelEditorIcon({
   }
   if (char === "B") return <BlockIcon className={className} />;
   if (char === "E") return <RingIcon className={className} />;
-  if (char === "V" || char === "W") {
-    return <VolcanoIcon runner={char === "W"} className={className} />;
+  if (char === "V" || char === "W" || char === "Z") {
+    return (
+      <VolcanoIcon
+        kind={char === "W" ? "runner" : char === "Z" ? "bomb" : "ball"}
+        className={className}
+      />
+    );
   }
   if (char === "O") return <MoundIcon className={className} />;
   const prize = getPrizeDefinition(char);

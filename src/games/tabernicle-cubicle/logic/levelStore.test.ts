@@ -281,7 +281,18 @@ describe("validateLevelDef", () => {
     expect(draft.elementDirections?.[1]?.[1]).toBe("^");
     expect(draft.maxBalls).toBe(0);
     expect(draft.maxRunners).toBe(0);
+    expect(draft.maxBombs).toBe(0);
     expect(validateLevelDef(draft)).toEqual([]);
+  });
+
+  it("accepts bomb enemies (X) and bomb volcanoes (Z) in layered levels", () => {
+    const lvl = createTabernicleLevelDraft(99);
+    lvl.maxBombs = 2;
+    const row2 = lvl.elementsMap![2]!.split("");
+    row2[3] = "Z";
+    row2[6] = "X";
+    lvl.elementsMap![2] = row2.join("");
+    expect(validateLevelDef(lvl)).toEqual([]);
   });
 
   it("provides five palettes and uses the classic colors for legacy levels", () => {

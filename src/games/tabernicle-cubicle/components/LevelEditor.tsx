@@ -453,6 +453,19 @@ export function LevelEditor({ lang }: LevelEditorProps) {
             />
           </label>
           <label className="space-y-1 text-xs">
+            <span className="font-semibold text-muted-foreground">Máx. bombas</span>
+            <input
+              type="number"
+              min={0}
+              max={20}
+              value={draft.maxBombs ?? draft.maxCreatures}
+              onChange={(e) =>
+                setDraft((p) => ({ ...p, maxBombs: Math.max(0, Number(e.target.value) || 0) }))
+              }
+              className="w-full rounded-md border border-input bg-background px-2.5 py-1.5 text-sm"
+            />
+          </label>
+          <label className="space-y-1 text-xs">
             <span className="font-semibold text-muted-foreground">Cooldown volcán (s)</span>
             <input
               type="number"

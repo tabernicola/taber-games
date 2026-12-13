@@ -25,6 +25,7 @@ export interface LoadedImages {
   deathSpritesheet: HTMLImageElement | null;
   enemySpritesheet: HTMLImageElement | null;
   runnerSpritesheet: HTMLImageElement | null;
+  bombSpritesheet: HTMLImageElement | null;
   springSpritesheet: HTMLImageElement | null;
   hammerSprite: HTMLImageElement | null;
   lavaTexture: HTMLImageElement | null;
@@ -64,6 +65,7 @@ export function loadTaberImages(): LoadedImages {
       deathSpritesheet: null,
       enemySpritesheet: null,
       runnerSpritesheet: null,
+      bombSpritesheet: null,
       springSpritesheet: null,
       hammerSprite: null,
       lavaTexture: null,
@@ -83,6 +85,8 @@ export function loadTaberImages(): LoadedImages {
   enemySpritesheet.src = "/tabernicle-cubicle/sprites/enemy1-128x128.png";
   const runnerSpritesheet = new Image();
   runnerSpritesheet.src = "/tabernicle-cubicle/sprites/enemy2-128x128.png";
+  const bombSpritesheet = new Image();
+  bombSpritesheet.src = "/tabernicle-cubicle/sprites/enemy3.png";
   const springSpritesheet = new Image();
   springSpritesheet.src = "/tabernicle-cubicle/sprites/spring.png";
   const hammerSprite = new Image();
@@ -102,6 +106,7 @@ export function loadTaberImages(): LoadedImages {
     deathSpritesheet,
     enemySpritesheet,
     runnerSpritesheet,
+    bombSpritesheet,
     springSpritesheet,
     hammerSprite,
     lavaTexture,
@@ -150,6 +155,7 @@ export function renderGame(
     t,
     images.enemySpritesheet,
     images.runnerSpritesheet,
+    images.bombSpritesheet,
     images.petrifiedRunner,
     images.petrifiedRock,
   );

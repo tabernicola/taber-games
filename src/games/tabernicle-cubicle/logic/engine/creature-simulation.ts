@@ -1,4 +1,4 @@
-import type { Direction, GameState } from "../types";
+import type { CreatureKind, Direction, GameState } from "../types";
 import { getDirDelta } from "./dir";
 import { isWalkableForCreature } from "./collision";
 import {
@@ -12,6 +12,14 @@ import {
 import { displaceEggAt } from "./egg-displacement";
 import { startHammerSwing } from "./block-simulation";
 import {
+  BOMB_BLAST_DOWN,
+  BOMB_BLAST_LEFT,
+  BOMB_BLAST_RIGHT,
+  BOMB_BLAST_UP,
+  BOMB_EXPLOSION_DURATION_SECONDS,
+  BOMB_FUSE_DURATION_SECONDS,
+  BOMB_MOVE_INTERVAL_SECONDS,
+  BOMB_PRE_EXPLOSION_DURATION_SECONDS,
   CREATURE_MOVE_INTERVAL_SECONDS,
   PLAYER_DEATH_ANIMATION_DURATION_SECONDS,
   RUNNER_FREEZE_DURATION_SECONDS,
@@ -97,6 +105,7 @@ function calcineTouchedCreature(state: GameState, x: number, y: number): boolean
   for (let index = state.creatures.length - 1; index >= 0; index--) {
     const creature = state.creatures[index];
     if (!creature.alive || Math.hypot(x - creature.x, y - creature.y) >= 0.65) continue;
+    if (creature.kind === "bomb") return false;
     if (creature.kind === "runner") {
       if ((creature.frozenSecondsRemaining ?? 0) > 0) {
         state.creatures.splice(index, 1);
@@ -482,9 +491,10 @@ export function updateVolcanoes(
   gridCols: number,
   gridRows: number,
 ): void {
-  const activeCounts = {
+  const activeCounts: Record<CreatureKind, number> = {
     ball: countActiveCreatures(state, "ball"),
     runner: countActiveCreatures(state, "runner"),
+    bomb: countActiveCreatures(state, "bomb"),
   };
   for (const volcano of state.volcanoes) {
     volcano.timer -= dt;
@@ -497,7 +507,7 @@ export function updateVolcanoes(
 }
 
 /** Counts living creatures of one type, including frozen ones. */
-function countActiveCreatures(state: GameState, kind: "ball" | "runner"): number {
+function countActiveCreatures(state: GameState, kind: CreatureKind): number {
   return state.creatures.filter((creature) => creature.alive && (creature.kind ?? "ball") === kind)
     .length;
 }
@@ -561,7 +571,7 @@ function addVolcanoCreature(
   x: number,
   y: number,
   direction: Direction,
-  kind: "ball" | "runner",
+  kind: CreatureKind,
   honorInitialDirection: boolean,
 ): void {
   state.creatures.push({
@@ -572,8 +582,15 @@ function addVolcanoCreature(
     tileX: x,
     tileY: y,
     dir: direction,
-    moveCooldown: kind === "runner" ? RUNNER_MOVE_INTERVAL_SECONDS : CREATURE_MOVE_INTERVAL_SECONDS,
+    moveCooldown:
+      kind === "runner"
+        ? RUNNER_MOVE_INTERVAL_SECONDS
+        : kind === "bomb"
+          ? BOMB_MOVE_INTERVAL_SECONDS
+          : CREATURE_MOVE_INTERVAL_SECONDS,
     movesSinceRetarget: honorInitialDirection ? 0 : undefined,
+    bombPhase: kind === "bomb" ? "running" : undefined,
+    bombTimerSeconds: kind === "bomb" ? 0 : undefined,
     alive: true,
   });
   playCreatureSpawn();
@@ -586,12 +603,143 @@ export function updateCreatures(
   gridCols: number,
   gridRows: number,
 ): void {
-  for (const creature of state.creatures) {
-    if (!creature.alive) continue;
+  for (let index = state.creatures.length - 1; index >= 0; index--) {
+    const creature = state.creatures[index];
+    if (!creature || !creature.alive) continue;
+    if (creature.kind === "bomb") {
+      updateBombCreature(state, creature, index, dt);
+      continue;
+    }
     if (creature.kind !== "runner" && (creature.frozenSecondsRemaining ?? 0) > 0) continue;
     if (advanceFrozenTimer(creature, dt)) continue;
     advanceCreature(state, creature, dt);
     hurtPlayerOnContact(state, creature);
+  }
+}
+
+/** Advances a bomb enemy through erratic running, pre-explosion priming, and explosion blast. */
+function updateBombCreature(state: GameState, creature: Creature, index: number, dt: number): void {
+  const phase = creature.bombPhase ?? "running";
+  creature.bombPhase = phase;
+  creature.bombTimerSeconds = (creature.bombTimerSeconds ?? 0) + dt;
+
+  if (phase === "running") {
+    advanceBombMovement(state, creature, dt);
+    hurtPlayerOnContact(state, creature);
+    if (creature.bombTimerSeconds >= BOMB_FUSE_DURATION_SECONDS) {
+      creature.tileX = Math.round(creature.x);
+      creature.tileY = Math.round(creature.y);
+      creature.x = creature.tileX;
+      creature.y = creature.tileY;
+      creature.bombPhase = "priming";
+      creature.bombTimerSeconds = 0;
+    }
+    return;
+  }
+
+  if (phase === "priming") {
+    hurtPlayerOnContact(state, creature);
+    if (creature.bombTimerSeconds >= BOMB_PRE_EXPLOSION_DURATION_SECONDS) {
+      creature.bombPhase = "exploding";
+      creature.bombTimerSeconds = 0;
+      applyBombExplosion(state, creature);
+    }
+    return;
+  }
+
+  if (creature.bombTimerSeconds >= BOMB_EXPLOSION_DURATION_SECONDS) {
+    state.creatures.splice(index, 1);
+  }
+}
+
+/** Moves a bomb erratically side-to-side without chasing the player or mounds. */
+function advanceBombMovement(state: GameState, creature: Creature, dt: number): void {
+  creature.moveCooldown -= dt;
+  if (creature.moveCooldown <= 0) {
+    creature.moveCooldown = BOMB_MOVE_INTERVAL_SECONDS;
+    attemptErraticBombStep(state, creature);
+  }
+  moveCreatureTowardTile(creature, dt, BOMB_MOVE_INTERVAL_SECONDS);
+}
+
+/** Picks a random walkable tile direction to create erratic darting movement. */
+function attemptErraticBombStep(state: GameState, creature: Creature): void {
+  const walkableDirs = (["left", "right", "up", "down"] as Direction[]).filter((dir) => {
+    const { dx, dy } = getDirDelta(dir);
+    return canBombEnterTile(state, creature, creature.tileX + dx, creature.tileY + dy);
+  });
+  if (walkableDirs.length === 0) return;
+
+  const canKeepDir = walkableDirs.includes(creature.dir);
+  const chosenDir =
+    canKeepDir && Math.random() > 0.45
+      ? creature.dir
+      : walkableDirs[Math.floor(Math.random() * walkableDirs.length)]!;
+
+  const { dx, dy } = getDirDelta(chosenDir);
+  const prevX = creature.tileX;
+  const prevY = creature.tileY;
+  creature.dir = chosenDir;
+  creature.tileX = prevX + dx;
+  creature.tileY = prevY + dy;
+  displaceEggAt(state, creature.tileX, creature.tileY, prevX, prevY);
+}
+
+/** Checks whether a bomb can walk into the specified tile. */
+function canBombEnterTile(state: GameState, creature: Creature, x: number, y: number): boolean {
+  const occupiedByCreature = state.creatures.some(
+    (other) => other.alive && other.id !== creature.id && other.tileX === x && other.tileY === y,
+  );
+  return (
+    !occupiedByCreature &&
+    isWalkableForCreature(
+      x,
+      y,
+      state.grid,
+      state.filledLava,
+      state.mounds,
+      state.blocks,
+      state.hammers,
+      state.creatures,
+      state.prizes,
+    )
+  );
+}
+
+/** Applies one-time explosion damage in a 3-left, 3-right, 1-up, 1-down blast rectangle. */
+function applyBombExplosion(state: GameState, bomb: Creature): void {
+  if (bomb.bombBlastApplied) return;
+  bomb.bombBlastApplied = true;
+  playBlockBreak();
+
+  const minX = bomb.tileX - BOMB_BLAST_LEFT;
+  const maxX = bomb.tileX + BOMB_BLAST_RIGHT;
+  const minY = bomb.tileY - BOMB_BLAST_UP;
+  const maxY = bomb.tileY + BOMB_BLAST_DOWN;
+
+  const player = state.player;
+  const playerInBlast =
+    player.tileX >= minX && player.tileX <= maxX && player.tileY >= minY && player.tileY <= maxY;
+  if (playerInBlast && player.invincibleTimer <= 0 && player.action !== "hit") {
+    player.lives--;
+    player.action = "hit";
+    player.actionTimer = PLAYER_DEATH_ANIMATION_DURATION_SECONDS;
+    player.invincibleTimer = 2.0;
+    player.moving = false;
+    playHurt();
+    if (player.lives <= 0) {
+      state.status = "game_over";
+    }
+  }
+
+  for (let i = state.creatures.length - 1; i >= 0; i--) {
+    const other = state.creatures[i];
+    if (!other || other.id === bomb.id || !other.alive) continue;
+    const inBlast =
+      other.tileX >= minX && other.tileX <= maxX && other.tileY >= minY && other.tileY <= maxY;
+    if (inBlast) {
+      state.creatures.splice(i, 1);
+    }
   }
 }
 

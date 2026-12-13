@@ -19,7 +19,11 @@ import {
   getLevelElementsMap,
   getLevelTerrainMap,
 } from "../levelMaps";
-import { PETRIFIED_ROCK_LIFETIME_SECONDS, RUNNER_MOVE_INTERVAL_SECONDS } from "./constants";
+import {
+  BOMB_MOVE_INTERVAL_SECONDS,
+  PETRIFIED_ROCK_LIFETIME_SECONDS,
+  RUNNER_MOVE_INTERVAL_SECONDS,
+} from "./constants";
 import { getElementDirection, getLegacyElementDirection } from "../elementDirections";
 import { getPrizeDefinition } from "../prizes";
 
@@ -58,20 +62,25 @@ export function initLevel(
       switch (char) {
         case "V":
         case "W":
+        case "Z": {
           grid[r]![c] = "volcano";
+          const volcanoKind = char === "W" ? "runner" : char === "Z" ? "bomb" : "ball";
           volcanoes.push({
             x: c,
             y: r,
-            kind: char === "W" ? "runner" : "ball",
+            kind: volcanoKind,
             direction: getElementDirection({ elementDirections: directionsMap }, c, r),
             cooldown: levelDef.volcanoCooldown,
             timer: levelDef.volcanoCooldown,
             maxCreatures:
-              char === "W"
+              volcanoKind === "runner"
                 ? (levelDef.maxRunners ?? levelDef.maxCreatures)
-                : (levelDef.maxBalls ?? levelDef.maxCreatures),
+                : volcanoKind === "bomb"
+                  ? (levelDef.maxBombs ?? levelDef.maxCreatures)
+                  : (levelDef.maxBalls ?? levelDef.maxCreatures),
           });
           break;
+        }
         case "P":
           startPlayerPos = {
             x: c,
@@ -102,11 +111,13 @@ export function initLevel(
           });
           break;
         case "C":
-        case "N": {
+        case "N":
+        case "X": {
           const direction = getElementDirection({ elementDirections: directionsMap }, c, r);
+          const creatureKind = char === "N" ? "runner" : char === "X" ? "bomb" : "ball";
           creatures.push({
             id: `creature-${++creatureCounter}`,
-            kind: char === "N" ? "runner" : "ball",
+            kind: creatureKind,
             x: c,
             y: r,
             tileX: c,
@@ -115,8 +126,15 @@ export function initLevel(
               direction ??
               getLegacyElementDirection(char) ??
               (["left", "right", "up", "down"] as Direction[])[Math.floor(Math.random() * 4)],
-            moveCooldown: char === "N" ? RUNNER_MOVE_INTERVAL_SECONDS : 0.4,
+            moveCooldown:
+              creatureKind === "runner"
+                ? RUNNER_MOVE_INTERVAL_SECONDS
+                : creatureKind === "bomb"
+                  ? BOMB_MOVE_INTERVAL_SECONDS
+                  : 0.4,
             movesSinceRetarget: direction ? 0 : undefined,
+            bombPhase: creatureKind === "bomb" ? "running" : undefined,
+            bombTimerSeconds: creatureKind === "bomb" ? 0 : undefined,
             alive: true,
           });
           break;

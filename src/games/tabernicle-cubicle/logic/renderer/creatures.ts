@@ -1,9 +1,19 @@
 import type { GameState } from "../types";
-import { RUNNER_FREEZE_DURATION_SECONDS } from "../engine/constants";
+import {
+  BOMB_BLAST_DOWN,
+  BOMB_BLAST_LEFT,
+  BOMB_BLAST_RIGHT,
+  BOMB_BLAST_UP,
+  BOMB_EXPLOSION_DURATION_SECONDS,
+  BOMB_PRE_EXPLOSION_DURATION_SECONDS,
+  RUNNER_FREEZE_DURATION_SECONDS,
+} from "../engine/constants";
 import { getFrozenBallFrameIndex, getPetrifiedFrameIndex } from "./blocks";
 
 const PETRIFIED_RUNNER_FRAMES = 8;
 const PETRIFIED_FRAMES = 8;
+const BOMB_SHEET_COLS = 8;
+const BOMB_SHEET_ROWS = 6;
 
 /**
  * Renders the fiery body of a lava creature.
@@ -184,6 +194,79 @@ function renderCreatureSprite(
 }
 
 /**
+ * Renders a bomb enemy using its 8x6 spritesheet (rows 0-3 walk, row 4 pre-explosion, row 5 explosion).
+ */
+function renderBombCreature(
+  ctx: CanvasRenderingContext2D,
+  creature: GameState["creatures"][number],
+  sprite: HTMLImageElement,
+  cellW: number,
+  cellH: number,
+): void {
+  const frameW = sprite.naturalWidth / BOMB_SHEET_COLS;
+  const frameH = sprite.naturalHeight / BOMB_SHEET_ROWS;
+  const phase = creature.bombPhase ?? "running";
+  const timer = creature.bombTimerSeconds ?? 0;
+
+  if (phase === "exploding") {
+    const progress = Math.min(1, timer / BOMB_EXPLOSION_DURATION_SECONDS);
+    const frameCol = Math.min(BOMB_SHEET_COLS - 1, Math.floor(progress * BOMB_SHEET_COLS));
+    const scaleProgress = 0.25 + 0.75 * Math.min(1, progress / 0.85);
+    const drawW = cellW * (BOMB_BLAST_LEFT + 1 + BOMB_BLAST_RIGHT) * scaleProgress;
+    const drawH = cellH * (BOMB_BLAST_UP + 1 + BOMB_BLAST_DOWN) * scaleProgress;
+    const centerX = (creature.x + 0.5) * cellW;
+    const centerY = (creature.y + 0.5) * cellH;
+    ctx.drawImage(
+      sprite,
+      frameCol * frameW,
+      5 * frameH,
+      frameW,
+      frameH,
+      centerX - drawW / 2,
+      centerY - drawH / 2,
+      drawW,
+      drawH,
+    );
+    return;
+  }
+
+  let frameRow: number;
+  let frameCol: number;
+  let scale = 1.15;
+  if (phase === "priming") {
+    const progress = Math.min(1, timer / BOMB_PRE_EXPLOSION_DURATION_SECONDS);
+    frameRow = 4;
+    frameCol = Math.min(BOMB_SHEET_COLS - 1, Math.floor(progress * BOMB_SHEET_COLS));
+    scale = 1.2 + Math.sin(progress * Math.PI * 6) * 0.08;
+  } else {
+    frameRow =
+      creature.dir === "down" ? 0 : creature.dir === "up" ? 1 : creature.dir === "left" ? 2 : 3;
+    const distanceToTarget = Math.hypot(creature.tileX - creature.x, creature.tileY - creature.y);
+    const progress = Math.max(0, Math.min(1, 1 - distanceToTarget));
+    frameCol =
+      distanceToTarget > 0.02
+        ? Math.min(BOMB_SHEET_COLS - 1, Math.floor(progress * BOMB_SHEET_COLS))
+        : 0;
+  }
+
+  const drawW = cellW * scale;
+  const drawH = drawW * (frameH / frameW);
+  const drawX = creature.x * cellW + (cellW - drawW) / 2;
+  const drawY = creature.y * cellH + (cellH - drawH) / 2 - cellH * 0.08;
+  ctx.drawImage(
+    sprite,
+    frameCol * frameW,
+    frameRow * frameH,
+    frameW,
+    frameH,
+    drawX,
+    drawY,
+    drawW,
+    drawH,
+  );
+}
+
+/**
  * Renders all lava creatures in the game state.
  * Selects the matching sprite sheet and skips dead creatures.
  */
@@ -195,11 +278,18 @@ export function renderCreatures(
   t: number,
   spritesheet: HTMLImageElement | null,
   runnerSpritesheet: HTMLImageElement | null,
+  bombSpritesheet: HTMLImageElement | null,
   petrifiedRunner: HTMLImageElement | null,
   petrifiedRock: HTMLImageElement | null,
 ) {
   for (const cr of state.creatures) {
     if (!cr.alive) continue;
+    if (cr.kind === "bomb") {
+      if (bombSpritesheet?.complete && bombSpritesheet.naturalWidth > 0) {
+        renderBombCreature(ctx, cr, bombSpritesheet, cellW, cellH);
+        continue;
+      }
+    }
     const creatureSprite = cr.kind === "runner" ? runnerSpritesheet : spritesheet;
 
     if (creatureSprite?.complete && creatureSprite.naturalWidth > 0) {
