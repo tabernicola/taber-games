@@ -36,6 +36,7 @@ import {
   hasPlayerMeteorHit,
   type MeteorShower,
 } from "../logic/meteorShower";
+import { HelpBubbleOverlay } from "./HelpBubbleOverlay";
 import type { LangSlug } from "@/platform/i18n";
 
 const LOCAL_STORAGE_KEY = "tabernicle_max_level";
@@ -90,6 +91,8 @@ export function TabernicleGame({ lang, initialLevel = 0 }: TabernicleGameProps) 
   const [gameState, setGameState] = useState<GameState>(() =>
     initLevel(initialLevel, 3, 0, activeLevels),
   );
+  const [visibleHelpText, setVisibleHelpText] = useState<string | undefined>(undefined);
+  const visibleHelpTextRef = useRef<string | undefined>(undefined);
   const gameStateRef = useRef<GameState>(gameState);
   gameStateRef.current = gameState;
   const levelIntroElapsedRef = useRef(0);
@@ -609,6 +612,10 @@ export function TabernicleGame({ lang, initialLevel = 0 }: TabernicleGameProps) 
               !currentState.player.moving,
             lang,
           );
+          if (helpText !== visibleHelpTextRef.current) {
+            visibleHelpTextRef.current = helpText;
+            setVisibleHelpText(helpText);
+          }
 
           // Render frame
           renderGame(
@@ -623,7 +630,6 @@ export function TabernicleGame({ lang, initialLevel = 0 }: TabernicleGameProps) 
               screenDarkness,
               victoryFlightProgress,
               timeoutMeteors: timeoutMeteor ? getVisibleMeteors(timeoutMeteor) : [],
-              helpText,
               paused: gameStateRef.current.status === "paused",
               pauseTitle: lang === "en" ? "PAUSED" : lang === "eus" ? "PAUSATUTA" : "PAUSA",
               pausePrompt:
@@ -716,12 +722,15 @@ export function TabernicleGame({ lang, initialLevel = 0 }: TabernicleGameProps) 
       {/* Main game board */}
       <div className="w-full overflow-hidden rounded-2xl border-4 border-amber-900/60 bg-stone-950 shadow-2xl shadow-amber-950/40">
         <GameStatusBar state={gameState} lang={lang} />
-        <canvas
-          ref={canvasRef}
-          width={boardColumns * 50}
-          height={boardRows * 50}
-          className="block h-auto w-full object-contain"
-        />
+        <div className="relative">
+          <canvas
+            ref={canvasRef}
+            width={boardColumns * 50}
+            height={boardRows * 50}
+            className="block h-auto w-full object-contain"
+          />
+          {visibleHelpText && <HelpBubbleOverlay state={gameState} text={visibleHelpText} />}
+        </div>
       </div>
 
       {/* On-screen Controls for Mobile */}

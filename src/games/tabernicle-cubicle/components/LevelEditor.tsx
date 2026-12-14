@@ -33,6 +33,7 @@ import {
   getLevelTerrainMap,
 } from "../logic/levelMaps";
 import { isTabernicleVisualStyleId, TABERNICLE_VISUAL_STYLES } from "../logic/visualStyles";
+import { HELP_CONTROL_OPTIONS } from "../logic/helpControls";
 import { LevelEditorGrid } from "./LevelEditorGrid";
 
 function cloneLevel(lvl: LevelDef): LevelDef {
@@ -89,6 +90,20 @@ function updateHelpTileText(
   return helpTiles.map((tile) =>
     tile.x === x && tile.y === y ? { ...tile, text: { ...tile.text, [lang]: text } } : tile,
   );
+}
+
+/** Adds a supported control-icon marker to one localized help message. */
+function appendHelpControl(
+  helpTiles: HelpTile[],
+  x: number,
+  y: number,
+  lang: "es" | "en" | "eu",
+  token: string,
+): HelpTile[] {
+  const tile = helpTiles.find((candidate) => candidate.x === x && candidate.y === y);
+  const currentText = tile?.text[lang] ?? "";
+  const separator = currentText && !/\s$/.test(currentText) ? " " : "";
+  return updateHelpTileText(helpTiles, x, y, lang, `${currentText}${separator}${token} `);
 }
 
 /**
@@ -417,6 +432,30 @@ export function LevelEditor({ lang }: LevelEditorProps) {
                         }
                         className="w-full rounded-md border border-input bg-background px-2.5 py-1.5 text-xs"
                       />
+                      <div className="flex flex-wrap gap-1">
+                        {HELP_CONTROL_OPTIONS.map((control) => (
+                          <button
+                            key={control.id}
+                            type="button"
+                            onClick={() =>
+                              setDraft((current) => ({
+                                ...current,
+                                helpTiles: appendHelpControl(
+                                  current.helpTiles ?? [],
+                                  tile.x,
+                                  tile.y,
+                                  code,
+                                  control.token,
+                                ),
+                              }))
+                            }
+                            className="rounded border border-border bg-background px-1.5 py-1 text-[10px] font-semibold text-foreground hover:border-primary"
+                            title={`Insertar control: ${control.label}`}
+                          >
+                            {control.label}
+                          </button>
+                        ))}
+                      </div>
                     </label>
                   ))}
                 </fieldset>

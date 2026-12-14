@@ -15,7 +15,6 @@ import { renderCreatures } from "./renderer/creatures";
 import { renderFlames } from "./renderer/flames";
 import { renderMeteor } from "./renderer/meteor";
 import { renderPlayer } from "./renderer/player";
-import { renderHelpBubble } from "./renderer/help-bubble";
 
 export const SPRITE_COLS = 8;
 export const SPRITE_ROWS = 4;
@@ -40,7 +39,6 @@ export interface RenderEffects {
   screenDarkness?: number;
   victoryFlightProgress?: number;
   timeoutMeteors?: VisibleMeteor[];
-  helpText?: string;
   paused?: boolean;
   pauseTitle?: string;
   pausePrompt?: string;
@@ -182,9 +180,6 @@ export function renderGame(
     effects.playerIntroProgress,
     effects.victoryFlightProgress,
   );
-  if (effects.helpText) {
-    renderHelpBubble(ctx, state, effects.helpText, width, height, cellW, cellH);
-  }
   renderPrizeScoreEffects(ctx, state, cellW, cellH);
 
   if (effects.screenDarkness && effects.screenDarkness > 0) {
