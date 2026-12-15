@@ -55,8 +55,8 @@ export function renderFlames(
   cellH: number,
 ) {
   for (const flame of state.flames) {
-    const fx = flame.x * cellW + 25;
-    const fy = flame.y * cellH + 25;
+    const fx = (flame.x + 0.5) * cellW;
+    const fy = (flame.y + 0.5) * cellH;
     renderArcWave(ctx, fx, fy, cellW, flame.dir);
   }
 }

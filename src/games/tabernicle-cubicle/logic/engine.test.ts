@@ -2414,6 +2414,42 @@ describe("Tabernicle Cubicle Engine", () => {
     expect(state.creatures.find((c) => c.id === "bomb-1")).toBeUndefined();
   });
 
+  it("removes a player flame when it reaches a bomb without changing the bomb", () => {
+    const state = initLevel(0);
+    state.volcanoes = [];
+    state.player.tileX = 5;
+    state.player.tileY = 5;
+    state.player.x = 5;
+    state.player.y = 5;
+    state.player.dir = "right";
+    state.creatures = [
+      {
+        id: "bomb-1",
+        kind: "bomb",
+        x: 6,
+        y: 5,
+        tileX: 6,
+        tileY: 5,
+        dir: "left",
+        moveCooldown: 99,
+        bombPhase: "running",
+        bombTimerSeconds: 4,
+        alive: true,
+      },
+    ];
+
+    const next = stepGame(state, 0.05, {
+      direction: null,
+      firePressed: true,
+      clubPressed: false,
+      directionChanged: false,
+    });
+
+    expect(next.flames).toHaveLength(0);
+    expect(next.creatures.find((creature) => creature.id === "bomb-1")?.alive).toBe(true);
+    expect(next.creatures.find((creature) => creature.id === "bomb-1")?.bombPhase).toBe("running");
+  });
+
   it("spawns bomb enemies from bomb volcanoes (Z) respecting maxBombs", () => {
     const level = {
       ...LEVELS[0]!,

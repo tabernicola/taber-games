@@ -19,6 +19,7 @@ import {
   resumeMusic,
   setMusicUrgency,
   startMusic,
+  playLevelIntro,
   stopMusic,
   playTimeBonusTick,
   tryPlayMusicOnInteraction,
@@ -153,6 +154,7 @@ export function TabernicleGame({ lang, initialLevel = 0 }: TabernicleGameProps) 
     playerDeathTransitionRef.current = null;
     timeoutMeteorTransitionRef.current = null;
     stopMusic();
+    playLevelIntro();
   }, []);
 
   const handleResetLevel = useCallback(() => {
@@ -186,9 +188,10 @@ export function TabernicleGame({ lang, initialLevel = 0 }: TabernicleGameProps) 
     }
   }, []);
 
-  // Preload Taber sprites once
+  // Preload Taber sprites once and play the opening level effect.
   useEffect(() => {
     imagesRef.current = loadTaberImages();
+    playLevelIntro();
   }, []);
 
   // Stop music when the game is left, hidden, or unloaded.

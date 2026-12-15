@@ -105,7 +105,7 @@ function calcineTouchedCreature(state: GameState, x: number, y: number): boolean
   for (let index = state.creatures.length - 1; index >= 0; index--) {
     const creature = state.creatures[index];
     if (!creature.alive || Math.hypot(x - creature.x, y - creature.y) >= 0.65) continue;
-    if (creature.kind === "bomb") return false;
+    if (creature.kind === "bomb") return true;
     if (creature.kind === "runner") {
       if ((creature.frozenSecondsRemaining ?? 0) > 0) {
         state.creatures.splice(index, 1);

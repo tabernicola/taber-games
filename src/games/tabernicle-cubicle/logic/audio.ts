@@ -9,12 +9,16 @@ import { playEffect, setEffectsEnabled, unlockEffects } from "./soundEffects";
  * Path to the background music file.
  */
 const MUSIC_PATH = "/tabernicle-cubicle/sound/level1.mp3";
+const LEVEL_INTRO_PATH = "/tabernicle-cubicle/sound/level-intro.mp3";
+const SHOOT_PATH = "/tabernicle-cubicle/sound/shoot.mp3";
 
 /**
  * Single HTMLAudioElement instance for background music.
  * Reused across levels to avoid multiple audio elements.
  */
 let musicElement: HTMLAudioElement | null = null;
+let levelIntroElement: HTMLAudioElement | null = null;
+let shootElement: HTMLAudioElement | null = null;
 
 /**
  * Whether music playback has been blocked by browser autoplay policy.
@@ -33,6 +37,22 @@ const URGENCY_PLAYBACK_RATE = 1.25;
 export const sounds = {
   enabled: true,
 };
+
+/** Plays a cached MP3 effect from the start without overlapping stale positions. */
+function playCachedEffect(element: HTMLAudioElement | null, volume: number): void {
+  if (!sounds.enabled || !element) return;
+  element.pause();
+  element.currentTime = 0;
+  element.volume = volume;
+  element.play().catch(() => undefined);
+}
+
+/** Plays the level introduction sound. */
+export function playLevelIntro(): void {
+  if (typeof window === "undefined") return;
+  levelIntroElement ??= new Audio(LEVEL_INTRO_PATH);
+  playCachedEffect(levelIntroElement, 0.4);
+}
 
 /**
  * Initializes the audio element with the background music file.
@@ -178,36 +198,23 @@ export function tryPlayMusicOnInteraction(): void {
  */
 export function updateVolume(): void {
   setEffectsEnabled(sounds.enabled);
-  if (!musicElement) {
-    return;
+  if (musicElement) {
+    musicElement.volume = sounds.enabled ? 0.4 : 0;
   }
-
-  musicElement.volume = sounds.enabled ? 0.4 : 0;
+  if (levelIntroElement) {
+    levelIntroElement.volume = sounds.enabled ? 0.4 : 0;
+  }
+  if (shootElement) {
+    shootElement.volume = sounds.enabled ? 0.4: 0;
+  }
 }
 
-/** A warm, short flame burst with a soft low-pitched tail. */
+/** Plays the supplied shoot effect when firing. */
 export function playFire(): void {
-  playEffect(sounds.enabled, [
-    { type: "noise", frequency: 1800, endFrequency: 280, duration: 0.16, volume: 0.16 },
-    {
-      type: "triangle",
-      frequency: 260,
-      endFrequency: 95,
-      duration: 0.19,
-      volume: 0.1,
-      delay: 0.015,
-    },
-    {
-      type: "noise",
-      frequency: 2800,
-      endFrequency: 900,
-      duration: 0.055,
-      volume: 0.055,
-      delay: 0.025,
-    },
-  ]);
+  if (typeof window === "undefined") return;
+  shootElement ??= new Audio(SHOOT_PATH);
+  playCachedEffect(shootElement, 0.4);
 }
-
 /** A quick club swing followed by a rounded wooden impact. */
 export function playClubSmash(): void {
   playEffect(sounds.enabled, [
