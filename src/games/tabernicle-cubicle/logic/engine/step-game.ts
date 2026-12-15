@@ -80,6 +80,9 @@ function cloneGameState(state: GameState, dt: number): GameState {
     prizeScoreEffects: advanceEffects(state.prizeScoreEffects, dt),
     grid: state.grid,
     filledLava: state.filledLava.map((row) => [...row]),
+    damagedFloor: advanceEffects(state.damagedFloor, dt).filter(
+      (tile) => tile.timeRemaining > 1e-9,
+    ),
   };
 }
 

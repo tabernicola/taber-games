@@ -20,6 +20,7 @@ import {
 } from "../springs";
 import { playBlockStop, playHurt, playLavaFill } from "../audio";
 import { displaceEggAt } from "./egg-displacement";
+import { isDamagedFloor } from "./damaged-floor";
 
 const HAMMER_HEAD_HIT_RADIUS = 0.58;
 const HAMMER_SWEEP_STEP_DEGREES = 3;
@@ -216,6 +217,7 @@ function advanceBlock(
   const previousTileX = Math.round(previousX);
   const previousTileY = Math.round(previousY);
   const { dx, dy } = getDirDelta(block.slideDir);
+  if (stopBeforeDamagedFloor(state, block, dt, dx, dy)) return;
   block.x += dx * block.speed * dt;
   block.y += dy * block.speed * dt;
   applyBlockPlayerHit(state, previousX, previousY, block.x, block.y);
@@ -245,6 +247,30 @@ function advanceBlock(
   removeHitCreatures(state, block);
   if (fillLava(state, block, blockIndex, tileX, tileY, gridCols, gridRows)) return;
   resolveBlockObstacle(state, block, tileX, tileY, dx, dy, gridCols, gridRows);
+}
+
+/** Stops a sliding block before the first damaged tile, including on long frames. */
+function stopBeforeDamagedFloor(
+  state: GameState,
+  block: StoneBlock,
+  dt: number,
+  dx: number,
+  dy: number,
+): boolean {
+  const startX = Math.round(block.x);
+  const startY = Math.round(block.y);
+  const endX = Math.round(block.x + dx * block.speed * dt);
+  const endY = Math.round(block.y + dy * block.speed * dt);
+  const steps = Math.abs(endX - startX) + Math.abs(endY - startY);
+  for (let step = 1; step <= steps; step++) {
+    if (!isDamagedFloor(state.damagedFloor, startX + dx * step, startY + dy * step)) continue;
+    const stopX = startX + dx * (step - 1);
+    const stopY = startY + dy * (step - 1);
+    applyBlockPlayerHit(state, block.x, block.y, stopX, stopY);
+    stopBlockAtTile(block, stopX, stopY);
+    return true;
+  }
+  return false;
 }
 
 /** Decrements a block pause and reports whether movement should remain paused. */
@@ -538,6 +564,7 @@ function isBlockPathBlocked(
   return (
     cell === "wall" ||
     cell === "volcano" ||
+    isDamagedFloor(state.damagedFloor, x, y) ||
     state.mounds.some((mound) => mound.x === x && mound.y === y) ||
     state.blocks.some((other) => other.id !== block.id && other.tileX === x && other.tileY === y)
   );

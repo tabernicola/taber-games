@@ -2337,12 +2337,12 @@ describe("Tabernicle Cubicle Engine", () => {
     expect(state.status).toBe("level_won");
   });
 
-  it("transitions a bomb from running to priming after 10 seconds and blasts 3 left, 3 right, 1 up, 1 down", () => {
+  it("transitions a bomb from running to priming after 10 seconds and applies its blast", () => {
     let state = initLevel(0);
     state.volcanoes = [];
-    state.player.tileX = 13; // exactly 3 tiles right of bomb at 10
+    state.player.tileX = 12; // 2 tiles right of bomb at 10
     state.player.tileY = 6; // 1 tile down from bomb at 5
-    state.player.x = 13;
+    state.player.x = 12;
     state.player.y = 6;
     state.creatures = [
       {
@@ -2361,9 +2361,9 @@ describe("Tabernicle Cubicle Engine", () => {
       {
         id: "victim-in",
         kind: "ball",
-        x: 7, // 3 tiles left
+        x: 8, // 2 tiles left
         y: 4, // 1 tile up
-        tileX: 7,
+        tileX: 8,
         tileY: 4,
         dir: "down",
         moveCooldown: 99,

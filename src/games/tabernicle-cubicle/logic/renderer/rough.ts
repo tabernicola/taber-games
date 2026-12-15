@@ -1,5 +1,6 @@
 import type { GameState } from "../types";
 import { getTabernicleVisualStyle } from "../visualStyles";
+import { isDamagedFloor } from "../engine/damaged-floor";
 
 /**
  * Renders a rough ground cell.
@@ -53,7 +54,7 @@ export function renderRoughGround(
   const colors = getTabernicleVisualStyle(state.visualStyleId).rough;
   for (let r = 0; r < state.grid.length; r++) {
     for (let c = 0; c < state.grid[r].length; c++) {
-      if (state.grid[r][c] === "rough") {
+      if (state.grid[r][c] === "rough" && !isDamagedFloor(state.damagedFloor, c, r)) {
         renderRoughCell(ctx, c * cellW, r * cellH, cellW, cellH, colors);
       }
     }

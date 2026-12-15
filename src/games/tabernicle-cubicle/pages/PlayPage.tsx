@@ -1,5 +1,4 @@
 import { useSearch } from "@tanstack/react-router";
-import { GameFooter } from "@/platform/layout/GameFooter";
 import { TabernicleGame } from "../components/TabernicleGame";
 import { useI18n } from "@/platform/i18n";
 
@@ -18,7 +17,7 @@ export function PlayPage() {
 
   return (
     <div className="min-h-screen bg-stone-950 text-stone-100">
-      <main className="mx-auto max-w-5xl px-3 pb-16 pt-4 sm:px-4">
+      <main className="tabernicle-play mx-auto max-w-5xl sm:px-4 sm:pb-16 sm:pt-4">
         {/* Game Canvas Container */}
         <TabernicleGame lang={slug} initialLevel={requestedStage} />
       </main>

@@ -20,6 +20,7 @@ import {
   PLAYER_MOVE_TILES_PER_SECOND,
 } from "./constants";
 import { collectPrizeAt } from "./prize-collection";
+import { isDamagedFloor } from "./damaged-floor";
 
 /** Reduces player cooldowns and returns completed actions to idle. */
 export function advancePlayerTimers(p: GameState["player"], dt: number): void {
@@ -91,7 +92,10 @@ export function handlePlayerPushBlock(
   const behindX = p.tileX + dx * 2;
   const behindY = p.tileY + dy * 2;
   const isBehindInBounds = behindX >= 0 && behindX < gridCols && behindY >= 0 && behindY < gridRows;
-  const hitsWall = !isBehindInBounds || state.grid[behindY][behindX] === "wall";
+  const hitsWall =
+    !isBehindInBounds ||
+    state.grid[behindY][behindX] === "wall" ||
+    isDamagedFloor(state.damagedFloor, behindX, behindY);
 
   if (hitsWall) {
     breakPushedBlock(state, p, blockAtTarget);
@@ -225,6 +229,7 @@ function alterMoundAtTarget(state: GameState, targetX: number, targetY: number):
   const cell = state.grid[targetY][targetX];
   const isGround =
     cell !== "rough" &&
+    !isDamagedFloor(state.damagedFloor, targetX, targetY) &&
     !findHammerAtCell(state.hammers, targetX, targetY) &&
     (cell === "empty" || (cell === "lava" && state.filledLava[targetY][targetX]));
   const hasBlock = state.blocks.some((block) => block.tileX === targetX && block.tileY === targetY);
@@ -261,6 +266,14 @@ export function advancePlayerMovement(
 
 /** Advances an active move and handles its arrival on a tile. */
 function advanceMovingPlayer(state: GameState, player: GameState["player"], dt: number): void {
+  if (isDamagedFloor(state.damagedFloor, player.targetX, player.targetY)) {
+    player.x = player.startX;
+    player.y = player.startY;
+    player.moving = false;
+    player.moveProgress = 0;
+    if (player.action === "walking") player.action = "idle";
+    return;
+  }
   player.moveProgress += PLAYER_MOVE_TILES_PER_SECOND * dt;
   if (player.moveProgress < 1) {
     player.x = player.startX + (player.targetX - player.startX) * player.moveProgress;
@@ -317,6 +330,7 @@ function beginPlayerMovement(state: GameState, player: GameState["player"]): voi
     state.blocks,
     state.hammers,
     state.creatures,
+    state.damagedFloor,
   );
   if (!canWalk) return;
   player.moving = true;

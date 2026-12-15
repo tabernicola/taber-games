@@ -1,6 +1,7 @@
 import type { GameState } from "../types";
 import { getTabernicleVisualStyle } from "../visualStyles";
 import type { TabernicleVisualStyle } from "../visualStyles";
+import { renderDamagedFloor } from "./damaged-floor";
 
 const LAVA_SPRITE_COLUMNS = 4;
 const LAVA_SPRITE_ROWS = 2;
@@ -174,8 +175,21 @@ export function renderGridBase(
       const isFilledLava = state.filledLava[r][c];
       const x = c * cellW;
       const y = r * cellH;
+      const damaged = state.damagedFloor.find((tile) => tile.x === c && tile.y === r);
 
-      if (cell === "wall") {
+      if (damaged) {
+        renderLavaCell(ctx, x, y, cellW, cellH, t, c, r, lavaTexture);
+        renderDamagedFloor(
+          ctx,
+          damaged,
+          x,
+          y,
+          cellW,
+          cellH,
+          cell === "rough" ? style.rough.base : style.floor[(c + r) % 2 === 0 ? 0 : 1],
+          style.floorBorder,
+        );
+      } else if (cell === "wall") {
         renderWallCell(ctx, x, y, cellW, cellH, style.wall);
       } else if (cell === "lava" && !isFilledLava) {
         renderLavaCell(ctx, x, y, cellW, cellH, t, c, r, lavaTexture);

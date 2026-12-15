@@ -169,6 +169,7 @@ export function initLevel(
     levelIndex: safeIndex,
     grid,
     filledLava,
+    damagedFloor: [],
     player,
     startPlayerPos,
     mounds,

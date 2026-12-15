@@ -1,4 +1,4 @@
-import type { CellType, PrizeCollectible } from "../types";
+import type { CellType, DamagedFloor, PrizeCollectible } from "../types";
 import type { Direction } from "../types";
 import type { Hammer } from "../types";
 import type { Mound } from "../types";
@@ -6,6 +6,7 @@ import type { Player } from "../types";
 import type { StoneBlock } from "../types";
 import { getDirDelta } from "./dir";
 import { isHammerOccupiedAt } from "./hammers";
+import { isDamagedFloor } from "./damaged-floor";
 
 import type { LavaCreature } from "../types";
 
@@ -28,9 +29,11 @@ export function isWalkableForPlayer(
   blocks: StoneBlock[],
   hammers: Hammer[] = [],
   creatures: LavaCreature[] = [],
+  damagedFloor: DamagedFloor[] = [],
 ): boolean {
   if (x < 0 || x >= (grid[0]?.length ?? 0) || y < 0 || y >= grid.length) return false;
   const cell = grid[y][x];
+  if (isDamagedFloor(damagedFloor, x, y)) return false;
 
   // Wall, Volcano, or unfilled Lava blocks Taber
   if (cell === "wall" || cell === "volcano" || cell === "spring") return false;
@@ -57,9 +60,11 @@ export function isWalkableForCreature(
   hammers: Hammer[] = [],
   creatures: LavaCreature[] = [],
   prizes: PrizeCollectible[] = [],
+  damagedFloor: DamagedFloor[] = [],
 ): boolean {
   if (x < 0 || x >= (grid[0]?.length ?? 0) || y < 0 || y >= grid.length) return false;
   const cell = grid[y][x];
+  if (isDamagedFloor(damagedFloor, x, y)) return false;
 
   if (cell === "wall" || cell === "volcano" || cell === "spring") return false;
   if (cell === "lava" && !filledLava[y][x]) return false;

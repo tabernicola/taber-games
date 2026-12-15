@@ -114,6 +114,12 @@ export interface PetrifiedSmokeEffect {
   kind?: "rock" | "runner";
 }
 
+export interface DamagedFloor {
+  x: number;
+  y: number;
+  timeRemaining: number;
+}
+
 export type CreatureKind = "ball" | "runner" | "bomb";
 
 export interface LavaCreature {
@@ -231,6 +237,7 @@ export interface GameState {
   levelIndex: number;
   grid: CellType[][]; // [row][col]
   filledLava: boolean[][]; // tracks filled lava that has become walkable ground
+  damagedFloor: DamagedFloor[];
   player: Player;
   startPlayerPos: { x: number; y: number; dir: Direction };
   mounds: Mound[];

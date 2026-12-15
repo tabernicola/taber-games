@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import type { CSSProperties } from "react";
 import { Link } from "@tanstack/react-router";
 import { ArrowLeft } from "lucide-react";
 import type { Direction, GameState } from "../logic/types";
@@ -39,6 +40,7 @@ import {
 } from "../logic/meteorShower";
 import { HelpBubbleOverlay } from "./HelpBubbleOverlay";
 import type { LangSlug } from "@/platform/i18n";
+import "./game-layout.css";
 
 const LOCAL_STORAGE_KEY = "tabernicle_max_level";
 const LEVEL_INTRO_DURATION_SECONDS = 2.0;
@@ -695,10 +697,13 @@ export function TabernicleGame({ lang, initialLevel = 0 }: TabernicleGameProps) 
 
   const boardColumns = gameState.grid[0]?.length ?? 21;
   const boardRows = gameState.grid.length || 14;
+  const boardStyle: CSSProperties & { "--tabernicle-board-ratio": number } = {
+    "--tabernicle-board-ratio": boardColumns / boardRows,
+  };
 
   return (
-    <div className="flex w-full flex-col items-center gap-2">
-      <div className="mb-1 flex w-full items-center justify-between gap-2">
+    <div className="tabernicle-game grid min-h-[100dvh] w-full grid-rows-[minmax(9rem,1fr)_auto_minmax(9rem,1fr)] items-center justify-items-center px-3 pt-4 sm:flex sm:min-h-0 sm:flex-col sm:gap-2 sm:px-0 sm:pt-0">
+      <div className="tabernicle-toolbar mb-1 flex w-full items-center justify-between gap-2 self-start">
         <Link
           to="/$lang/tabernicle-cubicle"
           params={{ lang }}
@@ -723,14 +728,18 @@ export function TabernicleGame({ lang, initialLevel = 0 }: TabernicleGameProps) 
       </div>
 
       {/* Main game board */}
-      <div className="w-full overflow-hidden rounded-2xl border-4 border-amber-900/60 bg-stone-950 shadow-2xl shadow-amber-950/40">
+      <div
+        className="tabernicle-board w-fit max-w-full overflow-hidden rounded-2xl border-4 border-amber-900/60 bg-stone-950 shadow-2xl shadow-amber-950/40 sm:w-full"
+        style={boardStyle}
+      >
         <GameStatusBar state={gameState} lang={lang} />
         <div className="relative">
           <canvas
             ref={canvasRef}
             width={boardColumns * 50}
             height={boardRows * 50}
-            className="block h-auto w-full object-contain"
+            style={{ aspectRatio: `${boardColumns} / ${boardRows}` }}
+            className="block h-auto max-h-[max(8rem,calc(100dvh-23rem))] w-auto max-w-full object-contain sm:max-h-none sm:w-full"
           />
           {visibleHelpText && <HelpBubbleOverlay state={gameState} text={visibleHelpText} />}
         </div>
@@ -744,7 +753,7 @@ export function TabernicleGame({ lang, initialLevel = 0 }: TabernicleGameProps) 
       />
 
       {/* Desktop keyboard hint footer */}
-      <div className="hidden text-center text-xs text-stone-400 sm:block">
+      <div className="tabernicle-keyboard-hint hidden text-center text-xs text-stone-400 sm:block">
         <b>Mover:</b> Flechas / WASD &nbsp;|&nbsp; <b>Fuego:</b> Espacio / J &nbsp;|&nbsp;{" "}
         <b>Pivote (Garrote):</b> K / Shift &nbsp;|&nbsp; <b>Pausa:</b> P &nbsp;|&nbsp;{" "}
         <b>Reiniciar:</b> R

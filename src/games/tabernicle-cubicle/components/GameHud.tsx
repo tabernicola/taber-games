@@ -105,7 +105,7 @@ export function GameStatusBar({ state, lang }: GameStatusBarProps) {
   const livesLabel = lang === "en" ? "Lives" : lang === "eus" ? "Bizitzak" : "Vidas";
 
   return (
-    <div className="grid min-h-12 w-full grid-cols-3 items-center border-b border-amber-900/50 bg-stone-950/90 px-3 py-1.5 sm:px-5">
+    <div className="tabernicle-status grid min-h-12 w-full grid-cols-3 items-center border-b border-amber-900/50 bg-stone-950/90 px-3 py-1.5 sm:px-5">
       <div className="flex items-center justify-self-start">
         <div
           className="rounded-lg border border-amber-800/50 bg-amber-950/40 px-2.5 py-1 text-xs font-black tabular-nums text-amber-300"

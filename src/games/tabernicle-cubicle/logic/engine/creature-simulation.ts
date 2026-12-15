@@ -12,10 +12,6 @@ import {
 import { displaceEggAt } from "./egg-displacement";
 import { startHammerSwing } from "./block-simulation";
 import {
-  BOMB_BLAST_DOWN,
-  BOMB_BLAST_LEFT,
-  BOMB_BLAST_RIGHT,
-  BOMB_BLAST_UP,
   BOMB_EXPLOSION_DURATION_SECONDS,
   BOMB_FUSE_DURATION_SECONDS,
   BOMB_MOVE_INTERVAL_SECONDS,
@@ -29,6 +25,8 @@ import { playBlockBreak, playCalcine, playCreatureSpawn, playHurt, playLavaFill 
 import { PETRIFIED_ROCK_LIFETIME_SECONDS } from "./constants";
 import { SPRING_COMPRESSION_DURATION_SECONDS, SPRING_TRIGGER_DISTANCE_TILES } from "../springs";
 import { collectPrizeAt } from "./prize-collection";
+import { damageFloorInBlast, isDamagedFloor } from "./damaged-floor";
+import { isInBombBlast } from "./bomb-blast";
 
 type Creature = GameState["creatures"][number];
 const CREATURE_RETARGET_INTERVAL_MOVES = 3;
@@ -176,6 +174,10 @@ export function pushFrozenBall(
   const { dx, dy } = getDirDelta(direction);
   const nextX = creature.tileX + dx;
   const nextY = creature.tileY + dy;
+  if (isDamagedFloor(state.damagedFloor, nextX, nextY)) {
+    destroyPushedFrozenBall(state, creature, direction);
+    return false;
+  }
   if (findFrozenBallAt(state, creature, nextX, nextY)) {
     creature.pushedDirection = direction;
     return true;
@@ -239,6 +241,10 @@ function advancePushedFrozenBall(state: GameState, creature: Creature, dt: numbe
     const { dx, dy } = getDirDelta(creature.pushedDirection);
     const nextX = creature.tileX + dx;
     const nextY = creature.tileY + dy;
+    if (isDamagedFloor(state.damagedFloor, nextX, nextY)) {
+      creature.pushedDirection = undefined;
+      return;
+    }
     if (handleFrozenBallHammerImpact(state, creature, nextX, nextY, creature.pushedDirection)) {
       return;
     }
@@ -558,6 +564,7 @@ function canSpawnAt(
   const isSpawnFloor = state.grid[y][x] === "empty" || state.filledLava[y][x];
   return (
     isSpawnFloor &&
+    !isDamagedFloor(state.damagedFloor, x, y) &&
     !state.mounds.some((mound) => mound.x === x && mound.y === y) &&
     !state.prizes.some((prize) => !prize.collected && prize.x === x && prize.y === y) &&
     !state.blocks.some((block) => block.tileX === x && block.tileY === y) &&
@@ -702,24 +709,20 @@ function canBombEnterTile(state: GameState, creature: Creature, x: number, y: nu
       state.hammers,
       state.creatures,
       state.prizes,
+      state.damagedFloor,
     )
   );
 }
 
-/** Applies one-time explosion damage in a 3-left, 3-right, 1-up, 1-down blast rectangle. */
+/** Applies one-time explosion damage to all occupants of the rounded blast area. */
 function applyBombExplosion(state: GameState, bomb: Creature): void {
   if (bomb.bombBlastApplied) return;
   bomb.bombBlastApplied = true;
   playBlockBreak();
-
-  const minX = bomb.tileX - BOMB_BLAST_LEFT;
-  const maxX = bomb.tileX + BOMB_BLAST_RIGHT;
-  const minY = bomb.tileY - BOMB_BLAST_UP;
-  const maxY = bomb.tileY + BOMB_BLAST_DOWN;
+  damageFloorInBlast(state, bomb.tileX, bomb.tileY);
 
   const player = state.player;
-  const playerInBlast =
-    player.tileX >= minX && player.tileX <= maxX && player.tileY >= minY && player.tileY <= maxY;
+  const playerInBlast = isInBombBlast(bomb.tileX, bomb.tileY, player.tileX, player.tileY);
   if (playerInBlast && player.invincibleTimer <= 0 && player.action !== "hit") {
     player.lives--;
     player.action = "hit";
@@ -735,8 +738,7 @@ function applyBombExplosion(state: GameState, bomb: Creature): void {
   for (let i = state.creatures.length - 1; i >= 0; i--) {
     const other = state.creatures[i];
     if (!other || other.id === bomb.id || !other.alive) continue;
-    const inBlast =
-      other.tileX >= minX && other.tileX <= maxX && other.tileY >= minY && other.tileY <= maxY;
+    const inBlast = isInBombBlast(bomb.tileX, bomb.tileY, other.tileX, other.tileY);
     if (inBlast) {
       state.creatures.splice(i, 1);
     }
@@ -859,6 +861,7 @@ function attemptCreatureStep(
       state.hammers,
       state.creatures,
       state.prizes,
+      state.damagedFloor,
     );
   if (!canMove) {
     creature.dir = rotateDirCW(creature.dir);

@@ -21,8 +21,8 @@ export function TouchControls({ onDirectionChange, onFire, onClub }: TouchContro
   };
 
   return (
-    <div className="flex w-full select-none flex-col items-center px-2 py-2 sm:hidden">
-      <div className="flex w-full items-center justify-between">
+    <div className="tabernicle-touch-controls flex w-full select-none flex-col items-center self-end px-2 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] sm:hidden">
+      <div className="tabernicle-touch-row flex w-full items-center justify-between">
         {/* Directional Pad */}
         <div className="relative h-32 w-32">
           {/* Up */}
