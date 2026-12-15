@@ -1,6 +1,7 @@
 import { useSearch } from "@tanstack/react-router";
 import { TabernicleGame } from "../components/TabernicleGame";
 import { useI18n } from "@/platform/i18n";
+import { FullscreenButton } from "@/components/FullscreenButton";
 
 export function PlayPage() {
   const { slug } = useI18n();
@@ -21,6 +22,7 @@ export function PlayPage() {
         {/* Game Canvas Container */}
         <TabernicleGame lang={slug} initialLevel={requestedStage} />
       </main>
+      <FullscreenButton />
     </div>
   );
 }
