@@ -92,43 +92,21 @@ function renderSpringSprite(
   cellH: number,
   horizontal: boolean,
 ) {
-  const centerX = minX + cellW;
-  const centerY = minY + cellH;
+  const centerX = minX + (horizontal ? cellW : cellW / 2);
+  const centerY = minY + (horizontal ? cellH / 2 : cellH);
   const reverse = spring.direction === "left" || spring.direction === "up";
   const frame = getSpringFrame(spring);
   const sourceX = (frame % 2) * 160;
   const sourceY = Math.floor(frame / 2) * 80;
-  const compressed = spring.animationPhase === "separating";
-
   ctx.save();
   ctx.translate(centerX, centerY);
 
   if (horizontal) {
     if (reverse) ctx.scale(-1, 1);
-    ctx.drawImage(
-      spritesheet,
-      sourceX,
-      sourceY,
-      160,
-      80,
-      -cellW,
-      -cellH,
-      cellW * 2,
-      cellH,
-    );
+    ctx.drawImage(spritesheet, sourceX, sourceY, 160, 80, -cellW, -cellH / 2, cellW * 2, cellH);
   } else {
     ctx.rotate(spring.direction === "up" ? -Math.PI / 2 : Math.PI / 2);
-    ctx.drawImage(
-      spritesheet,
-      sourceX,
-      sourceY,
-      160,
-      80,
-      -cellH,
-      0,
-      cellH * 2,
-      cellW,
-    );
+    ctx.drawImage(spritesheet, sourceX, sourceY, 160, 80, -cellH, -cellW / 2, cellH * 2, cellW);
   }
   ctx.restore();
 }
@@ -181,8 +159,9 @@ function drawSpringArrow(
   cellW: number,
   cellH: number,
 ) {
-  const cx = x + cellW;
-  const cy = y + cellH;
+  const horizontal = direction === "left" || direction === "right";
+  const cx = x + (horizontal ? cellW : cellW / 2);
+  const cy = y + (horizontal ? cellH / 2 : cellH);
   const size = Math.min(cellW, cellH) * 0.16;
   const offsets = {
     right: [size, 0],
