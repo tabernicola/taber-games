@@ -2,6 +2,7 @@ import type { LangSlug } from "@/platform/i18n";
 import type { GameState, LevelDef } from "./types";
 
 export const HELP_TILE_DISPLAY_DELAY_SECONDS = 0.5;
+export const HELP_TILE_VISIBLE_SECONDS = 5;
 
 export interface HelpTileDwell {
   key: string | null;
@@ -9,7 +10,8 @@ export interface HelpTileDwell {
 }
 
 /**
- * Advances the player's dwell timer and returns help only after half a second still.
+ * Advances the player's dwell timer and returns help after half a second still,
+ * hiding it again after five seconds until the player leaves the tile.
  */
 export function advanceHelpTileDisplay(
   state: GameState,
@@ -40,6 +42,9 @@ export function advanceHelpTileDisplay(
   }
   dwell.elapsedSeconds += dt;
   if (dwell.elapsedSeconds < HELP_TILE_DISPLAY_DELAY_SECONDS) return undefined;
+  if (dwell.elapsedSeconds >= HELP_TILE_DISPLAY_DELAY_SECONDS + HELP_TILE_VISIBLE_SECONDS) {
+    return undefined;
+  }
 
   const language = lang === "eus" ? "eu" : lang;
   return tile.text[language].trim() || tile.text.es.trim() || undefined;

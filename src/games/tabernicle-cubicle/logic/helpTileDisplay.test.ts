@@ -4,6 +4,7 @@ import { LEVELS } from "./levels";
 import {
   advanceHelpTileDisplay,
   HELP_TILE_DISPLAY_DELAY_SECONDS,
+  HELP_TILE_VISIBLE_SECONDS,
   type HelpTileDwell,
 } from "./helpTileDisplay";
 
@@ -48,5 +49,21 @@ describe("help tile display timing", () => {
 
     expect(advanceHelpTileDisplay(state, [level], dwell, 0.49, true, "es")).toBeUndefined();
     expect(advanceHelpTileDisplay(state, [level], dwell, 0.01, true, "es")).toBe("Ayuda");
+  });
+
+  it("hides help after five visible seconds and keeps it hidden until the player moves", () => {
+    const { state, level, dwell } = createHelpState();
+    advanceHelpTileDisplay(state, [level], dwell, HELP_TILE_DISPLAY_DELAY_SECONDS, true, "es");
+
+    expect(advanceHelpTileDisplay(state, [level], dwell, 4.99, true, "es")).toBe("Ayuda");
+    expect(advanceHelpTileDisplay(state, [level], dwell, 0.01, true, "es")).toBeUndefined();
+    expect(advanceHelpTileDisplay(state, [level], dwell, 1, true, "es")).toBeUndefined();
+
+    state.player.moving = true;
+    advanceHelpTileDisplay(state, [level], dwell, 0.02, true, "es");
+    state.player.moving = false;
+    advanceHelpTileDisplay(state, [level], dwell, HELP_TILE_DISPLAY_DELAY_SECONDS, true, "es");
+    expect(advanceHelpTileDisplay(state, [level], dwell, 0, true, "es")).toBe("Ayuda");
+    expect(HELP_TILE_VISIBLE_SECONDS).toBe(5);
   });
 });
