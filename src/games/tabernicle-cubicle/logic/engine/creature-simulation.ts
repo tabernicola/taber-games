@@ -150,7 +150,10 @@ export function advanceFrozenBalls(state: GameState, dt: number): void {
     if (!creature) continue;
     const remaining = creature.frozenSecondsRemaining ?? 0;
     if (creature.kind === "runner" || remaining <= 0) continue;
-    if (creature.pushedDirection) advancePushedFrozenBall(state, creature, dt);
+    if (creature.pushedDirection) {
+      advancePushedFrozenBall(state, creature, dt);
+      hurtPlayerOnContact(state, creature);
+    }
     if (!state.creatures.includes(creature)) continue;
     creature.frozenSecondsRemaining = Math.max(0, remaining - dt);
     if (creature.frozenSecondsRemaining > 0) continue;

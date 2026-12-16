@@ -39,4 +39,24 @@ describe("launched blocks", () => {
     base.creatures = [{ ...template!, id: "c", x: 12, y: 3, tileX: 12, tileY: 3, alive: true }];
     expect(run(base, 300).creatures).toHaveLength(0);
   });
+
+  it("hurt the player when a pushed frozen ball bounces back", () => {
+    const state = springBounceState();
+    const template = initLevel(0).creatures[0]!;
+    state.blocks = [];
+    state.creatures = [
+      {
+        ...template,
+        id: "frozen",
+        x: 7,
+        y: 3,
+        tileX: 7,
+        tileY: 3,
+        alive: true,
+        frozenSecondsRemaining: 30,
+        pushedDirection: "left",
+      },
+    ];
+    expect(run(state, 300).player.lives).toBe(2);
+  });
 });
