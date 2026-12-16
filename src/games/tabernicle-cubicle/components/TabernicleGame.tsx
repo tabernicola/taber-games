@@ -701,30 +701,35 @@ export function TabernicleGame({ lang, initialLevel = 0 }: TabernicleGameProps) 
     "--tabernicle-board-ratio": boardColumns / boardRows,
   };
 
+  const actionProps = {
+    state: gameState,
+    lang,
+    onPauseToggle: togglePause,
+    onResetLevel: handleResetLevel,
+    onOpenHelp: () => setHelpOpen(true),
+  };
+
   return (
     <div className="tabernicle-game grid min-h-[100dvh] w-full grid-rows-[minmax(9rem,1fr)_auto_minmax(9rem,1fr)] items-center justify-items-center px-3 pt-4 sm:flex sm:min-h-0 sm:flex-col sm:gap-2 sm:px-0 sm:pt-0">
       <div className="tabernicle-toolbar mb-1 flex w-full items-center justify-between gap-2 self-start">
-        <Link
-          to="/$lang/tabernicle-cubicle"
-          params={{ lang }}
-          className="flex min-w-0 items-center gap-1.5 rounded-lg border border-stone-800 bg-stone-900/80 px-3 py-1.5 text-xs font-semibold text-stone-300 transition-colors hover:border-amber-600/60 hover:text-amber-400"
-        >
-          <ArrowLeft className="h-4 w-4 shrink-0" />
-          <span className="truncate">
-            {lang === "en"
-              ? "Back to Tabernicle"
-              : lang === "eus"
-                ? "Tabernicle-ra itzuli"
-                : "Volver"}
-          </span>
-        </Link>
-        <GameActions
-          state={gameState}
-          lang={lang}
-          onPauseToggle={togglePause}
-          onResetLevel={handleResetLevel}
-          onOpenHelp={() => setHelpOpen(true)}
-        />
+        <div className="flex min-w-0 items-center gap-1.5 sm:gap-2">
+          <Link
+            to="/$lang/tabernicle-cubicle"
+            params={{ lang }}
+            className="flex min-w-0 items-center gap-1.5 rounded-lg border border-stone-800 bg-stone-900/80 px-3 py-1.5 text-xs font-semibold text-stone-300 transition-colors hover:border-amber-600/60 hover:text-amber-400"
+          >
+            <ArrowLeft className="h-4 w-4 shrink-0" />
+            <span className="truncate">
+              {lang === "en"
+                ? "Back to Tabernicle"
+                : lang === "eus"
+                  ? "Tabernicle-ra itzuli"
+                  : "Volver"}
+            </span>
+          </Link>
+          <GameActions group="playback" {...actionProps} />
+        </div>
+        <GameActions group="settings" {...actionProps} />
       </div>
 
       {/* Main game board */}

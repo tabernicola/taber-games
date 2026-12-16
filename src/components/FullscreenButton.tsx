@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Maximize, Minimize } from "lucide-react";
 
 /**
  * Checks whether the browser allows requesting fullscreen on the document.
@@ -8,9 +9,9 @@ function canFullscreen(): boolean {
 }
 
 /**
- * Floating button (touch devices only) that lets the user enter or exit
- * fullscreen. Browsers require a user gesture, so it cannot start automatically.
- * Hidden when unsupported (e.g. iPhone Safari) or when installed as a standalone app.
+ * Button (touch devices only) that lets the user enter or exit fullscreen. Browsers
+ * require a user gesture, so it cannot start automatically. Hidden when unsupported
+ * (e.g. iPhone Safari); shown even when installed as a standalone app.
  */
 export function FullscreenButton() {
   const [supported, setSupported] = useState(false);
@@ -18,9 +19,9 @@ export function FullscreenButton() {
 
   useEffect(() => {
     const touch = window.matchMedia("(pointer: coarse)").matches;
-    const standalone = window.matchMedia("(display-mode: standalone)").matches;
-    setSupported(canFullscreen() && touch && !standalone);
+    setSupported(canFullscreen() && touch);
     const sync = () => setActive(!!document.fullscreenElement);
+    sync();
     document.addEventListener("fullscreenchange", sync);
     return () => document.removeEventListener("fullscreenchange", sync);
   }, []);
@@ -34,14 +35,16 @@ export function FullscreenButton() {
   };
 
   if (!supported) return null;
+  const label = active ? "Exit fullscreen" : "Enter fullscreen";
   return (
     <button
       type="button"
       onClick={toggle}
-      aria-label={active ? "Exit fullscreen" : "Enter fullscreen"}
-      className="fixed bottom-3 right-3 z-50 flex h-10 w-10 items-center justify-center rounded-full border border-white/20 bg-black/60 text-lg text-white backdrop-blur"
+      title={label}
+      aria-label={label}
+      className="rounded-lg border border-stone-800 bg-stone-900/80 p-2 text-stone-300 transition-colors hover:bg-stone-800 hover:text-amber-400"
     >
-      {active ? "⤡" : "⛶"}
+      {active ? <Minimize className="h-4 w-4" /> : <Maximize className="h-4 w-4" />}
     </button>
   );
 }

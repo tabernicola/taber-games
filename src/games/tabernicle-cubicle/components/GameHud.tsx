@@ -3,6 +3,7 @@ import type { GameState } from "../logic/types";
 import { sounds, updateVolume } from "../logic/audio";
 import { useState } from "react";
 import type { LangSlug } from "@/platform/i18n";
+import { FullscreenButton } from "@/components/FullscreenButton";
 
 interface GameActionsProps {
   state: GameState;
@@ -10,14 +11,18 @@ interface GameActionsProps {
   onResetLevel: () => void;
   onOpenHelp: () => void;
   onPauseToggle: () => void;
+  /** Which buttons to render: playback controls (left) or settings (right). */
+  group: "playback" | "settings";
 }
 
+/** Renders one half of the top-bar buttons so the bar can be split left and right. */
 export function GameActions({
   state,
   lang,
   onResetLevel,
   onOpenHelp,
   onPauseToggle,
+  group,
 }: GameActionsProps) {
   const [muted, setMuted] = useState(!sounds.enabled);
 
@@ -47,43 +52,50 @@ export function GameActions({
 
   return (
     <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
-      <button
-        onClick={toggleSound}
-        className="rounded-lg border border-stone-800 bg-stone-900/80 p-2 text-stone-300 transition-colors hover:bg-stone-800 hover:text-amber-400"
-        title={soundLabel}
-        aria-label={soundLabel}
-      >
-        {muted ? <VolumeX className="h-4 w-4" /> : <Volume2 className="h-4 w-4" />}
-      </button>
+      {group === "playback" ? (
+        <>
+          <button
+            onClick={onPauseToggle}
+            disabled={state.status !== "playing" && state.status !== "paused"}
+            className="rounded-lg border border-stone-800 bg-stone-900/80 p-2 text-stone-300 transition-colors hover:bg-stone-800 hover:text-amber-400 disabled:cursor-not-allowed disabled:opacity-50"
+            title={pauseLabel}
+            aria-label={pauseLabel}
+          >
+            {isPaused ? <Play className="h-4 w-4" /> : <Pause className="h-4 w-4" />}
+          </button>
 
-      <button
-        onClick={onPauseToggle}
-        disabled={state.status !== "playing" && state.status !== "paused"}
-        className="rounded-lg border border-stone-800 bg-stone-900/80 p-2 text-stone-300 transition-colors hover:bg-stone-800 hover:text-amber-400 disabled:cursor-not-allowed disabled:opacity-50"
-        title={pauseLabel}
-        aria-label={pauseLabel}
-      >
-        {isPaused ? <Play className="h-4 w-4" /> : <Pause className="h-4 w-4" />}
-      </button>
+          <button
+            onClick={onResetLevel}
+            disabled={state.status === "level_won"}
+            className="rounded-lg border border-stone-800 bg-stone-900/80 p-2 text-stone-300 transition-colors hover:bg-stone-800 hover:text-amber-400 disabled:cursor-not-allowed disabled:opacity-50"
+            title={resetLabel}
+            aria-label={resetLabel}
+          >
+            <RotateCcw className="h-4 w-4" />
+          </button>
+        </>
+      ) : (
+        <>
+          <FullscreenButton />
+          <button
+            onClick={toggleSound}
+            className="rounded-lg border border-stone-800 bg-stone-900/80 p-2 text-stone-300 transition-colors hover:bg-stone-800 hover:text-amber-400"
+            title={soundLabel}
+            aria-label={soundLabel}
+          >
+            {muted ? <VolumeX className="h-4 w-4" /> : <Volume2 className="h-4 w-4" />}
+          </button>
 
-      <button
-        onClick={onResetLevel}
-        disabled={state.status === "level_won"}
-        className="rounded-lg border border-stone-800 bg-stone-900/80 p-2 text-stone-300 transition-colors hover:bg-stone-800 hover:text-amber-400 disabled:cursor-not-allowed disabled:opacity-50"
-        title={resetLabel}
-        aria-label={resetLabel}
-      >
-        <RotateCcw className="h-4 w-4" />
-      </button>
-
-      <button
-        onClick={onOpenHelp}
-        className="rounded-lg border border-stone-800 bg-stone-900/80 p-2 text-stone-300 transition-colors hover:bg-stone-800 hover:text-amber-400"
-        title={helpLabel}
-        aria-label={helpLabel}
-      >
-        <HelpCircle className="h-4 w-4" />
-      </button>
+          <button
+            onClick={onOpenHelp}
+            className="rounded-lg border border-stone-800 bg-stone-900/80 p-2 text-stone-300 transition-colors hover:bg-stone-800 hover:text-amber-400"
+            title={helpLabel}
+            aria-label={helpLabel}
+          >
+            <HelpCircle className="h-4 w-4" />
+          </button>
+        </>
+      )}
     </div>
   );
 }
