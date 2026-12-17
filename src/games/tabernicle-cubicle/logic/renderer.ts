@@ -32,6 +32,8 @@ export interface LoadedImages {
   petrifiedRock: HTMLImageElement | null;
   petrifiedRunner: HTMLImageElement | null;
   meteor: HTMLImageElement | null;
+  volcanoSprite: HTMLImageElement | null;
+  moundSprite: HTMLImageElement | null;
 }
 
 export interface RenderEffects {
@@ -68,6 +70,8 @@ export function loadTaberImages(): LoadedImages {
       petrifiedRock: null,
       petrifiedRunner: null,
       meteor: null,
+      volcanoSprite: null,
+      moundSprite: null,
     };
   }
 
@@ -95,6 +99,10 @@ export function loadTaberImages(): LoadedImages {
   petrifiedRunner.src = "/tabernicle-cubicle/sprites/petrified-runner.png";
   const meteor = new Image();
   meteor.src = "/tabernicle-cubicle/sprites/meteor.png";
+  const volcanoSprite = new Image();
+  volcanoSprite.src = "/tabernicle-cubicle/sprites/vulcan.png";
+  const moundSprite = new Image();
+  moundSprite.src = "/tabernicle-cubicle/sprites/mound.png";
 
   return {
     spritesheet,
@@ -109,6 +117,8 @@ export function loadTaberImages(): LoadedImages {
     petrifiedRock,
     petrifiedRunner,
     meteor,
+    volcanoSprite,
+    moundSprite,
   };
 }
 
@@ -133,8 +143,8 @@ export function renderGame(
   const t = timeMs / 1000;
 
   renderGridBase(ctx, state, cellW, cellH, t, images.lavaTexture);
-  renderVolcanoes(ctx, state, cellW, cellH, t);
-  renderMounds(ctx, state, cellW, cellH);
+  renderVolcanoes(ctx, state, cellW, cellH, t, images.volcanoSprite);
+  renderMounds(ctx, state, cellW, cellH, images.moundSprite);
   renderEggs(ctx, state, cellW, cellH, t);
   renderRoughGround(ctx, state, cellW, cellH);
   renderBlocks(ctx, state, cellW, cellH);

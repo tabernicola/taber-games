@@ -11,6 +11,8 @@ import { playEffect, setEffectsEnabled, unlockEffects } from "./soundEffects";
 const MUSIC_PATH = "/tabernicle-cubicle/sound/level1.mp3";
 const LEVEL_INTRO_PATH = "/tabernicle-cubicle/sound/level-intro.mp3";
 const SHOOT_PATH = "/tabernicle-cubicle/sound/shoot.mp3";
+const SPRING_PATH = "/tabernicle-cubicle/sound/spring.mp3";
+const HAMMER_PATH = "/tabernicle-cubicle/sound/hammer.mp3";
 
 /**
  * Single HTMLAudioElement instance for background music.
@@ -19,6 +21,8 @@ const SHOOT_PATH = "/tabernicle-cubicle/sound/shoot.mp3";
 let musicElement: HTMLAudioElement | null = null;
 let levelIntroElement: HTMLAudioElement | null = null;
 let shootElement: HTMLAudioElement | null = null;
+let springElement: HTMLAudioElement | null = null;
+let hammerElement: HTMLAudioElement | null = null;
 
 /**
  * Whether music playback has been blocked by browser autoplay policy.
@@ -205,7 +209,13 @@ export function updateVolume(): void {
     levelIntroElement.volume = sounds.enabled ? 0.4 : 0;
   }
   if (shootElement) {
-    shootElement.volume = sounds.enabled ? 0.4: 0;
+    shootElement.volume = sounds.enabled ? 0.4 : 0;
+  }
+  if (springElement) {
+    springElement.volume = sounds.enabled ? 0.4 : 0;
+  }
+  if (hammerElement) {
+    hammerElement.volume = sounds.enabled ? 0.4 : 0;
   }
 }
 
@@ -214,6 +224,20 @@ export function playFire(): void {
   if (typeof window === "undefined") return;
   shootElement ??= new Audio(SHOOT_PATH);
   playCachedEffect(shootElement, 0.4);
+}
+
+/** Plays the impact sound when a block or frozen ball reaches a spring mechanism. */
+export function playSpringImpact(): void {
+  if (typeof window === "undefined") return;
+  springElement ??= new Audio(SPRING_PATH);
+  playCachedEffect(springElement, 0.4);
+}
+
+/** Plays the impact sound when the hammer is struck or hits a movable object. */
+export function playHammerImpact(): void {
+  if (typeof window === "undefined") return;
+  hammerElement ??= new Audio(HAMMER_PATH);
+  playCachedEffect(hammerElement, 0.4);
 }
 /** A quick club swing followed by a rounded wooden impact. */
 export function playClubSmash(): void {

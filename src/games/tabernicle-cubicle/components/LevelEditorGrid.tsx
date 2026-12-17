@@ -29,20 +29,8 @@ const TERRAIN_TOOLS: TileTool[] = [
 const ELEMENT_TOOLS: TileTool[] = [
   {
     char: "V",
-    label: "Volcán de bolas",
+    label: "Volcán",
     cellClass: "bg-red-800 text-amber-200",
-    rotatable: true,
-  },
-  {
-    char: "W",
-    label: "Volcán de runners",
-    cellClass: "bg-blue-800 text-cyan-100",
-    rotatable: true,
-  },
-  {
-    char: "Z",
-    label: "Volcán de bombas",
-    cellClass: "bg-fuchsia-950 text-rose-200",
     rotatable: true,
   },
   {
@@ -139,8 +127,6 @@ const ELEMENT_TOOL_BY_CHAR = new Map(
 );
 const ROTATABLE_CHARS = new Set([
   "V",
-  "W",
-  "Z",
   "P",
   "C",
   "N",
@@ -533,7 +519,7 @@ function getCellDirection(map: string[], directions: string[], x: number, y: num
   }
   const legacy = getLegacyElementDirection(marker);
   if (legacy) return legacy;
-  if (marker === "P" || marker === "V" || marker === "W" || marker === "Z") return "down";
+  if (marker === "P" || marker === "V") return "down";
   return "up";
 }
 

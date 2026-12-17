@@ -61,26 +61,15 @@ export function initLevel(
       const char = rowStr[c] || ".";
       switch (char) {
         case "V":
-        case "W":
-        case "Z": {
           grid[r]![c] = "volcano";
-          const volcanoKind = char === "W" ? "runner" : char === "Z" ? "bomb" : "ball";
           volcanoes.push({
             x: c,
             y: r,
-            kind: volcanoKind,
             direction: getElementDirection({ elementDirections: directionsMap }, c, r),
             cooldown: levelDef.volcanoCooldown,
             timer: levelDef.volcanoCooldown,
-            maxCreatures:
-              volcanoKind === "runner"
-                ? (levelDef.maxRunners ?? levelDef.maxCreatures)
-                : volcanoKind === "bomb"
-                  ? (levelDef.maxBombs ?? levelDef.maxCreatures)
-                  : (levelDef.maxBalls ?? levelDef.maxCreatures),
           });
           break;
-        }
         case "P":
           startPlayerPos = {
             x: c,
@@ -179,6 +168,11 @@ export function initLevel(
     petrifiedSmokeEffects: [],
     creatures,
     volcanoes,
+    creatureLimits: {
+      ball: levelDef.maxBalls ?? levelDef.maxCreatures,
+      runner: levelDef.maxRunners ?? levelDef.maxCreatures,
+      bomb: levelDef.maxBombs ?? levelDef.maxCreatures,
+    },
     springs,
     hammers,
     eggs,

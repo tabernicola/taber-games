@@ -1,7 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 import { initLevel, stepGame } from "./engine";
 import { damageFloorInBlast, isDamagedFloor } from "./engine/damaged-floor";
-import { advanceFrozenBalls, updateCreatures, updateVolcanoes } from "./engine/creature-simulation";
+import { advanceFrozenBalls, updateCreatures } from "./engine/creature-simulation";
+import { updateVolcanoes } from "./engine/volcano-spawn";
 import { updateBlocks } from "./engine/block-simulation";
 import { renderDamagedFloor } from "./renderer/damaged-floor";
 import { renderGridBase } from "./renderer/grid";
@@ -163,7 +164,7 @@ describe("bomb-damaged floor", () => {
     expect(walker.tileX).toBe(2);
 
     state.creatures = [];
-    state.volcanoes = [{ x: 3, y: 2, cooldown: 1, timer: 0, maxCreatures: 1, direction: "down" }];
+    state.volcanoes = [{ x: 3, y: 2, cooldown: 1, timer: 0, direction: "down" }];
     state.grid[2][3] = "volcano";
     state.grid[2][2] = state.grid[2][4] = state.grid[1][3] = "wall";
     updateVolcanoes(state, 0.1, 10, 7);

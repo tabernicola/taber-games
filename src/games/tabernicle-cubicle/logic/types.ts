@@ -135,9 +135,9 @@ export interface LavaCreature {
   dir: Direction;
   moveCooldown: number;
   movesSinceRetarget?: number;
+  previousTileX?: number;
+  previousTileY?: number;
   frozenSecondsRemaining?: number;
-  targetPivotX?: number;
-  targetPivotY?: number;
   turnsBesidePivot?: number;
   bombPhase?: "running" | "priming" | "exploding";
   bombTimerSeconds?: number;
@@ -148,11 +148,20 @@ export interface LavaCreature {
 export interface VolcanoSpawner {
   x: number;
   y: number;
-  kind?: CreatureKind;
   direction?: Direction;
   cooldown: number;
   timer: number;
-  maxCreatures: number;
+  spawn?: VolcanoSpawn;
+}
+
+/** Progress of the open/close animation that surrounds a creature spawn. */
+export interface VolcanoSpawn {
+  phase: "opening" | "closing";
+  kind: CreatureKind;
+  elapsedSeconds: number;
+  exitX: number;
+  exitY: number;
+  direction: Direction;
 }
 
 export interface Spring {
@@ -247,6 +256,8 @@ export interface GameState {
   petrifiedSmokeEffects: PetrifiedSmokeEffect[];
   creatures: LavaCreature[];
   volcanoes: VolcanoSpawner[];
+  /** Maximum number of living creatures of each kind that volcanoes may keep on the board. */
+  creatureLimits: Record<CreatureKind, number>;
   springs: Spring[];
   hammers: Hammer[];
   eggs: DinoEgg[];

@@ -92,8 +92,8 @@ export function HowToPlayModal({ isOpen, onClose, lang }: HowToPlayModalProps) {
                 {isEu
                   ? "Kolpatu lurra porrarekin tontor bat altxatzeko; blokeak gelditu egingo dira norabidea aldatzeko. Runner-ak tontorretara joan eta hiru txandaren ondoren kendu egiten dituzte."
                   : isEn
-                    ? "Strike the ground with your club to raise a pivot mound that stops sliding blocks. Runners approach mounds and remove them after three turns."
-                    : "Golpea el suelo con el garrote para levantar un pivote que frena los bloques y te permite redirigirlos. Los runners se acercan y lo deshacen tras tres turnos."}
+                    ? "Strike the ground with your club to raise a pivot mound that stops sliding blocks. Runners always chase you, and only remove a mound after three turns if it leaves them trapped."
+                    : "Golpea el suelo con el garrote para levantar un pivote que frena los bloques y te permite redirigirlos. Los runners siempre van a por ti y solo deshacen un pivote, tras tres turnos, si se quedan atrapados."}
               </p>
             </div>
           </div>

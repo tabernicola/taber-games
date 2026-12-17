@@ -18,7 +18,13 @@ import {
   SPRING_COMPRESSION_DURATION_SECONDS,
   SPRING_TRIGGER_DISTANCE_TILES,
 } from "../springs";
-import { playBlockStop, playHurt, playLavaFill } from "../audio";
+import {
+  playBlockStop,
+  playHammerImpact,
+  playHurt,
+  playLavaFill,
+  playSpringImpact,
+} from "../audio";
 import { displaceEggAt } from "./egg-displacement";
 import { isDamagedFloor } from "./damaged-floor";
 
@@ -55,6 +61,7 @@ export function updateHammerSwings(state: GameState, dt: number): void {
     if (hit) {
       hammer.rotation = getRotationBeforeImpact(hit.rotation, animation.rotationDelta);
       hammer.rotationAnimation = undefined;
+      playHammerImpact();
       if ("block" in hit) launchBlockFromHammer(hit.block, hammer);
       else launchFrozenBallFromHammer(hit.creature, hammer);
       continue;
@@ -351,6 +358,7 @@ function reachSpringMechanism(
   block.tileY = spring.mechanism.y;
   block.slideDir = spring.direction;
   spring.animationPhase = "separating";
+  playSpringImpact();
   block.springPauseSeconds = Math.max(
     0,
     SPRING_COMPRESSION_DURATION_SECONDS - (spring.animationElapsedSeconds ?? 0),
@@ -397,6 +405,7 @@ function handleHammerImpact(
     stopBlockAtHammer(block, tileX, tileY);
     if (findHammerAtCell(state.hammers, tileX, tileY)) {
       if (hammer.rotationAnimation) {
+        playHammerImpact();
         hammer.rotation = normalizeRotation(Math.round(getCurrentHammerRotation(hammer) / 90) * 90);
         hammer.rotationAnimation = undefined;
         launchBlockFromHammer(block, hammer);
@@ -445,6 +454,7 @@ export function startHammerSwing(
   incomingDirection: Direction,
   sourceKind: "block" | "creature" = "block",
 ): void {
+  playHammerImpact();
   const targetRotation = getHammerImpactRotation(incomingDirection);
   let rotationDelta = ((targetRotation - hammer.rotation + 540) % 360) - 180;
   if (Math.abs(rotationDelta) < 1) rotationDelta = 360;

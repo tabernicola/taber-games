@@ -11,6 +11,7 @@ import {
   playClubSmash,
   playEggCollect,
   playFire,
+  playHammerImpact,
   playFootstep,
   playStageClear,
 } from "../audio";
@@ -72,6 +73,7 @@ export function handlePlayerHitHammer(
     elapsedSeconds: 0,
     durationSeconds: HAMMER_SWING_DURATION_SECONDS,
   };
+  playHammerImpact();
 }
 
 /** Breaks a block against a wall or starts it sliding away from the player. */

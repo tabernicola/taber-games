@@ -21,7 +21,14 @@ import {
   RUNNER_FREEZE_DURATION_SECONDS,
   RUNNER_MOVE_INTERVAL_SECONDS,
 } from "./constants";
-import { playBlockBreak, playCalcine, playCreatureSpawn, playHurt, playLavaFill } from "../audio";
+import {
+  playBlockBreak,
+  playCalcine,
+  playHammerImpact,
+  playHurt,
+  playLavaFill,
+  playSpringImpact,
+} from "../audio";
 import { PETRIFIED_ROCK_LIFETIME_SECONDS } from "./constants";
 import { SPRING_COMPRESSION_DURATION_SECONDS, SPRING_TRIGGER_DISTANCE_TILES } from "../springs";
 import { collectPrizeAt } from "./prize-collection";
@@ -30,6 +37,7 @@ import { isInBombBlast } from "./bomb-blast";
 
 type Creature = GameState["creatures"][number];
 const CREATURE_RETARGET_INTERVAL_MOVES = 3;
+const DIRECTIONS: Direction[] = ["up", "right", "down", "left"];
 
 /** Moves flames and removes them after their first terrain or creature collision. */
 export function updateFlames(
@@ -390,6 +398,7 @@ function resolveFrozenSpringMechanism(state: GameState, creature: Creature): boo
     SPRING_COMPRESSION_DURATION_SECONDS - (spring.animationElapsedSeconds ?? 0),
   );
   spring.animationPhase = "separating";
+  playSpringImpact();
   return true;
 }
 
@@ -421,6 +430,7 @@ function handleFrozenBallHammerImpact(
   creature.springPauseSeconds = undefined;
 
   if (hammer.rotationAnimation) {
+    playHammerImpact();
     const animation = hammer.rotationAnimation;
     hammer.rotation =
       animation.startRotation +
@@ -491,119 +501,6 @@ function destroyPushedFrozenBall(state: GameState, creature: Creature, direction
     duration: 0.4,
   });
   playBlockBreak();
-}
-
-/** Advances volcano timers and spawns creatures into available adjacent tiles. */
-export function updateVolcanoes(
-  state: GameState,
-  dt: number,
-  gridCols: number,
-  gridRows: number,
-): void {
-  const activeCounts: Record<CreatureKind, number> = {
-    ball: countActiveCreatures(state, "ball"),
-    runner: countActiveCreatures(state, "runner"),
-    bomb: countActiveCreatures(state, "bomb"),
-  };
-  for (const volcano of state.volcanoes) {
-    volcano.timer -= dt;
-    if (volcano.timer > 0) continue;
-    volcano.timer = volcano.cooldown;
-    const kind = volcano.kind ?? "ball";
-    if (activeCounts[kind] >= volcano.maxCreatures) continue;
-    if (spawnVolcanoCreature(state, volcano, gridCols, gridRows)) activeCounts[kind]++;
-  }
-}
-
-/** Counts living creatures of one type, including frozen ones. */
-function countActiveCreatures(state: GameState, kind: CreatureKind): number {
-  return state.creatures.filter((creature) => creature.alive && (creature.kind ?? "ball") === kind)
-    .length;
-}
-
-/** Spawns a creature in the first eligible adjacent tile. */
-function spawnVolcanoCreature(
-  state: GameState,
-  volcano: GameState["volcanoes"][number],
-  gridCols: number,
-  gridRows: number,
-): boolean {
-  const directions = getVolcanoSpawnDirections(volcano);
-  for (const direction of directions) {
-    const { dx, dy } = getDirDelta(direction);
-    const x = volcano.x + dx;
-    const y = volcano.y + dy;
-    if (!canSpawnAt(state, x, y, gridCols, gridRows)) continue;
-    addVolcanoCreature(
-      state,
-      x,
-      y,
-      volcano.direction ?? direction,
-      volcano.kind ?? "ball",
-      volcano.direction !== undefined,
-    );
-    return true;
-  }
-  return false;
-}
-
-/** Starts spawn direction checks at the volcano's selected facing when available. */
-function getVolcanoSpawnDirections(volcano: GameState["volcanoes"][number]): Direction[] {
-  if (!volcano.direction) return ["down", "left", "right", "up"];
-  const directions: Direction[] = ["up", "right", "down", "left"];
-  const start = directions.indexOf(volcano.direction);
-  return [...directions.slice(start), ...directions.slice(0, start)];
-}
-
-/** Checks whether a tile is open for a newly spawned creature. */
-function canSpawnAt(
-  state: GameState,
-  x: number,
-  y: number,
-  gridCols: number,
-  gridRows: number,
-): boolean {
-  if (x < 0 || x >= gridCols || y < 0 || y >= gridRows) return false;
-  const isSpawnFloor = state.grid[y][x] === "empty" || state.filledLava[y][x];
-  return (
-    isSpawnFloor &&
-    !isDamagedFloor(state.damagedFloor, x, y) &&
-    !state.mounds.some((mound) => mound.x === x && mound.y === y) &&
-    !state.prizes.some((prize) => !prize.collected && prize.x === x && prize.y === y) &&
-    !state.blocks.some((block) => block.tileX === x && block.tileY === y) &&
-    !state.creatures.some((creature) => creature.tileX === x && creature.tileY === y)
-  );
-}
-
-/** Adds a new creature at the selected volcano exit. */
-function addVolcanoCreature(
-  state: GameState,
-  x: number,
-  y: number,
-  direction: Direction,
-  kind: CreatureKind,
-  honorInitialDirection: boolean,
-): void {
-  state.creatures.push({
-    id: `creature-${Date.now()}-${Math.random()}`,
-    kind,
-    x,
-    y,
-    tileX: x,
-    tileY: y,
-    dir: direction,
-    moveCooldown:
-      kind === "runner"
-        ? RUNNER_MOVE_INTERVAL_SECONDS
-        : kind === "bomb"
-          ? BOMB_MOVE_INTERVAL_SECONDS
-          : CREATURE_MOVE_INTERVAL_SECONDS,
-    movesSinceRetarget: honorInitialDirection ? 0 : undefined,
-    bombPhase: kind === "bomb" ? "running" : undefined,
-    bombTimerSeconds: kind === "bomb" ? 0 : undefined,
-    alive: true,
-  });
-  playCreatureSpawn();
 }
 
 /** Moves living creatures toward the player and applies contact damage. */
@@ -762,8 +659,8 @@ function advanceCreature(state: GameState, creature: Creature, dt: number): void
   creature.moveCooldown -= dt;
   if (creature.moveCooldown <= 0) {
     creature.moveCooldown = getCreatureMoveInterval(creature);
-    if (creature.kind === "runner" && waitAtPivot(state, creature)) return;
-    attemptCreatureStep(state, creature, getCreatureTarget(state, creature));
+    if (creature.kind === "runner" && breakPivotWhenBlocked(state, creature)) return;
+    attemptCreatureStep(state, creature, getCreatureTarget(state));
   }
   moveCreatureTowardTile(creature, dt, getCreatureMoveInterval(creature));
 }
@@ -773,61 +670,73 @@ function getCreatureMoveInterval(creature: Creature): number {
   return creature.kind === "runner" ? RUNNER_MOVE_INTERVAL_SECONDS : CREATURE_MOVE_INTERVAL_SECONDS;
 }
 
-/** Returns the targeted mound for a runner, or the player position otherwise. */
-function getCreatureTarget(state: GameState, creature: Creature): { x: number; y: number } {
-  if (creature.kind !== "runner") {
-    return { x: state.player.tileX, y: state.player.tileY };
-  }
-  const currentPivot = state.mounds.find(
-    (mound) => mound.x === creature.targetPivotX && mound.y === creature.targetPivotY,
-  );
-  const targetPivot =
-    currentPivot ??
-    [...state.mounds].sort(
-      (a, b) =>
-        Math.abs(a.x - creature.tileX) +
-        Math.abs(a.y - creature.tileY) -
-        (Math.abs(b.x - creature.tileX) + Math.abs(b.y - creature.tileY)),
-    )[0];
-  if (!targetPivot) {
-    creature.targetPivotX = undefined;
-    creature.targetPivotY = undefined;
-    creature.turnsBesidePivot = 0;
-    return { x: state.player.tileX, y: state.player.tileY };
-  }
-  if (!currentPivot) {
-    creature.targetPivotX = targetPivot.x;
-    creature.targetPivotY = targetPivot.y;
-    creature.turnsBesidePivot = 0;
-  }
-  return targetPivot;
+/** Returns the player's tile: every creature, runners included, always chases the player. */
+function getCreatureTarget(state: GameState): { x: number; y: number } {
+  return { x: state.player.tileX, y: state.player.tileY };
 }
 
-/** Holds a runner beside its selected pivot and removes it after three turns. */
-function waitAtPivot(state: GameState, creature: Creature): boolean {
-  const target = getCreatureTarget(state, creature);
-  const distance = Math.abs(target.x - creature.tileX) + Math.abs(target.y - creature.tileY);
-  if (distance !== 1) {
+/** Checks whether a creature could step onto the given tile. */
+function canCreatureEnter(state: GameState, creature: Creature, x: number, y: number): boolean {
+  const occupied = state.creatures.some(
+    (other) => other.alive && other.id !== creature.id && other.tileX === x && other.tileY === y,
+  );
+  return (
+    !occupied &&
+    isWalkableForCreature(
+      x,
+      y,
+      state.grid,
+      state.filledLava,
+      state.mounds,
+      state.blocks,
+      state.hammers,
+      state.creatures,
+      state.prizes,
+      state.damagedFloor,
+    )
+  );
+}
+
+/** Checks that the creature cannot move in any of the four directions. */
+function isBlockedOnAllSides(state: GameState, creature: Creature): boolean {
+  return DIRECTIONS.every((direction) => {
+    const { dx, dy } = getDirDelta(direction);
+    return !canCreatureEnter(state, creature, creature.tileX + dx, creature.tileY + dy);
+  });
+}
+
+/** Returns the direction of a mound adjacent to the creature, if any. */
+function findAdjacentMoundDirection(state: GameState, creature: Creature): Direction | undefined {
+  return DIRECTIONS.find((direction) => {
+    const { dx, dy } = getDirDelta(direction);
+    return state.mounds.some(
+      (mound) => mound.x === creature.tileX + dx && mound.y === creature.tileY + dy,
+    );
+  });
+}
+
+/**
+ * Handles a runner enclosed on every side: it faces an adjacent pivot and removes it
+ * after three turns. Returns true while the runner is stuck and must not chase.
+ */
+function breakPivotWhenBlocked(state: GameState, creature: Creature): boolean {
+  if (!isBlockedOnAllSides(state, creature)) {
     creature.turnsBesidePivot = 0;
     return false;
   }
-  const deltaX = target.x - creature.tileX;
-  const deltaY = target.y - creature.tileY;
-  const requiredDir: Direction =
-    deltaX > 0 ? "right" : deltaX < 0 ? "left" : deltaY > 0 ? "down" : "up";
-  if (creature.dir !== requiredDir) {
-    creature.dir = requiredDir;
+  const direction = findAdjacentMoundDirection(state, creature);
+  if (!direction) return true;
+  if (creature.dir !== direction) {
+    creature.dir = direction;
     creature.turnsBesidePivot = 0;
     return true;
   }
   creature.turnsBesidePivot = (creature.turnsBesidePivot ?? 0) + 1;
   if (creature.turnsBesidePivot > 2) {
-    const moundIndex = state.mounds.findIndex(
-      (mound) => mound.x === target.x && mound.y === target.y,
-    );
-    if (moundIndex >= 0) state.mounds.splice(moundIndex, 1);
-    creature.targetPivotX = undefined;
-    creature.targetPivotY = undefined;
+    const { dx, dy } = getDirDelta(direction);
+    const x = creature.tileX + dx;
+    const y = creature.tileY + dy;
+    state.mounds = state.mounds.filter((mound) => mound.x !== x || mound.y !== y);
     creature.turnsBesidePivot = 0;
   }
   return true;
@@ -839,48 +748,164 @@ function attemptCreatureStep(
   creature: Creature,
   target: { x: number; y: number },
 ): void {
-  const movesSinceRetarget = creature.movesSinceRetarget ?? CREATURE_RETARGET_INTERVAL_MOVES;
-  if (movesSinceRetarget >= CREATURE_RETARGET_INTERVAL_MOVES) {
-    creature.dir = getDirectChaseDirection(creature, target.x, target.y);
-    creature.movesSinceRetarget = 0;
+  if (creature.kind === "runner") {
+    creature.dir = getRunnerChaseDirection(state, creature, target);
+  } else {
+    const movesSinceRetarget = creature.movesSinceRetarget ?? CREATURE_RETARGET_INTERVAL_MOVES;
+    if (movesSinceRetarget >= CREATURE_RETARGET_INTERVAL_MOVES) {
+      creature.dir = getDirectChaseDirection(creature, target.x, target.y);
+      creature.movesSinceRetarget = 0;
+    }
   }
 
   const { dx, dy } = getDirDelta(creature.dir);
   const nextX = creature.tileX + dx;
   const nextY = creature.tileY + dy;
-  const occupiedByCreature = state.creatures.some(
-    (other) =>
-      other.alive && other.id !== creature.id && other.tileX === nextX && other.tileY === nextY,
-  );
-  const canMove =
-    !occupiedByCreature &&
-    isWalkableForCreature(
-      nextX,
-      nextY,
-      state.grid,
-      state.filledLava,
-      state.mounds,
-      state.blocks,
-      state.hammers,
-      state.creatures,
-      state.prizes,
-      state.damagedFloor,
-    );
-  if (!canMove) {
-    creature.dir = rotateDirCW(creature.dir);
+  if (!canCreatureEnter(state, creature, nextX, nextY)) {
+    if (creature.kind !== "runner") {
+      creature.dir = rotateDirCW(creature.dir);
+      creature.movesSinceRetarget = 0;
+      return;
+    }
+    creature.dir = getClosestOpenDirection(state, creature, target);
     creature.movesSinceRetarget = 0;
     return;
   }
 
   const prevX = creature.tileX;
   const prevY = creature.tileY;
+  creature.previousTileX = prevX;
+  creature.previousTileY = prevY;
   creature.tileX = nextX;
   creature.tileY = nextY;
   creature.movesSinceRetarget = (creature.movesSinceRetarget ?? 0) + 1;
   displaceEggAt(state, nextX, nextY, prevX, prevY);
 }
 
-/** Chooses the cardinal direction that most directly reduces distance to the player. */
+/**
+ * Finds a shortest cardinal path to the player using BFS and returns the runner's
+ * first step. This avoids clockwise turns that cause the runner to patrol a dead end.
+ */
+function getRunnerChaseDirection(
+  state: GameState,
+  creature: Creature,
+  target: { x: number; y: number },
+): Direction {
+  const startKey = `${creature.tileX},${creature.tileY}`;
+  const targetKey = `${target.x},${target.y}`;
+  const queue: { x: number; y: number }[] = [{ x: creature.tileX, y: creature.tileY }];
+  const visited = new Set([startKey]);
+  const firstStep = new Map<string, Direction>();
+
+  for (let index = 0; index < queue.length; index++) {
+    const current = queue[index]!;
+    const currentKey = `${current.x},${current.y}`;
+    if (currentKey === targetKey) {
+      const direction = firstStep.get(currentKey);
+      if (direction) return direction;
+      return creature.dir;
+    }
+
+    for (const direction of getPreferredDirections(current, target)) {
+      const { dx, dy } = getDirDelta(direction);
+      const nextX = current.x + dx;
+      const nextY = current.y + dy;
+      const nextKey = `${nextX},${nextY}`;
+      if (visited.has(nextKey)) continue;
+      if (
+        currentKey === startKey &&
+        nextKey !== targetKey &&
+        isPreviousTile(creature, nextX, nextY) &&
+        hasAlternativeRunnerExit(state, creature, target)
+      ) {
+        continue;
+      }
+      if (nextKey !== targetKey && !canCreatureEnter(state, creature, nextX, nextY)) continue;
+
+      visited.add(nextKey);
+      firstStep.set(nextKey, currentKey === startKey ? direction : firstStep.get(currentKey)!);
+      queue.push({ x: nextX, y: nextY });
+    }
+  }
+
+  return getClosestOpenDirection(state, creature, target);
+}
+
+/** Returns whether a tile is the runner's immediately previous tile. */
+function isPreviousTile(creature: Creature, x: number, y: number): boolean {
+  return creature.previousTileX === x && creature.previousTileY === y;
+}
+
+/** Checks whether a runner has an open exit other than its previous tile. */
+function hasAlternativeRunnerExit(
+  state: GameState,
+  creature: Creature,
+  target: { x: number; y: number },
+): boolean {
+  return DIRECTIONS.some((direction) => {
+    const { dx, dy } = getDirDelta(direction);
+    const x = creature.tileX + dx;
+    const y = creature.tileY + dy;
+    return (
+      (x === target.x && y === target.y) ||
+      (!isPreviousTile(creature, x, y) && canCreatureEnter(state, creature, x, y))
+    );
+  });
+}
+
+/** Orders directions toward the target first, while keeping a stable fallback. */
+function getPreferredDirections(
+  position: { x: number; y: number },
+  target: { x: number; y: number },
+): Direction[] {
+  const byDistance = (direction: Direction): number => {
+    const { dx, dy } = getDirDelta(direction);
+    return Math.abs(target.x - (position.x + dx)) + Math.abs(target.y - (position.y + dy));
+  };
+  return [...DIRECTIONS].sort((first, second) => {
+    const distanceDifference = byDistance(first) - byDistance(second);
+    return distanceDifference !== 0
+      ? distanceDifference
+      : DIRECTIONS.indexOf(first) - DIRECTIONS.indexOf(second);
+  });
+}
+
+/** Chooses the open neighbour that is geographically closest to the target. */
+function getClosestOpenDirection(
+  state: GameState,
+  creature: Creature,
+  target: { x: number; y: number },
+): Direction {
+  let openDirections = DIRECTIONS.filter((direction) => {
+    const { dx, dy } = getDirDelta(direction);
+    return canCreatureEnter(state, creature, creature.tileX + dx, creature.tileY + dy);
+  });
+  if (creature.previousTileX !== undefined && creature.previousTileY !== undefined) {
+    const withoutPrevious = openDirections.filter((direction) => {
+      const { dx, dy } = getDirDelta(direction);
+      return (
+        creature.tileX + dx !== creature.previousTileX ||
+        creature.tileY + dy !== creature.previousTileY
+      );
+    });
+    if (withoutPrevious.length > 0) openDirections = withoutPrevious;
+  }
+  if (openDirections.length === 0) return creature.dir;
+
+  return openDirections.sort((first, second) => {
+    const firstDelta = getDirDelta(first);
+    const secondDelta = getDirDelta(second);
+    const firstDistance =
+      Math.abs(target.x - (creature.tileX + firstDelta.dx)) +
+      Math.abs(target.y - (creature.tileY + firstDelta.dy));
+    const secondDistance =
+      Math.abs(target.x - (creature.tileX + secondDelta.dx)) +
+      Math.abs(target.y - (creature.tileY + secondDelta.dy));
+    return firstDistance - secondDistance;
+  })[0]!;
+}
+
+/** Chooses the cardinal direction that most directly reduces distance to a target. */
 function getDirectChaseDirection(
   creature: Creature,
   playerTileX: number,

@@ -145,38 +145,27 @@ function RingIcon({ className }: { className?: string }) {
 /**
  * Draws the same cone, crater and smoke used by the volcano renderer.
  */
-function VolcanoIcon({
-  kind,
-  className,
-}: {
-  kind: "ball" | "runner" | "bomb";
-  className?: string;
-}) {
-  const base = kind === "runner" ? "#172c43" : kind === "bomb" ? "#2a1828" : "#382015";
-  const outline = kind === "runner" ? "#081522" : kind === "bomb" ? "#140814" : "#1b0d07";
-  const glow = kind === "runner" ? "#27dcff" : kind === "bomb" ? "#ff2a6d" : "#ff7800";
-  const smoke = kind === "runner" ? "#64bef5" : kind === "bomb" ? "#ff5a8c" : "#b4a098";
+function VolcanoIcon({ className }: { className?: string }) {
   return (
     <svg aria-hidden="true" className={className} viewBox="0 0 64 64">
-      <circle cx="32" cy="11" r="8" fill={smoke} opacity=".5" />
-      <path d="M7 59 22 17h20l15 42Z" fill={base} stroke={outline} strokeWidth="4" />
-      <ellipse cx="32" cy="17" rx="12" ry="6" fill={glow} />
+      <circle cx="32" cy="11" r="8" fill="#b4a098" opacity=".5" />
+      <path d="M7 59 22 17h20l15 42Z" fill="#382015" stroke="#1b0d07" strokeWidth="4" />
+      <ellipse cx="32" cy="17" rx="12" ry="6" fill="#ff7800" />
     </svg>
   );
 }
 
 /**
- * Draws a log-shaped mound preview without platform-dependent emoji rendering.
+ * Shows the mound sprite used by the game renderer.
  */
 function MoundIcon({ className }: { className?: string }) {
   return (
-    <svg aria-hidden="true" className={className} viewBox="0 0 64 64">
-      <path d="M9 35 18 19l37 8-7 20-37-4Z" fill="#86502a" stroke="#3b2415" strokeWidth="4" />
-      <path d="m18 19 5-7 37 8-5 7Z" fill="#bd7a3d" stroke="#3b2415" strokeWidth="3" />
-      <ellipse cx="15" cy="34" rx="7" ry="10" fill="#d29552" stroke="#3b2415" strokeWidth="3" />
-      <ellipse cx="15" cy="34" rx="3" ry="5" fill="none" stroke="#71411f" strokeWidth="2" />
-      <path d="m27 22 29 6M24 37l27 6" stroke="#71411f" strokeWidth="2" />
-    </svg>
+    <img
+      alt=""
+      aria-hidden="true"
+      className={`object-contain ${className ?? ""}`}
+      src="/tabernicle-cubicle/sprites/mound.png"
+    />
   );
 }
 
@@ -215,14 +204,7 @@ export function LevelEditorIcon({
   }
   if (char === "B") return <BlockIcon className={className} />;
   if (char === "E") return <RingIcon className={className} />;
-  if (char === "V" || char === "W" || char === "Z") {
-    return (
-      <VolcanoIcon
-        kind={char === "W" ? "runner" : char === "Z" ? "bomb" : "ball"}
-        className={className}
-      />
-    );
-  }
+  if (char === "V") return <VolcanoIcon className={className} />;
   if (char === "O") return <MoundIcon className={className} />;
   const prize = getPrizeDefinition(char);
   if (prize) {

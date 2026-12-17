@@ -16,3 +16,6 @@ export const PETRIFIED_ROCK_LIFETIME_SECONDS = 25;
 export const RUNNER_FREEZE_DURATION_SECONDS = PETRIFIED_ROCK_LIFETIME_SECONDS;
 export const HAMMER_SWING_DURATION_SECONDS = 0.42;
 export const EGG_FLY_DURATION_SECONDS = 0.35;
+
+/** Time the volcano takes to split open (and to close again) around a spawning creature. */
+export const VOLCANO_OPEN_DURATION_SECONDS = 0.7;

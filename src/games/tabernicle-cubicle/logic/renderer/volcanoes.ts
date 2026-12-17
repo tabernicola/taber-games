@@ -1,4 +1,5 @@
-import type { CreatureKind, GameState } from "../types";
+import type { CreatureKind, GameState, VolcanoSpawn } from "../types";
+import { VOLCANO_OPEN_DURATION_SECONDS } from "../engine/constants";
 
 /**
  * Renders the base cone of a volcano spawner.
@@ -75,9 +76,47 @@ function renderVolcanoSmoke(
   ctx.fill();
 }
 
+const VOLCANO_FRAMES = 8;
+const VOLCANO_FRAME_SIZE = 128;
+
 /**
- * Renders all volcano spawners in the game state.
- * Each volcano consists of base, crater, and smoke.
+ * Picks the sprite frame: the first one at rest, opening forwards and closing in reverse.
+ */
+export function getVolcanoFrameIndex(spawn: VolcanoSpawn | undefined): number {
+  if (!spawn) return 0;
+  const progress = Math.min(1, spawn.elapsedSeconds / VOLCANO_OPEN_DURATION_SECONDS);
+  const frame = Math.min(VOLCANO_FRAMES - 1, Math.floor(progress * VOLCANO_FRAMES));
+  return spawn.phase === "opening" ? frame : VOLCANO_FRAMES - 1 - frame;
+}
+
+/**
+ * Draws one volcano frame.
+ */
+function renderVolcanoSprite(
+  ctx: CanvasRenderingContext2D,
+  sprite: HTMLImageElement,
+  volcano: GameState["volcanoes"][number],
+  cellW: number,
+  cellH: number,
+) {
+  ctx.save();
+  ctx.drawImage(
+    sprite,
+    getVolcanoFrameIndex(volcano.spawn) * VOLCANO_FRAME_SIZE,
+    0,
+    VOLCANO_FRAME_SIZE,
+    VOLCANO_FRAME_SIZE,
+    volcano.x * cellW,
+    volcano.y * cellH,
+    cellW,
+    cellH,
+  );
+  ctx.restore();
+}
+
+/**
+ * Renders all volcano spawners, using the sprite sheet once it has loaded and
+ * the vector fallback before that.
  */
 export function renderVolcanoes(
   ctx: CanvasRenderingContext2D,
@@ -85,14 +124,29 @@ export function renderVolcanoes(
   cellW: number,
   cellH: number,
   t: number,
+  sprite: HTMLImageElement | null = null,
 ) {
   for (const volcano of state.volcanoes) {
-    const vx = volcano.x * cellW;
-    const vy = volcano.y * cellH;
-
-    const kind = volcano.kind ?? "ball";
-    renderVolcanoBase(ctx, vx, vy, cellW, cellH, kind);
-    renderVolcanoCrater(ctx, vx, vy, cellW, cellH, t, kind);
-    renderVolcanoSmoke(ctx, vx, vy, cellW, cellH, t, kind);
+    if (sprite?.complete && sprite.naturalWidth > 0) {
+      renderVolcanoSprite(ctx, sprite, volcano, cellW, cellH);
+      continue;
+    }
+    renderVolcanoFallback(ctx, volcano, cellW, cellH, t);
   }
+}
+
+/** Draws the original vector volcano (base, crater and smoke). */
+function renderVolcanoFallback(
+  ctx: CanvasRenderingContext2D,
+  volcano: GameState["volcanoes"][number],
+  cellW: number,
+  cellH: number,
+  t: number,
+) {
+  const vx = volcano.x * cellW;
+  const vy = volcano.y * cellH;
+  const kind: CreatureKind = "ball";
+  renderVolcanoBase(ctx, vx, vy, cellW, cellH, kind);
+  renderVolcanoCrater(ctx, vx, vy, cellW, cellH, t, kind);
+  renderVolcanoSmoke(ctx, vx, vy, cellW, cellH, t, kind);
 }

@@ -10,12 +10,8 @@ import {
   handlePlayerActions,
 } from "./player-actions";
 import { updateBlocks, updateHammerSwings } from "./block-simulation";
-import {
-  advanceFrozenBalls,
-  updateCreatures,
-  updateFlames,
-  updateVolcanoes,
-} from "./creature-simulation";
+import { advanceFrozenBalls, updateCreatures, updateFlames } from "./creature-simulation";
+import { updateVolcanoes } from "./volcano-spawn";
 import { advanceFlyingEggs } from "./egg-displacement";
 
 export {
@@ -30,7 +26,8 @@ export {
 } from "./player-actions";
 export { updateBlocks } from "./block-simulation";
 export { advanceFrozenBalls } from "./creature-simulation";
-export { updateCreatures, updateFlames, updateVolcanoes } from "./creature-simulation";
+export { updateCreatures, updateFlames } from "./creature-simulation";
+export { updateVolcanoes } from "./volcano-spawn";
 
 /**
  * Advances the game by one frame, returning the original state when it is not playing.

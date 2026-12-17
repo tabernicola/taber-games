@@ -134,6 +134,8 @@ export function TabernicleGame({ lang, initialLevel = 0 }: TabernicleGameProps) 
     petrifiedRock: null,
     petrifiedRunner: null,
     meteor: null,
+    volcanoSprite: null,
+    moundSprite: null,
   });
 
   // Update max level in localStorage

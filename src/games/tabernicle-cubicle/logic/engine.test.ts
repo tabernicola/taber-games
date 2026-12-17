@@ -10,8 +10,13 @@ import { DEFAULT_LEVEL_TIME_LIMIT_SECONDS, GRID_COLS, GRID_ROWS } from "./types"
 import { SPRING_TRIGGER_DISTANCE_TILES } from "./springs";
 import { LEVELS } from "./levels";
 import type { LevelDef } from "./types";
-import { updateCreatures, updateFlames, updateVolcanoes } from "./engine/creature-simulation";
-import { RUNNER_FREEZE_DURATION_SECONDS, RUNNER_MOVE_INTERVAL_SECONDS } from "./engine/constants";
+import { updateCreatures, updateFlames } from "./engine/creature-simulation";
+import { updateVolcanoes } from "./engine/volcano-spawn";
+import {
+  RUNNER_FREEZE_DURATION_SECONDS,
+  RUNNER_MOVE_INTERVAL_SECONDS,
+  VOLCANO_OPEN_DURATION_SECONDS,
+} from "./engine/constants";
 
 /**
  * Creates a small valid board with one spring marker for engine tests.
@@ -32,7 +37,7 @@ function createSpringLevel(marker: string): LevelDef {
   };
 }
 
-/** Creates a compact level containing both enemy and volcano variants. */
+/** Creates a compact level containing one runner and two volcanoes. */
 function createRunnerTestLevel(): LevelDef {
   const map: string[][] = Array.from({ length: 8 }, (_, y) =>
     Array.from({ length: 8 }, (_, x) => (x === 0 || x === 7 || y === 0 || y === 7 ? "#" : ".")),
@@ -41,7 +46,7 @@ function createRunnerTestLevel(): LevelDef {
   map[6]![6] = "E";
   map[3]![3] = "N";
   map[1]![5] = "V";
-  map[5]![1] = "W";
+  map[5]![1] = "V";
   return {
     ...LEVELS[0]!,
     columns: 8,
@@ -49,6 +54,12 @@ function createRunnerTestLevel(): LevelDef {
     maxCreatures: 6,
     map: map.map((row) => row.join("")),
   };
+}
+
+/** Starts every due volcano spawn and runs the opening animation until creatures appear. */
+function spawnFromVolcanoes(state: Parameters<typeof updateVolcanoes>[0]): void {
+  updateVolcanoes(state, 0, 8, 8);
+  updateVolcanoes(state, VOLCANO_OPEN_DURATION_SECONDS, 8, 8);
 }
 
 describe("Tabernicle Cubicle Engine", () => {
@@ -111,69 +122,121 @@ describe("Tabernicle Cubicle Engine", () => {
     }
   });
 
-  it("initializes ball and runner types with their matching volcanoes", () => {
-    const level = createRunnerTestLevel();
-    const map = level.map.map((row) => row.split(""));
-    map[4]![4] = "C";
-    level.map = map.map((row) => row.join(""));
-
-    const state = initLevel(0, 3, 0, [level]);
-
-    expect(state.creatures.map((creature) => creature.kind)).toEqual(["runner", "ball"]);
-    expect(state.volcanoes.map((volcano) => volcano.kind)).toEqual(["ball", "runner"]);
-    state.volcanoes.forEach((volcano) => {
-      volcano.timer = 0;
-    });
-    updateVolcanoes(state, 0, 8, 8);
-    expect(state.creatures.filter((creature) => creature.kind === "runner")).toHaveLength(2);
-    expect(state.creatures.filter((creature) => creature.kind === "ball")).toHaveLength(2);
-  });
-
-  it("applies independent global spawn caps to balls and runners", () => {
+  it("makes volcanoes spawn the enemy kinds that are missing", () => {
     const level = createRunnerTestLevel();
     const map = level.map.map((row) => row.split(""));
     map[4]![4] = "C";
     level.map = map.map((row) => row.join(""));
     level.maxBalls = 2;
     level.maxRunners = 1;
+    level.maxBombs = 0;
     const state = initLevel(0, 3, 0, [level]);
 
+    expect(state.creatures.map((creature) => creature.kind)).toEqual(["runner", "ball"]);
+    expect(state.volcanoes).toHaveLength(2);
     state.volcanoes.forEach((volcano) => {
       volcano.timer = 0;
     });
-    updateVolcanoes(state, 0, 8, 8);
+    spawnFromVolcanoes(state);
 
     expect(state.creatures.filter((creature) => creature.kind === "ball")).toHaveLength(2);
     expect(state.creatures.filter((creature) => creature.kind === "runner")).toHaveLength(1);
+    expect(state.creatures.filter((creature) => creature.kind === "bomb")).toHaveLength(0);
   });
 
-  it("moves runners at player speed toward pivots and removes a pivot after three turns", () => {
+  it("lets several volcanoes cover a larger shortfall of one kind", () => {
+    const level = createRunnerTestLevel();
+    level.maxBalls = 0;
+    level.maxRunners = 3;
+    level.maxBombs = 0;
+    const state = initLevel(0, 3, 0, [level]);
+    state.volcanoes.forEach((volcano) => {
+      volcano.timer = 0;
+    });
+    spawnFromVolcanoes(state);
+
+    expect(state.creatures.filter((creature) => creature.kind === "runner")).toHaveLength(3);
+  });
+
+  it("makes runners chase the player instead of walking toward pivots", () => {
     const state = initLevel(0, 3, 0, [createRunnerTestLevel()]);
     const runner = state.creatures.find((creature) => creature.kind === "runner")!;
     state.creatures = [runner];
     runner.tileX = runner.x = 2;
     runner.tileY = runner.y = 3;
     runner.moveCooldown = RUNNER_MOVE_INTERVAL_SECONDS;
-    state.mounds = [{ x: 4, y: 3 }];
+    state.mounds = [{ x: 2, y: 5 }];
+    state.player.tileX = 6;
+    state.player.tileY = 3;
+
+    updateCreatures(state, RUNNER_MOVE_INTERVAL_SECONDS + 0.001, 8, 8);
+    expect([runner.tileX, runner.tileY]).toEqual([3, 3]);
+    expect(state.mounds).toHaveLength(1);
+  });
+
+  it("routes a runner around a wall instead of patrolling the wall face", () => {
+    const state = initLevel(0, 3, 0, [createRunnerTestLevel()]);
+    const runner = state.creatures.find((creature) => creature.kind === "runner")!;
+    state.creatures = [runner];
+    runner.tileX = runner.x = 2;
+    runner.tileY = runner.y = 3;
+    runner.moveCooldown = RUNNER_MOVE_INTERVAL_SECONDS;
+    state.grid[3][3] = "wall";
+    state.grid[4][3] = "empty";
+    state.player.tileX = 6;
+    state.player.tileY = 3;
+
+    for (let step = 0; step < 8; step++) {
+      updateCreatures(state, RUNNER_MOVE_INTERVAL_SECONDS + 0.001, 8, 8);
+    }
+
+    expect(
+      Math.abs(runner.tileX - state.player.tileX) + Math.abs(runner.tileY - state.player.tileY),
+    ).toBeLessThan(4);
+  });
+
+  it("does not reverse a runner into its previous tile when an open route exists", () => {
+    const state = initLevel(0, 3, 0, [createRunnerTestLevel()]);
+    const runner = state.creatures.find((creature) => creature.kind === "runner")!;
+    state.creatures = [runner];
+    runner.tileX = runner.x = 4;
+    runner.tileY = runner.y = 3;
+    runner.previousTileX = 3;
+    runner.previousTileY = 3;
+    runner.moveCooldown = RUNNER_MOVE_INTERVAL_SECONDS;
+    state.player.tileX = 1;
+    state.player.tileY = 3;
+
+    updateCreatures(state, RUNNER_MOVE_INTERVAL_SECONDS + 0.001, 8, 8);
+
+    expect([runner.tileX, runner.tileY]).not.toEqual([3, 3]);
+  });
+
+  it("removes an adjacent pivot after three turns only when the runner is blocked on all sides", () => {
+    const state = initLevel(0, 3, 0, [createRunnerTestLevel()]);
+    const runner = state.creatures.find((creature) => creature.kind === "runner")!;
+    state.creatures = [runner];
+    runner.tileX = runner.x = 3;
+    runner.tileY = runner.y = 3;
+    runner.dir = "up";
+    runner.moveCooldown = RUNNER_MOVE_INTERVAL_SECONDS;
+    state.mounds = [
+      { x: 3, y: 2 },
+      { x: 3, y: 4 },
+      { x: 2, y: 3 },
+      { x: 4, y: 3 },
+    ];
     state.player.tileX = 6;
     state.player.tileY = 6;
 
-    updateCreatures(state, RUNNER_MOVE_INTERVAL_SECONDS + 0.001, 8, 8);
+    updateCreatures(state, 0.4, 8, 8);
+    updateCreatures(state, 0.4, 8, 8);
+    expect(state.mounds).toHaveLength(4);
+    updateCreatures(state, 0.4, 8, 8);
+    expect(state.mounds).toHaveLength(3);
+    expect(state.mounds.some((mound) => mound.x === 3 && mound.y === 2)).toBe(false);
     expect(runner.tileX).toBe(3);
-
-    runner.tileX = runner.x = 3;
-    runner.tileY = runner.y = 3;
-    runner.dir = "right";
-    runner.targetPivotX = 4;
-    runner.targetPivotY = 3;
-    runner.turnsBesidePivot = 0;
-    runner.moveCooldown = RUNNER_MOVE_INTERVAL_SECONDS;
-    updateCreatures(state, 0.4, 8, 8);
-    updateCreatures(state, 0.4, 8, 8);
-    expect(state.mounds).toHaveLength(1);
-    updateCreatures(state, 0.4, 8, 8);
-    expect(state.mounds).toHaveLength(0);
-    expect(runner.tileX).toBe(3);
+    expect(runner.tileY).toBe(3);
   });
 
   it("freezes runners for the petrified block lifetime, then resumes movement", () => {
@@ -399,6 +462,9 @@ describe("Tabernicle Cubicle Engine", () => {
     directions[1]![5] = "^";
     directions[5]![1] = "v";
     level.elementDirections = directions.map((row) => row.join(""));
+    level.maxBalls = 2;
+    level.maxRunners = 1;
+    level.maxBombs = 0;
 
     const state = initLevel(0, 3, 0, [level]);
 
@@ -408,9 +474,9 @@ describe("Tabernicle Cubicle Engine", () => {
     state.volcanoes.forEach((volcano) => {
       volcano.timer = 0;
     });
-    updateVolcanoes(state, 0, 8, 8);
-    expect(state.creatures.find((creature) => creature.kind === "ball")?.dir).toBe("up");
-    expect(state.creatures.filter((creature) => creature.kind === "runner")[1]?.dir).toBe("down");
+    spawnFromVolcanoes(state);
+    const balls = state.creatures.filter((creature) => creature.kind === "ball");
+    expect(balls.map((creature) => creature.dir)).toEqual(["up", "down"]);
   });
 
   it("keeps the selected level visual style in game state", () => {
@@ -506,6 +572,9 @@ describe("Tabernicle Cubicle Engine", () => {
     const directions = Array.from({ length: 8 }, () => "........".split(""));
     directions[3]![3] = ">";
     level.elementDirections = directions.map((row) => row.join(""));
+    level.maxBalls = 2;
+    level.maxRunners = 1;
+    level.maxBombs = 0;
 
     const state = initLevel(0, 3, 0, [level]);
 
@@ -1466,7 +1535,8 @@ describe("Tabernicle Cubicle Engine", () => {
         alive: true,
       },
     ];
-    state.volcanoes = [{ x: 12, y: 2, cooldown: 100, timer: 100, maxCreatures: 1 }];
+    state.volcanoes = [{ x: 12, y: 2, cooldown: 100, timer: 100 }];
+    state.creatureLimits = { ball: 1, runner: 0, bomb: 0 };
 
     expect(state.creatures).toHaveLength(1);
     expect(state.creatures[0]?.frozenSecondsRemaining).toBeGreaterThan(0);
@@ -1482,6 +1552,11 @@ describe("Tabernicle Cubicle Engine", () => {
     state.creatures = [];
     state.volcanoes[0].timer = 0;
     state = stepGame(state, 0.016, {
+      direction: null,
+      firePressed: false,
+      clubPressed: false,
+    });
+    state = stepGame(state, VOLCANO_OPEN_DURATION_SECONDS, {
       direction: null,
       firePressed: false,
       clubPressed: false,
@@ -2450,17 +2525,17 @@ describe("Tabernicle Cubicle Engine", () => {
     expect(next.creatures.find((creature) => creature.id === "bomb-1")?.bombPhase).toBe("running");
   });
 
-  it("spawns bomb enemies from bomb volcanoes (Z) respecting maxBombs", () => {
+  it("spawns bomb enemies from a volcano respecting maxBombs", () => {
     const level = {
       ...LEVELS[0]!,
       columns: 7,
       rows: 5,
-      map: ["#######", "#P...E#", "#..Z..#", "#.....#", "#######"],
+      map: ["#######", "#P...E#", "#..V..#", "#.....#", "#######"],
       terrainMap: ["#######", "#.....#", "#.....#", "#.....#", "#######"],
       elementsMap: [
         ".P...E.".padEnd(7, ".").replace(/^./, "."),
         ".P...E.",
-        "...Z...",
+        "...V...",
         ".......",
         ".......",
       ],
@@ -2468,12 +2543,17 @@ describe("Tabernicle Cubicle Engine", () => {
       maxBombs: 1,
       volcanoCooldown: 1,
     };
-    level.elementsMap = [".......", ".P...E.", "...Z...", ".......", "......."];
+    level.elementsMap = [".......", ".P...E.", "...V...", ".......", "......."];
     let state = initLevel(0, 3, 0, [level]);
-    expect(state.volcanoes[0]?.kind).toBe("bomb");
-    expect(state.volcanoes[0]?.maxCreatures).toBe(1);
+    expect(state.creatureLimits.bomb).toBe(1);
 
     state = stepGame(state, 1.05, {
+      direction: null,
+      firePressed: false,
+      clubPressed: false,
+      directionChanged: false,
+    });
+    state = stepGame(state, VOLCANO_OPEN_DURATION_SECONDS, {
       direction: null,
       firePressed: false,
       clubPressed: false,
