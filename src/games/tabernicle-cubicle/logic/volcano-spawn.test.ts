@@ -9,7 +9,7 @@ import type { GameState } from "./types";
 function createVolcanoState(): GameState {
   const state = initLevel(0);
   state.creatures = [];
-  state.creatureLimits = { ball: 1, runner: 0, bomb: 0 };
+  state.creatureLimits = { ball: 1, runner: 0, bomb: 0, golem: 0 };
   state.volcanoes = [{ x: 3, y: 2, direction: "down", cooldown: 5, timer: 0 }];
   return state;
 }
@@ -63,17 +63,26 @@ describe("volcano frames", () => {
 describe("volcano enemy selection", () => {
   it("does not spawn anything once every limit is met", () => {
     const state = createVolcanoState();
-    state.creatureLimits = { ball: 0, runner: 0, bomb: 0 };
+    state.creatureLimits = { ball: 0, runner: 0, bomb: 0, golem: 0 };
     updateVolcanoes(state, 0.01, 21, 14);
     expect(state.volcanoes[0]?.spawn).toBeUndefined();
   });
 
   it("spawns the kind that is most missing", () => {
     const state = createVolcanoState();
-    state.creatureLimits = { ball: 1, runner: 3, bomb: 0 };
+    state.creatureLimits = { ball: 1, runner: 3, bomb: 0, golem: 0 };
     updateVolcanoes(state, 0.01, 21, 14);
     expect(state.volcanoes[0]?.spawn?.kind).toBe("runner");
     updateVolcanoes(state, VOLCANO_OPEN_DURATION_SECONDS, 21, 14);
     expect(state.creatures[0]?.kind).toBe("runner");
+  });
+
+  it("spawns a golem when the level still needs one", () => {
+    const state = createVolcanoState();
+    state.creatureLimits = { ball: 0, runner: 0, bomb: 0, golem: 1 };
+    updateVolcanoes(state, 0.01, 21, 14);
+    expect(state.volcanoes[0]?.spawn?.kind).toBe("golem");
+    updateVolcanoes(state, VOLCANO_OPEN_DURATION_SECONDS, 21, 14);
+    expect(state.creatures[0]?.kind).toBe("golem");
   });
 });

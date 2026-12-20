@@ -10,6 +10,7 @@ const ELEMENT_CHARS = new Set([
   "B",
   "C",
   "N",
+  "G",
   "M",
   "R",
   "L",

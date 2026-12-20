@@ -21,6 +21,8 @@ import {
 } from "../levelMaps";
 import {
   BOMB_MOVE_INTERVAL_SECONDS,
+  CREATURE_MOVE_INTERVAL_SECONDS,
+  GOLEM_MOVE_INTERVAL_SECONDS,
   PETRIFIED_ROCK_LIFETIME_SECONDS,
   RUNNER_MOVE_INTERVAL_SECONDS,
 } from "./constants";
@@ -101,9 +103,11 @@ export function initLevel(
           break;
         case "C":
         case "N":
-        case "X": {
+        case "X":
+        case "G": {
           const direction = getElementDirection({ elementDirections: directionsMap }, c, r);
-          const creatureKind = char === "N" ? "runner" : char === "X" ? "bomb" : "ball";
+          const creatureKind =
+            char === "N" ? "runner" : char === "X" ? "bomb" : char === "G" ? "golem" : "ball";
           creatures.push({
             id: `creature-${++creatureCounter}`,
             kind: creatureKind,
@@ -120,7 +124,9 @@ export function initLevel(
                 ? RUNNER_MOVE_INTERVAL_SECONDS
                 : creatureKind === "bomb"
                   ? BOMB_MOVE_INTERVAL_SECONDS
-                  : 0.4,
+                  : creatureKind === "golem"
+                    ? GOLEM_MOVE_INTERVAL_SECONDS
+                    : CREATURE_MOVE_INTERVAL_SECONDS,
             movesSinceRetarget: direction ? 0 : undefined,
             bombPhase: creatureKind === "bomb" ? "running" : undefined,
             bombTimerSeconds: creatureKind === "bomb" ? 0 : undefined,
@@ -172,6 +178,7 @@ export function initLevel(
       ball: levelDef.maxBalls ?? levelDef.maxCreatures,
       runner: levelDef.maxRunners ?? levelDef.maxCreatures,
       bomb: levelDef.maxBombs ?? levelDef.maxCreatures,
+      golem: levelDef.maxGolems ?? 0,
     },
     springs,
     hammers,

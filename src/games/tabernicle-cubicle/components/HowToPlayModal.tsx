@@ -114,6 +114,22 @@ export function HowToPlayModal({ isOpen, onClose, lang }: HowToPlayModalProps) {
               </p>
             </div>
           </div>
+
+          <div className="flex items-start gap-3 rounded-xl border border-orange-900/40 bg-orange-950/20 p-3">
+            <span className="text-2xl">👊</span>
+            <div>
+              <h4 className="font-bold text-orange-300">
+                {isEu ? "5. Golema" : isEn ? "5. The Golem" : "5. El Gólem"}
+              </h4>
+              <p className="mt-0.5 text-xs text-stone-300">
+                {isEu
+                  ? "Golemak alboan aurkitzen dituen bola petrifikatuak joko ditu, eta beregandik urrun jaurtiko ditu."
+                  : isEn
+                    ? "The golem strikes frozen balls it finds beside it and launches them away from itself."
+                    : "El gólem golpea las bolas petrificadas que encuentra a su lado y las lanza alejándolas de él."}
+              </p>
+            </div>
+          </div>
         </div>
 
         {/* Keyboard Controls Reminder */}

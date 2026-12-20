@@ -7,8 +7,17 @@ import {
   BOMB_EXPLOSION_DURATION_SECONDS,
   BOMB_PRE_EXPLOSION_DURATION_SECONDS,
   RUNNER_FREEZE_DURATION_SECONDS,
+  ENEMY_BREAK_ANIMATION_DURATION_SECONDS,
+  ENEMY_FREEZE_ANIMATION_DURATION_SECONDS,
+  GOLEM_KICK_ANIMATION_DURATION_SECONDS,
+  GOLEM_KICK_FRAME_COUNT,
 } from "../engine/constants";
-import { getFrozenBallFrameIndex, getPetrifiedFrameIndex } from "./blocks";
+import {
+  getFrozenBallFrameIndex,
+  getPetrifiedBreakFrameIndex,
+  getPetrifiedFrameIndex,
+  getPetrifiedThawFrameIndex,
+} from "./blocks";
 
 const PETRIFIED_RUNNER_FRAMES = 8;
 const PETRIFIED_FRAMES = 8;
@@ -128,29 +137,63 @@ function renderRunnerCreature(
   cellH: number,
 ): void {
   const frozenRemaining = creature.frozenSecondsRemaining ?? 0;
-  if (frozenRemaining > 0 && petrifiedRunner?.complete && petrifiedRunner.naturalWidth > 0) {
-    const ageSeconds = Math.max(0, RUNNER_FREEZE_DURATION_SECONDS - frozenRemaining);
-    const frameW = petrifiedRunner.naturalWidth / PETRIFIED_RUNNER_FRAMES;
-    const frameH = petrifiedRunner.naturalHeight;
-    const frameIndex = getPetrifiedFrameIndex(ageSeconds);
-    const drawW = cellW * 1.5;
-    const drawH = drawW * (frameH / frameW);
-    const drawX = creature.x * cellW + (cellW - drawW) / 2;
-    const drawY = creature.y * cellH + (cellH - drawH) / 2 - cellH * 0.15;
-    ctx.drawImage(
-      petrifiedRunner,
-      frameIndex * frameW,
-      0,
-      frameW,
-      frameH,
-      drawX,
-      drawY,
-      drawW,
-      drawH,
-    );
+  if (
+    isPetrifiedAnimationActive(creature) &&
+    renderPetrifiedCreature(ctx, creature, petrifiedRunner, frozenRemaining, cellW, cellH, 1.5)
+  )
     return;
-  }
   renderCreatureSprite(ctx, creature, sprite, cellW, cellH, 1.5);
+}
+
+/** Renders a runner or golem through the shared freeze, idle, and thaw countdown frames. */
+function renderPetrifiedCreature(
+  ctx: CanvasRenderingContext2D,
+  creature: GameState["creatures"][number],
+  sprite: HTMLImageElement | null,
+  frozenRemaining: number,
+  cellW: number,
+  cellH: number,
+  scale: number,
+): boolean {
+  if (!sprite?.complete || sprite.naturalWidth === 0) return false;
+  const frameIndex = getEnemyPetrifiedFrame(creature, frozenRemaining);
+  const frameW = sprite.naturalWidth / PETRIFIED_RUNNER_FRAMES;
+  const frameH = sprite.naturalHeight;
+  const drawW = cellW * scale;
+  const drawH = drawW * (frameH / frameW);
+  const drawX = creature.x * cellW + (cellW - drawW) / 2;
+  const drawY = creature.y * cellH + (cellH - drawH) / 2 - cellH * 0.15;
+  ctx.drawImage(sprite, frameIndex * frameW, 0, frameW, frameH, drawX, drawY, drawW, drawH);
+  return true;
+}
+
+/** Whether the enemy currently has a freeze, thaw, or statue-break animation. */
+function isPetrifiedAnimationActive(creature: GameState["creatures"][number]): boolean {
+  return (
+    (creature.frozenSecondsRemaining ?? 0) > 0 ||
+    creature.thawingSecondsRemaining !== undefined ||
+    creature.petrifiedBreakSecondsRemaining !== undefined
+  );
+}
+
+/** Chooses the correct sprite frame for freezing, thawing, or breaking a statue. */
+function getEnemyPetrifiedFrame(
+  creature: GameState["creatures"][number],
+  frozenRemaining: number,
+): number {
+  if (creature.petrifiedBreakSecondsRemaining !== undefined) {
+    const progress =
+      1 - creature.petrifiedBreakSecondsRemaining / ENEMY_BREAK_ANIMATION_DURATION_SECONDS;
+    return getPetrifiedBreakFrameIndex(progress);
+  }
+  if (creature.thawingSecondsRemaining !== undefined) {
+    return getPetrifiedThawFrameIndex(creature.thawingSecondsRemaining);
+  }
+  const ageSeconds = Math.max(0, RUNNER_FREEZE_DURATION_SECONDS - frozenRemaining);
+  if (ageSeconds >= ENEMY_FREEZE_ANIMATION_DURATION_SECONDS) {
+    return getPetrifiedThawFrameIndex(frozenRemaining);
+  }
+  return getPetrifiedFrameIndex(Math.min(ageSeconds, ENEMY_FREEZE_ANIMATION_DURATION_SECONDS));
 }
 
 /**
@@ -163,6 +206,7 @@ function renderCreatureSprite(
   cellW: number,
   cellH: number,
   scale: number = 1,
+  frameColOverride?: number,
 ): void {
   const frameW = sprite.naturalWidth / 8;
   const frameH = sprite.naturalHeight / 4;
@@ -170,7 +214,8 @@ function renderCreatureSprite(
     creature.dir === "down" ? 0 : creature.dir === "up" ? 1 : creature.dir === "left" ? 2 : 3;
   const distanceToTarget = Math.hypot(creature.tileX - creature.x, creature.tileY - creature.y);
   const progress = Math.max(0, Math.min(1, 1 - distanceToTarget));
-  const frameCol = distanceToTarget > 0.02 ? Math.min(7, Math.floor(progress * 8)) : 0;
+  const frameCol =
+    frameColOverride ?? (distanceToTarget > 0.02 ? Math.min(7, Math.floor(progress * 8)) : 0);
   const drawW = cellW * scale;
   const drawH = drawW * (frameH / frameW);
   const drawX = creature.x * cellW + (cellW - drawW) / 2;
@@ -279,14 +324,45 @@ export function renderCreatures(
   spritesheet: HTMLImageElement | null,
   runnerSpritesheet: HTMLImageElement | null,
   bombSpritesheet: HTMLImageElement | null,
+  golemSpritesheet: HTMLImageElement | null,
+  golemKickSpritesheet: HTMLImageElement | null,
   petrifiedRunner: HTMLImageElement | null,
   petrifiedRock: HTMLImageElement | null,
+  petrifiedGolem: HTMLImageElement | null,
 ) {
   for (const cr of state.creatures) {
     if (!cr.alive) continue;
     if (cr.kind === "bomb") {
       if (bombSpritesheet?.complete && bombSpritesheet.naturalWidth > 0) {
         renderBombCreature(ctx, cr, bombSpritesheet, cellW, cellH);
+        continue;
+      }
+    }
+    if (cr.kind === "golem") {
+      const frozenRemaining = cr.frozenSecondsRemaining ?? 0;
+      if (
+        isPetrifiedAnimationActive(cr) &&
+        renderPetrifiedCreature(ctx, cr, petrifiedGolem, frozenRemaining, cellW, cellH, 1.3)
+      )
+        continue;
+      const kickRemaining = cr.golemKickSecondsRemaining ?? 0;
+      const isKicking =
+        kickRemaining > 0 &&
+        golemKickSpritesheet?.complete &&
+        golemKickSpritesheet.naturalWidth > 0;
+      const sprite = isKicking ? golemKickSpritesheet : golemSpritesheet;
+      if (sprite?.complete && sprite.naturalWidth > 0) {
+        const kickFrame = isKicking
+          ? Math.min(
+              7,
+              Math.floor(
+                ((GOLEM_KICK_ANIMATION_DURATION_SECONDS - kickRemaining) /
+                  GOLEM_KICK_ANIMATION_DURATION_SECONDS) *
+                  GOLEM_KICK_FRAME_COUNT,
+              ),
+            )
+          : undefined;
+        renderCreatureSprite(ctx, cr, sprite, cellW, cellH, 1.3, kickFrame);
         continue;
       }
     }

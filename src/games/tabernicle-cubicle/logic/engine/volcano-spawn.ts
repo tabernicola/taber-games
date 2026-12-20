@@ -4,6 +4,7 @@ import { isDamagedFloor } from "./damaged-floor";
 import {
   BOMB_MOVE_INTERVAL_SECONDS,
   CREATURE_MOVE_INTERVAL_SECONDS,
+  GOLEM_MOVE_INTERVAL_SECONDS,
   RUNNER_MOVE_INTERVAL_SECONDS,
   VOLCANO_OPEN_DURATION_SECONDS,
 } from "./constants";
@@ -51,7 +52,7 @@ function countPendingSpawns(state: GameState, kind: CreatureKind): number {
  * produces whichever enemies are currently missing. Returns undefined when none is needed.
  */
 function pickMissingKind(state: GameState): CreatureKind | undefined {
-  const kinds: CreatureKind[] = ["ball", "runner", "bomb"];
+  const kinds: CreatureKind[] = ["ball", "runner", "bomb", "golem"];
   let best: CreatureKind | undefined;
   let bestShortfall = 0;
   for (const kind of kinds) {
@@ -184,5 +185,6 @@ function addVolcanoCreature(state: GameState, volcano: Volcano, spawn: VolcanoSp
 /** Returns the time a new creature needs to leave the volcano tile. */
 function getSpawnMoveInterval(kind: CreatureKind): number {
   if (kind === "runner") return RUNNER_MOVE_INTERVAL_SECONDS;
+  if (kind === "golem") return GOLEM_MOVE_INTERVAL_SECONDS;
   return kind === "bomb" ? BOMB_MOVE_INTERVAL_SECONDS : CREATURE_MOVE_INTERVAL_SECONDS;
 }

@@ -43,14 +43,9 @@ function getActorSpriteFrame(char: string, direction: Direction): SpriteFrame | 
       SPRITE_DIRECTION_ROW[direction],
     );
   }
-  if (char === "C" || char === "N") {
-    const sheet = char === "C" ? "enemy1" : "enemy2";
-    return createSpriteFrame(
-      `${SPRITE_ROOT}${sheet}-128x128.png`,
-      8,
-      4,
-      SPRITE_DIRECTION_ROW[direction],
-    );
+  if (char === "C" || char === "N" || char === "G") {
+    const sheet = char === "C" ? "enemy1" : char === "N" ? "enemy2" : "enemy4-128x128";
+    return createSpriteFrame(`${SPRITE_ROOT}${sheet}.png`, 8, 4, SPRITE_DIRECTION_ROW[direction]);
   }
   if (char === "X") {
     return createSpriteFrame(`${SPRITE_ROOT}enemy3.png`, 8, 6, SPRITE_DIRECTION_ROW[direction]);

@@ -1,4 +1,8 @@
 import type { GameState } from "../types";
+import {
+  ENEMY_FREEZE_ANIMATION_DURATION_SECONDS,
+  ENEMY_THAW_FRAME_INTERVAL_SECONDS,
+} from "../engine/constants";
 import { PETRIFIED_ROCK_LIFETIME_SECONDS } from "../engine/constants";
 
 /**
@@ -97,17 +101,27 @@ function renderBlockSpeedLines(
 }
 
 const PETRIFIED_ROCK_FRAMES = 8;
-const PETRIFY_FREEZE_DURATION_SECONDS = 0.32;
 
-/** Returns the 0-based sprite frame index (0..6) for a petrified rock or frozen runner at its current age. */
+/** Returns the 0-based sprite frame index (0..3) while an enemy is freezing. */
 export function getPetrifiedFrameIndex(ageSeconds: number): number {
-  if (ageSeconds < PETRIFY_FREEZE_DURATION_SECONDS) {
-    return Math.min(3, Math.max(0, Math.floor((ageSeconds / PETRIFY_FREEZE_DURATION_SECONDS) * 4)));
-  }
-  if (ageSeconds >= 20) return 6;
-  if (ageSeconds >= 15) return 5;
-  if (ageSeconds >= 10) return 4;
-  return 3;
+  return Math.min(
+    3,
+    Math.max(0, Math.floor((ageSeconds / ENEMY_FREEZE_ANIMATION_DURATION_SECONDS) * 4)),
+  );
+}
+
+/** Returns the reverse freeze frame while an enemy is thawing. */
+export function getPetrifiedThawFrameIndex(remainingSeconds: number): number {
+  return Math.max(
+    0,
+    Math.min(3, Math.ceil(remainingSeconds / ENEMY_THAW_FRAME_INTERVAL_SECONDS) - 1),
+  );
+}
+
+/** Returns frames 5–8 of the sprite sheet while a statue is being broken. */
+export function getPetrifiedBreakFrameIndex(progress: number): number {
+  const clampedProgress = Math.max(0, Math.min(1, progress));
+  return Math.min(7, 4 + Math.floor(clampedProgress * 4));
 }
 
 /**

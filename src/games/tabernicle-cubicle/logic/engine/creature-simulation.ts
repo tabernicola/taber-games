@@ -17,6 +17,10 @@ import {
   BOMB_MOVE_INTERVAL_SECONDS,
   BOMB_PRE_EXPLOSION_DURATION_SECONDS,
   CREATURE_MOVE_INTERVAL_SECONDS,
+  ENEMY_BREAK_ANIMATION_DURATION_SECONDS,
+  GOLEM_KICK_ANIMATION_DURATION_SECONDS,
+  GOLEM_KICK_IMPACT_TIME_SECONDS,
+  GOLEM_MOVE_INTERVAL_SECONDS,
   PLAYER_DEATH_ANIMATION_DURATION_SECONDS,
   RUNNER_FREEZE_DURATION_SECONDS,
   RUNNER_MOVE_INTERVAL_SECONDS,
@@ -26,7 +30,7 @@ import {
   playCalcine,
   playHammerImpact,
   playHurt,
-  playLavaFill,
+  playIceLava,
   playSpringImpact,
 } from "../audio";
 import { PETRIFIED_ROCK_LIFETIME_SECONDS } from "./constants";
@@ -97,7 +101,7 @@ function resetFrozenBall(state: GameState, x: number, y: number): boolean {
   const creature = state.creatures.find(
     (candidate) =>
       candidate.alive &&
-      candidate.kind !== "runner" &&
+      candidate.kind === "ball" &&
       (candidate.frozenSecondsRemaining ?? 0) > 0 &&
       Math.hypot(x - candidate.x, y - candidate.y) < 0.65,
   );
@@ -112,21 +116,20 @@ function calcineTouchedCreature(state: GameState, x: number, y: number): boolean
     const creature = state.creatures[index];
     if (!creature.alive || Math.hypot(x - creature.x, y - creature.y) >= 0.65) continue;
     if (creature.kind === "bomb") return true;
-    if (creature.kind === "runner") {
-      if ((creature.frozenSecondsRemaining ?? 0) > 0) {
-        state.creatures.splice(index, 1);
-        state.petrifiedSmokeEffects.push({
-          x: creature.x,
-          y: creature.y,
-          timeRemaining: 0.7,
-          duration: 0.7,
-          kind: "runner",
-        });
-        playCalcine();
-        state.score += 75;
+    if (creature.kind === "runner" || creature.kind === "golem") {
+      if (isPetrifiedEnemy(creature)) {
+        if (creature.petrifiedBreakSecondsRemaining !== undefined) return true;
+        if (isPlayerAdjacentToEnemy(state, creature)) {
+          creature.frozenSecondsRemaining = 0;
+          creature.thawingSecondsRemaining = undefined;
+          creature.petrifiedBreakSecondsRemaining = ENEMY_BREAK_ANIMATION_DURATION_SECONDS;
+          playCalcine();
+        } else {
+          freezeEnemyTemporarily(creature);
+        }
         return true;
       }
-      freezeRunner(creature);
+      freezeEnemyTemporarily(creature);
       return true;
     }
     freezeBall(state, creature);
@@ -135,9 +138,31 @@ function calcineTouchedCreature(state: GameState, x: number, y: number): boolean
   return false;
 }
 
-/** Freezes a runner temporarily. */
-function freezeRunner(creature: Creature): void {
+/** Temporarily freezes a runner or golem. */
+function freezeEnemyTemporarily(creature: Creature): void {
+  creature.x = Math.round(creature.x);
+  creature.y = Math.round(creature.y);
+  creature.tileX = creature.x;
+  creature.tileY = creature.y;
   creature.frozenSecondsRemaining = RUNNER_FREEZE_DURATION_SECONDS;
+  creature.thawingSecondsRemaining = undefined;
+  creature.petrifiedBreakSecondsRemaining = undefined;
+}
+
+/** Whether a runner or golem is frozen, thawing, or playing its break animation. */
+function isPetrifiedEnemy(creature: Creature): boolean {
+  return (
+    (creature.frozenSecondsRemaining ?? 0) > 0 ||
+    creature.thawingSecondsRemaining !== undefined ||
+    creature.petrifiedBreakSecondsRemaining !== undefined
+  );
+}
+
+/** Checks whether Taber occupies a cardinally adjacent tile to the statue. */
+function isPlayerAdjacentToEnemy(state: GameState, creature: Creature): boolean {
+  const playerTileX = Math.round(state.player.x);
+  const playerTileY = Math.round(state.player.y);
+  return Math.abs(playerTileX - creature.tileX) + Math.abs(playerTileY - creature.tileY) === 1;
 }
 
 /** Converts a ball into an immobile petrified creature. */
@@ -157,7 +182,7 @@ export function advanceFrozenBalls(state: GameState, dt: number): void {
     const creature = state.creatures[index];
     if (!creature) continue;
     const remaining = creature.frozenSecondsRemaining ?? 0;
-    if (creature.kind === "runner" || remaining <= 0) continue;
+    if (creature.kind !== "ball" || remaining <= 0) continue;
     if (creature.pushedDirection) {
       advancePushedFrozenBall(state, creature, dt);
       hurtPlayerOnContact(state, creature);
@@ -218,7 +243,9 @@ function destroyEnemyAhead(
       creature.alive &&
       creature.tileX === tileX &&
       creature.tileY === tileY &&
-      (creature.kind === "runner" || (creature.frozenSecondsRemaining ?? 0) <= 0),
+      (creature.kind === "runner" ||
+        creature.kind === "golem" ||
+        (creature.frozenSecondsRemaining ?? 0) <= 0),
   );
   if (enemyIndex < 0) return false;
   state.creatures.splice(enemyIndex, 1);
@@ -469,7 +496,7 @@ function findFrozenBallAt(
     (other) =>
       other.id !== creature.id &&
       other.alive &&
-      other.kind !== "runner" &&
+      other.kind === "ball" &&
       (other.frozenSecondsRemaining ?? 0) > 0 &&
       other.tileX === x &&
       other.tileY === y,
@@ -483,7 +510,7 @@ function fillLavaUnderFrozenBall(state: GameState, creature: Creature): boolean 
   if (state.grid[tileY]?.[tileX] !== "lava" || state.filledLava[tileY]?.[tileX]) return false;
   state.filledLava[tileY][tileX] = true;
   state.score += 100;
-  playLavaFill();
+  playIceLava();
   state.creatures.splice(state.creatures.indexOf(creature), 1);
   return true;
 }
@@ -513,11 +540,17 @@ export function updateCreatures(
   for (let index = state.creatures.length - 1; index >= 0; index--) {
     const creature = state.creatures[index];
     if (!creature || !creature.alive) continue;
+    if (advancePetrifiedBreak(state, creature, index, dt)) continue;
     if (creature.kind === "bomb") {
       updateBombCreature(state, creature, index, dt);
       continue;
     }
-    if (creature.kind !== "runner" && (creature.frozenSecondsRemaining ?? 0) > 0) continue;
+    if (
+      creature.kind !== "runner" &&
+      creature.kind !== "golem" &&
+      (creature.frozenSecondsRemaining ?? 0) > 0
+    )
+      continue;
     if (advanceFrozenTimer(creature, dt)) continue;
     advanceCreature(state, creature, dt);
     hurtPlayerOnContact(state, creature);
@@ -645,17 +678,55 @@ function applyBombExplosion(state: GameState, bomb: Creature): void {
   }
 }
 
-/** Decreases a runner's freeze timer and reports whether it remains frozen. */
+/** Decreases a temporarily frozen runner or golem's timer. */
 function advanceFrozenTimer(creature: Creature, dt: number): boolean {
-  if (creature.kind !== "runner") return false;
+  if (creature.kind !== "runner" && creature.kind !== "golem") return false;
+  if (creature.thawingSecondsRemaining !== undefined) {
+    creature.thawingSecondsRemaining = undefined;
+    return false;
+  }
   const remaining = creature.frozenSecondsRemaining ?? 0;
   if (remaining <= 0) return false;
   creature.frozenSecondsRemaining = Math.max(0, remaining - dt);
+  if (creature.frozenSecondsRemaining === 0) {
+    creature.thawingSecondsRemaining = 0;
+  }
+  return true;
+}
+
+/** Finishes the statue-breaking animation and removes the defeated creature. */
+function advancePetrifiedBreak(
+  state: GameState,
+  creature: Creature,
+  index: number,
+  dt: number,
+): boolean {
+  const remaining = creature.petrifiedBreakSecondsRemaining;
+  if (remaining === undefined) return false;
+  creature.petrifiedBreakSecondsRemaining = Math.max(0, remaining - dt);
+  if (creature.petrifiedBreakSecondsRemaining > 0) return true;
+  state.petrifiedSmokeEffects.push({
+    x: creature.x,
+    y: creature.y,
+    timeRemaining: 0.7,
+    duration: 0.7,
+    kind: creature.kind === "golem" ? "golem" : "runner",
+  });
+  state.creatures.splice(index, 1);
+  state.score += 75;
   return true;
 }
 
 /** Updates one creature's target pursuit, cooldown, and interpolated position. */
 function advanceCreature(state: GameState, creature: Creature, dt: number): void {
+  if (creature.kind === "golem") {
+    if ((creature.golemKickSecondsRemaining ?? 0) > 0) {
+      advanceGolemKick(state, creature, dt);
+      return;
+    }
+    clearGolemKick(creature);
+    if (strikeAdjacentFrozenBall(state, creature)) return;
+  }
   creature.moveCooldown -= dt;
   if (creature.moveCooldown <= 0) {
     creature.moveCooldown = getCreatureMoveInterval(creature);
@@ -665,9 +736,74 @@ function advanceCreature(state: GameState, creature: Creature, dt: number): void
   moveCreatureTowardTile(creature, dt, getCreatureMoveInterval(creature));
 }
 
+/** Makes a golem launch an adjacent frozen ball away from itself. */
+function strikeAdjacentFrozenBall(state: GameState, golem: Creature): boolean {
+  const golemTileX = Math.round(golem.x);
+  const golemTileY = Math.round(golem.y);
+  for (const direction of DIRECTIONS) {
+    const { dx, dy } = getDirDelta(direction);
+    const ball = state.creatures.find(
+      (candidate) =>
+        candidate.alive &&
+        candidate.kind === "ball" &&
+        (candidate.frozenSecondsRemaining ?? 0) > 0 &&
+        !candidate.pushedDirection &&
+        candidate.tileX === golemTileX + dx &&
+        candidate.tileY === golemTileY + dy &&
+        Math.hypot(candidate.x - golem.x, candidate.y - golem.y) <= 1.15,
+    );
+    if (!ball) continue;
+    golem.dir = direction;
+    golem.golemKickSecondsRemaining = GOLEM_KICK_ANIMATION_DURATION_SECONDS;
+    golem.golemKickTargetId = ball.id;
+    golem.golemKickDirection = direction;
+    golem.golemKickImpactApplied = false;
+    golem.moveCooldown = getCreatureMoveInterval(golem);
+    return true;
+  }
+  return false;
+}
+
+/** Applies the ball launch and impact sound when the kick reaches its fourth frame. */
+function advanceGolemKick(state: GameState, golem: Creature, dt: number): void {
+  const remaining = golem.golemKickSecondsRemaining ?? 0;
+  const elapsedBefore = GOLEM_KICK_ANIMATION_DURATION_SECONDS - remaining;
+  golem.golemKickSecondsRemaining = Math.max(0, remaining - dt);
+  const elapsedAfter = GOLEM_KICK_ANIMATION_DURATION_SECONDS - golem.golemKickSecondsRemaining;
+  if (
+    golem.golemKickImpactApplied ||
+    elapsedBefore >= GOLEM_KICK_IMPACT_TIME_SECONDS ||
+    elapsedAfter < GOLEM_KICK_IMPACT_TIME_SECONDS
+  ) {
+    return;
+  }
+
+  const target = state.creatures.find(
+    (creature) =>
+      creature.id === golem.golemKickTargetId &&
+      creature.alive &&
+      creature.kind === "ball" &&
+      (creature.frozenSecondsRemaining ?? 0) > 0 &&
+      !creature.pushedDirection,
+  );
+  golem.golemKickImpactApplied = true;
+  if (!target || !golem.golemKickDirection) return;
+  pushFrozenBall(state, target, golem.golemKickDirection);
+  playHammerImpact();
+}
+
+/** Clears the previous kick target after the attack animation finishes. */
+function clearGolemKick(golem: Creature): void {
+  golem.golemKickTargetId = undefined;
+  golem.golemKickDirection = undefined;
+  golem.golemKickImpactApplied = undefined;
+}
+
 /** Returns the movement interval for the ball or for a runner at player speed. */
 function getCreatureMoveInterval(creature: Creature): number {
-  return creature.kind === "runner" ? RUNNER_MOVE_INTERVAL_SECONDS : CREATURE_MOVE_INTERVAL_SECONDS;
+  if (creature.kind === "runner") return RUNNER_MOVE_INTERVAL_SECONDS;
+  if (creature.kind === "golem") return GOLEM_MOVE_INTERVAL_SECONDS;
+  return CREATURE_MOVE_INTERVAL_SECONDS;
 }
 
 /** Returns the player's tile: every creature, runners included, always chases the player. */

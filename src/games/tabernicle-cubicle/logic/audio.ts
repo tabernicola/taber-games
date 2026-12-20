@@ -13,6 +13,8 @@ const LEVEL_INTRO_PATH = "/tabernicle-cubicle/sound/level-intro.mp3";
 const SHOOT_PATH = "/tabernicle-cubicle/sound/shoot.mp3";
 const SPRING_PATH = "/tabernicle-cubicle/sound/spring.mp3";
 const HAMMER_PATH = "/tabernicle-cubicle/sound/hammer.mp3";
+const ICE_LAVA_PATH = "/tabernicle-cubicle/sound/ice-lava.mp3";
+const SUCCESS_PATH = "/tabernicle-cubicle/sound/succes.mp3";
 
 /**
  * Single HTMLAudioElement instance for background music.
@@ -23,6 +25,8 @@ let levelIntroElement: HTMLAudioElement | null = null;
 let shootElement: HTMLAudioElement | null = null;
 let springElement: HTMLAudioElement | null = null;
 let hammerElement: HTMLAudioElement | null = null;
+let iceLavaElement: HTMLAudioElement | null = null;
+let successElement: HTMLAudioElement | null = null;
 
 /**
  * Whether music playback has been blocked by browser autoplay policy.
@@ -217,6 +221,12 @@ export function updateVolume(): void {
   if (hammerElement) {
     hammerElement.volume = sounds.enabled ? 0.4 : 0;
   }
+  if (iceLavaElement) {
+    iceLavaElement.volume = sounds.enabled ? 0.4 : 0;
+  }
+  if (successElement) {
+    successElement.volume = sounds.enabled ? 0.4 : 0;
+  }
 }
 
 /** Plays the supplied shoot effect when firing. */
@@ -238,6 +248,21 @@ export function playHammerImpact(): void {
   if (typeof window === "undefined") return;
   hammerElement ??= new Audio(HAMMER_PATH);
   playCachedEffect(hammerElement, 0.4);
+}
+
+/** Plays the sound of ice and a stone sinking into lava. */
+export function playIceLava(): void {
+  if (typeof window === "undefined") return;
+  iceLavaElement ??= new Audio(ICE_LAVA_PATH);
+  playCachedEffect(iceLavaElement, 0.4);
+}
+
+/** Stops the level music and plays the MP3 used for collecting all rings. */
+export function playSuccess(): void {
+  if (typeof window === "undefined") return;
+  stopMusic();
+  successElement ??= new Audio(SUCCESS_PATH);
+  playCachedEffect(successElement, 0.5);
 }
 /** A quick club swing followed by a rounded wooden impact. */
 export function playClubSmash(): void {

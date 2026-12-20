@@ -111,7 +111,7 @@ export interface PetrifiedSmokeEffect {
   y: number;
   timeRemaining: number;
   duration: number;
-  kind?: "rock" | "runner";
+  kind?: "rock" | "runner" | "golem";
 }
 
 export interface DamagedFloor {
@@ -120,7 +120,7 @@ export interface DamagedFloor {
   timeRemaining: number;
 }
 
-export type CreatureKind = "ball" | "runner" | "bomb";
+export type CreatureKind = "ball" | "runner" | "bomb" | "golem";
 
 export interface LavaCreature {
   id: string;
@@ -138,10 +138,16 @@ export interface LavaCreature {
   previousTileX?: number;
   previousTileY?: number;
   frozenSecondsRemaining?: number;
+  thawingSecondsRemaining?: number;
+  petrifiedBreakSecondsRemaining?: number;
   turnsBesidePivot?: number;
   bombPhase?: "running" | "priming" | "exploding";
   bombTimerSeconds?: number;
   bombBlastApplied?: boolean;
+  golemKickSecondsRemaining?: number;
+  golemKickTargetId?: string;
+  golemKickDirection?: Direction;
+  golemKickImpactApplied?: boolean;
   alive: boolean;
 }
 
@@ -237,6 +243,7 @@ export interface LevelDef {
   maxBalls?: number;
   maxRunners?: number;
   maxBombs?: number;
+  maxGolems?: number;
   volcanoCooldown: number;
   timeLimitSeconds?: number;
   visualStyleId?: TabernicleVisualStyleId;

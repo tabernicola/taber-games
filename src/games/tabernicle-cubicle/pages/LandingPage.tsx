@@ -2,29 +2,11 @@ import { Link } from "@tanstack/react-router";
 import { SiteHeader } from "@/platform/layout/SiteHeader";
 import { GameFooter } from "@/platform/layout/GameFooter";
 import { useI18n } from "@/platform/i18n";
-import { LEVELS } from "../logic/levels";
-import { useTabernicleLevels } from "../logic/levelStore";
 import { unlockAudio } from "../logic/audio";
-import { Flame, Play, ShieldAlert, Sparkles } from "lucide-react";
-import { useEffect, useState } from "react";
+import { Flame, Play, ShieldAlert } from "lucide-react";
 
 export function LandingPage() {
   const { t, slug } = useI18n();
-  const { data: loadedLevels } = useTabernicleLevels();
-  const levels = loadedLevels?.levels ?? LEVELS;
-  const [maxUnlocked, setMaxUnlocked] = useState(1);
-
-  useEffect(() => {
-    try {
-      const stored = localStorage.getItem("tabernicle_max_level");
-      if (stored) {
-        setMaxUnlocked(Math.max(1, Math.min(levels.length, parseInt(stored, 10))));
-      }
-    } catch {
-      // localStorage may fail
-    }
-  }, [levels.length]);
-
   return (
     <div className="min-h-screen bg-stone-950 text-stone-100">
       <SiteHeader />
@@ -63,7 +45,7 @@ export function LandingPage() {
           <Link
             to="/$lang/tabernicle-cubicle/play"
             params={{ lang: slug }}
-            search={{ stage: 1 }}
+            search={{ stage: undefined }}
             onClick={() => unlockAudio()}
             className="group mt-6 flex items-center gap-3 rounded-2xl border-2 border-amber-500 bg-amber-600 px-8 py-3.5 text-base font-black uppercase tracking-wider text-white shadow-xl shadow-amber-950/60 transition-all hover:bg-amber-500 hover:shadow-amber-600/40 active:scale-95"
           >
@@ -71,55 +53,6 @@ export function LandingPage() {
             <span>{t("tabernicle.playNow")}</span>
           </Link>
         </header>
-
-        {/* Level Progression Grid */}
-        <section className="mt-12 rounded-2xl border border-amber-900/40 bg-stone-900/60 p-5 backdrop-blur-md">
-          <div className="mb-4 flex items-center justify-between">
-            <h2
-              className="text-base font-bold uppercase tracking-wider text-amber-300"
-              style={{ fontFamily: "var(--font-display)" }}
-            >
-              {t("tabernicle.selectStage")}
-            </h2>
-            <span className="text-xs text-stone-400">
-              {maxUnlocked} / {levels.length} desbloqueadas
-            </span>
-          </div>
-
-          <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-5">
-            {levels.map((lvl, index) => {
-              const isUnlocked = index < maxUnlocked;
-              const langKey = slug === "eus" ? "eu" : slug === "en" ? "en" : "es";
-
-              return isUnlocked ? (
-                <Link
-                  key={lvl.id}
-                  to="/$lang/tabernicle-cubicle/play"
-                  params={{ lang: slug }}
-                  search={{ stage: index + 1 }}
-                  onClick={() => unlockAudio()}
-                  className="flex flex-col rounded-xl border border-amber-600/50 bg-amber-950/40 p-3 transition-all hover:-translate-y-0.5 hover:border-amber-400 hover:bg-amber-900/50"
-                >
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-black text-amber-400">#{lvl.id}</span>
-                    <Sparkles className="h-3.5 w-3.5 text-amber-400" />
-                  </div>
-                  <span className="mt-1 line-clamp-1 text-xs font-medium text-stone-200">
-                    {lvl.name[langKey].split(":")[1] || lvl.name[langKey]}
-                  </span>
-                </Link>
-              ) : (
-                <div
-                  key={lvl.id}
-                  className="flex flex-col rounded-xl border border-stone-800 bg-stone-950/60 p-3 opacity-50"
-                >
-                  <span className="text-xs font-bold text-stone-500">#{lvl.id}</span>
-                  <span className="mt-1 text-xs text-stone-600">Bloqueado</span>
-                </div>
-              );
-            })}
-          </div>
-        </section>
 
         {/* Rules & Controls Cards */}
         <div className="mt-8 grid gap-6 sm:grid-cols-2">

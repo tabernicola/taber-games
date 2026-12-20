@@ -60,6 +60,12 @@ const ELEMENT_TOOLS: TileTool[] = [
     rotatable: true,
   },
   {
+    char: "G",
+    label: "Gólem lanzabolas",
+    cellClass: "bg-orange-950 text-amber-200",
+    rotatable: true,
+  },
+  {
     char: "U",
     label: "Muelle",
     cellClass: "bg-yellow-800 text-yellow-100",
@@ -131,6 +137,7 @@ const ROTATABLE_CHARS = new Set([
   "C",
   "N",
   "X",
+  "G",
   "U",
   "R",
   "L",

@@ -18,13 +18,7 @@ import {
   SPRING_COMPRESSION_DURATION_SECONDS,
   SPRING_TRIGGER_DISTANCE_TILES,
 } from "../springs";
-import {
-  playBlockStop,
-  playHammerImpact,
-  playHurt,
-  playLavaFill,
-  playSpringImpact,
-} from "../audio";
+import { playBlockStop, playHammerImpact, playHurt, playIceLava, playSpringImpact } from "../audio";
 import { displaceEggAt } from "./egg-displacement";
 import { isDamagedFloor } from "./damaged-floor";
 
@@ -109,7 +103,7 @@ function findBlockHitByHammer(
       (candidate) =>
         (candidate.id !== animation.sourceCreatureId || animation.sourceCreatureCleared) &&
         candidate.alive &&
-        candidate.kind !== "runner" &&
+        candidate.kind === "ball" &&
         (candidate.frozenSecondsRemaining ?? 0) > 0 &&
         Math.hypot(candidate.x - head.x, candidate.y - head.y) <= HAMMER_HEAD_HIT_RADIUS,
     );
@@ -529,7 +523,7 @@ function fillLava(
   }
   state.filledLava[tileY][tileX] = true;
   state.score += 100;
-  playLavaFill();
+  playIceLava();
   state.blocks.splice(blockIndex, 1);
   return true;
 }

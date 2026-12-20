@@ -14,6 +14,7 @@ import {
   playHammerImpact,
   playFootstep,
   playStageClear,
+  playSuccess,
 } from "../audio";
 import {
   DIRECTION_HOLD_TO_MOVE_SECONDS,
@@ -170,7 +171,7 @@ export function handlePlayerActions(
   const frozenBallAtTarget = state.creatures.find(
     (creature) =>
       creature.alive &&
-      creature.kind !== "runner" &&
+      creature.kind === "ball" &&
       (creature.frozenSecondsRemaining ?? 0) > 0 &&
       !creature.pushedDirection &&
       creature.tileX === targetX &&
@@ -316,6 +317,7 @@ export function collectEggAtPlayer(state: GameState, player: GameState["player"]
   if (state.eggsCollected < state.totalEggs) return;
   state.status = "level_won";
   playStageClear();
+  playSuccess();
 }
 
 /** Starts a move in the player's currently selected direction when walkable. */

@@ -45,6 +45,7 @@ import "./game-layout.css";
 const LOCAL_STORAGE_KEY = "tabernicle_max_level";
 const LEVEL_INTRO_DURATION_SECONDS = 2.0;
 const PLAYER_DEATH_SCENE_DURATION_SECONDS = 3;
+const SUCCESS_AUDIO_DURATION_SECONDS = 6.9;
 const DAMAGE_DARKNESS_DURATION_SECONDS = 0.9;
 const DAMAGE_DARKNESS_MAX_OPACITY = 0.38;
 
@@ -63,6 +64,8 @@ interface VictoryTransition {
 interface TabernicleGameProps {
   lang: LangSlug;
   initialLevel?: number;
+  levelEndExclusive?: number;
+  onGroupComplete?: () => void;
 }
 
 /** Keeps the canvas backing store sharp on responsive and high-density displays. */
@@ -83,7 +86,12 @@ function prepareCanvasForDisplay(
   return { width, height };
 }
 
-export function TabernicleGame({ lang, initialLevel = 0 }: TabernicleGameProps) {
+export function TabernicleGame({
+  lang,
+  initialLevel = 0,
+  levelEndExclusive,
+  onGroupComplete,
+}: TabernicleGameProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const { data: loadedLevels } = useTabernicleLevels();
   const activeLevels = loadedLevels?.levels ?? LEVELS;
@@ -104,6 +112,7 @@ export function TabernicleGame({ lang, initialLevel = 0 }: TabernicleGameProps) 
   const playerDeathTransitionRef = useRef<PlayerDeathTransition | null>(null);
   const timeoutMeteorTransitionRef = useRef<MeteorShower | null>(null);
   const victoryTransitionRef = useRef<VictoryTransition | null>(null);
+  const groupCompletionHandledRef = useRef(false);
   const helpTileDwellRef = useRef<HelpTileDwell>({ key: null, elapsedSeconds: 0 });
 
   // Modals
@@ -128,11 +137,14 @@ export function TabernicleGame({ lang, initialLevel = 0 }: TabernicleGameProps) 
     enemySpritesheet: null,
     runnerSpritesheet: null,
     bombSpritesheet: null,
+    golemSpritesheet: null,
+    golemKickSpritesheet: null,
     springSpritesheet: null,
     hammerSprite: null,
     lavaTexture: null,
     petrifiedRock: null,
     petrifiedRunner: null,
+    petrifiedGolem: null,
     meteor: null,
     volcanoSprite: null,
     moundSprite: null,
@@ -538,7 +550,7 @@ export function TabernicleGame({ lang, initialLevel = 0 }: TabernicleGameProps) 
                 elapsedSeconds: 0,
                 tickAccumulator: 0,
                 tallyDurationSeconds,
-                durationSeconds: tallyDurationSeconds + 2,
+                durationSeconds: Math.max(tallyDurationSeconds, SUCCESS_AUDIO_DURATION_SECONDS),
               };
               stopMusic();
             }
@@ -564,6 +576,13 @@ export function TabernicleGame({ lang, initialLevel = 0 }: TabernicleGameProps) 
 
             if (transition.elapsedSeconds >= transition.durationSeconds) {
               const nextIndex = updatedState.levelIndex + 1;
+              if (levelEndExclusive !== undefined && nextIndex >= levelEndExclusive) {
+                if (!groupCompletionHandledRef.current) {
+                  groupCompletionHandledRef.current = true;
+                  onGroupComplete?.();
+                }
+                return;
+              }
               const nextState =
                 nextIndex >= activeLevelsRef.current.length
                   ? { ...updatedState, status: "game_completed" as const }
@@ -662,7 +681,7 @@ export function TabernicleGame({ lang, initialLevel = 0 }: TabernicleGameProps) 
 
     animId = requestAnimationFrame(loop);
     return () => cancelAnimationFrame(animId);
-  }, [beginLevelIntro, lang]);
+  }, [beginLevelIntro, lang, levelEndExclusive, onGroupComplete]);
 
   // Level controls
   const handleRestartGame = () => {

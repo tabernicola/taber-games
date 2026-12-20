@@ -12,9 +12,13 @@ import type { LavaCreature } from "../types";
 
 /** Frozen enemies occupy their tile until their freeze ends or they expire. */
 function isFrozenObstacle(creature: LavaCreature, x: number, y: number): boolean {
+  const enemyFreezeActive =
+    (creature.kind === "runner" || creature.kind === "golem") &&
+    (creature.thawingSecondsRemaining !== undefined ||
+      creature.petrifiedBreakSecondsRemaining !== undefined);
   return (
     creature.alive &&
-    (creature.frozenSecondsRemaining ?? 0) > 0 &&
+    ((creature.frozenSecondsRemaining ?? 0) > 0 || enemyFreezeActive) &&
     creature.tileX === x &&
     creature.tileY === y
   );

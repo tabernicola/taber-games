@@ -10,11 +10,13 @@ import { DEFAULT_LEVEL_TIME_LIMIT_SECONDS, GRID_COLS, GRID_ROWS } from "./types"
 import { SPRING_TRIGGER_DISTANCE_TILES } from "./springs";
 import { LEVELS } from "./levels";
 import type { LevelDef } from "./types";
-import { updateCreatures, updateFlames } from "./engine/creature-simulation";
+import { advanceFrozenBalls, updateCreatures, updateFlames } from "./engine/creature-simulation";
 import { updateVolcanoes } from "./engine/volcano-spawn";
 import {
   RUNNER_FREEZE_DURATION_SECONDS,
   RUNNER_MOVE_INTERVAL_SECONDS,
+  GOLEM_KICK_IMPACT_TIME_SECONDS,
+  ENEMY_BREAK_ANIMATION_DURATION_SECONDS,
   VOLCANO_OPEN_DURATION_SECONDS,
 } from "./engine/constants";
 
@@ -256,6 +258,10 @@ describe("Tabernicle Cubicle Engine", () => {
     expect(state.blocks).toHaveLength(0);
     updateCreatures(state, RUNNER_FREEZE_DURATION_SECONDS, 8, 8);
     expect(runner.frozenSecondsRemaining).toBe(0);
+    expect(runner.thawingSecondsRemaining).toBe(0);
+    expect(runner.tileX).toBe(3);
+    updateCreatures(state, 0, 8, 8);
+    expect(runner.thawingSecondsRemaining).toBeUndefined();
     expect(runner.tileX).toBe(3);
     updateCreatures(state, RUNNER_MOVE_INTERVAL_SECONDS + 0.001, 8, 8);
     expect(runner.tileX).toBe(4);
@@ -1536,7 +1542,7 @@ describe("Tabernicle Cubicle Engine", () => {
       },
     ];
     state.volcanoes = [{ x: 12, y: 2, cooldown: 100, timer: 100 }];
-    state.creatureLimits = { ball: 1, runner: 0, bomb: 0 };
+    state.creatureLimits = { ball: 1, runner: 0, bomb: 0, golem: 0 };
 
     expect(state.creatures).toHaveLength(1);
     expect(state.creatures[0]?.frozenSecondsRemaining).toBeGreaterThan(0);
@@ -1726,6 +1732,150 @@ describe("Tabernicle Cubicle Engine", () => {
     });
     expect(state.creatures[0]?.x).toBeGreaterThan(frozenBall.x);
     expect(state.creatures[0]?.frozenSecondsRemaining).toBeLessThan(25);
+  });
+
+  it("makes a golem strike and launch a frozen ball beside it", () => {
+    const state = initLevel(0);
+    state.volcanoes = [];
+    state.creatures = [
+      {
+        id: "golem",
+        kind: "golem",
+        x: 5,
+        y: 5,
+        tileX: 5,
+        tileY: 5,
+        dir: "right",
+        moveCooldown: 0,
+        alive: true,
+      },
+      {
+        id: "frozen-ball",
+        kind: "ball",
+        x: 6,
+        y: 5,
+        tileX: 6,
+        tileY: 5,
+        dir: "down",
+        moveCooldown: 0,
+        frozenSecondsRemaining: 10,
+        alive: true,
+      },
+    ];
+
+    updateCreatures(state, 0.01, 21, 14);
+    expect(state.creatures[0]).toMatchObject({ dir: "right" });
+    expect(state.creatures[0]?.golemKickSecondsRemaining).toBeGreaterThan(0);
+    expect(state.creatures[1]?.pushedDirection).toBeUndefined();
+
+    updateCreatures(state, GOLEM_KICK_IMPACT_TIME_SECONDS - 0.02, 21, 14);
+    expect(state.creatures[1]?.pushedDirection).toBeUndefined();
+
+    updateCreatures(state, 0.03, 21, 14);
+    expect(state.creatures[1]?.pushedDirection).toBe("right");
+
+    advanceFrozenBalls(state, 0.1);
+    expect(state.creatures[1]?.x).toBeGreaterThan(6);
+  });
+
+  it("initializes a golem from the level editor marker", () => {
+    const map = LEVELS[0]!.map.map((row) => [...row]);
+    map[3]![3] = "G";
+    const level = { ...LEVELS[0]!, map: map.map((row) => row.join("")) };
+
+    const state = initLevel(0, 3, 0, [level]);
+
+    expect(state.creatures).toEqual(
+      expect.arrayContaining([expect.objectContaining({ kind: "golem", tileX: 3, tileY: 3 })]),
+    );
+  });
+
+  it("uses the runner freeze-and-destroy flow for a golem", () => {
+    const state = initLevel(0);
+    state.volcanoes = [];
+    state.creatures = [
+      {
+        id: "golem-to-freeze",
+        kind: "golem",
+        x: 5,
+        y: 5,
+        tileX: 5,
+        tileY: 5,
+        dir: "down",
+        moveCooldown: 1,
+        alive: true,
+      },
+    ];
+    const flame = (id: string) => ({
+      id,
+      x: 5,
+      y: 5,
+      dir: "right" as const,
+      speed: 0,
+      alive: true,
+      originX: 5,
+      originY: 5,
+    });
+
+    state.flames = [flame("freeze-golem")];
+    updateFlames(state, 0, 21, 14);
+    expect(state.creatures[0]?.frozenSecondsRemaining).toBeGreaterThan(0);
+
+    updateCreatures(state, RUNNER_FREEZE_DURATION_SECONDS + 0.1, 21, 14);
+    expect(state.creatures[0]?.thawingSecondsRemaining).toBe(0);
+    state.flames = [flame("destroy-frozen-golem")];
+    updateFlames(state, 0, 21, 14);
+    expect(state.creatures[0]?.frozenSecondsRemaining).toBe(RUNNER_FREEZE_DURATION_SECONDS);
+    expect(state.creatures[0]?.thawingSecondsRemaining).toBeUndefined();
+    expect(state.creatures[0]?.petrifiedBreakSecondsRemaining).toBeUndefined();
+
+    state.player.x = state.player.tileX = 4;
+    state.player.y = state.player.tileY = 5;
+    state.flames = [flame("break-frozen-golem")];
+    updateFlames(state, 0, 21, 14);
+    expect(state.creatures[0]?.petrifiedBreakSecondsRemaining).toBe(
+      ENEMY_BREAK_ANIMATION_DURATION_SECONDS,
+    );
+    updateCreatures(state, ENEMY_BREAK_ANIMATION_DURATION_SECONDS, 21, 14);
+    expect(state.creatures).toHaveLength(0);
+    expect(state.petrifiedSmokeEffects[0]?.kind).toBe("golem");
+  });
+
+  it("freezes a moving enemy in the tile containing most of its body", () => {
+    const freezeRunnerAt = (x: number) => {
+      const state = initLevel(0);
+      state.volcanoes = [];
+      state.creatures = [
+        {
+          id: "moving-runner",
+          kind: "runner",
+          x,
+          y: 5,
+          tileX: 5,
+          tileY: 5,
+          dir: "right",
+          moveCooldown: 0.1,
+          alive: true,
+        },
+      ];
+      state.flames = [
+        {
+          id: "freeze-moving-runner",
+          x,
+          y: 5,
+          dir: "right",
+          speed: 0,
+          alive: true,
+          originX: x,
+          originY: 5,
+        },
+      ];
+      updateFlames(state, 0, 21, 14);
+      return state.creatures[0];
+    };
+
+    expect(freezeRunnerAt(4.35)).toMatchObject({ x: 4, y: 5, tileX: 4, tileY: 5 });
+    expect(freezeRunnerAt(4.65)).toMatchObject({ x: 5, y: 5, tileX: 5, tileY: 5 });
   });
 
   it("destroys an adjacent enemy when the player pushes a frozen block into it", () => {

@@ -30,6 +30,7 @@ export const ALLOWED_ELEMENT_CHARS = new Set([
   "C",
   "N",
   "X",
+  "G",
   "M",
   "R",
   "L",
@@ -54,6 +55,7 @@ const DIRECTIONAL_ELEMENT_CHARS = new Set([
   "C",
   "N",
   "X",
+  "G",
   "M",
   "R",
   "L",
@@ -77,6 +79,7 @@ export const ALLOWED_MAP_CHARS = new Set([
   "C",
   "N",
   "X",
+  "G",
   "M",
   "R",
   "L",
@@ -121,6 +124,7 @@ export function validateLevelDef(def: LevelDef): string[] {
     ["bolas", def.maxBalls],
     ["runners", def.maxRunners],
     ["bombas", def.maxBombs],
+    ["gólems", def.maxGolems],
   ] as const) {
     if (limit !== undefined && (!Number.isInteger(limit) || limit < 0 || limit > 20)) {
       errors.push(`El máximo de ${label} debe estar entre 0 y 20.`);
@@ -414,6 +418,7 @@ export function createTabernicleLevelDraft(id: number): LevelDef {
     maxBalls: 0,
     maxRunners: 0,
     maxBombs: 0,
+    maxGolems: 0,
     volcanoCooldown: 10,
     timeLimitSeconds: DEFAULT_LEVEL_TIME_LIMIT_SECONDS,
     visualStyleId: "classic",

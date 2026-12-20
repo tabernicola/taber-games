@@ -26,11 +26,14 @@ export interface LoadedImages {
   enemySpritesheet: HTMLImageElement | null;
   runnerSpritesheet: HTMLImageElement | null;
   bombSpritesheet: HTMLImageElement | null;
+  golemSpritesheet: HTMLImageElement | null;
+  golemKickSpritesheet: HTMLImageElement | null;
   springSpritesheet: HTMLImageElement | null;
   hammerSprite: HTMLImageElement | null;
   lavaTexture: HTMLImageElement | null;
   petrifiedRock: HTMLImageElement | null;
   petrifiedRunner: HTMLImageElement | null;
+  petrifiedGolem: HTMLImageElement | null;
   meteor: HTMLImageElement | null;
   volcanoSprite: HTMLImageElement | null;
   moundSprite: HTMLImageElement | null;
@@ -64,11 +67,14 @@ export function loadTaberImages(): LoadedImages {
       enemySpritesheet: null,
       runnerSpritesheet: null,
       bombSpritesheet: null,
+      golemSpritesheet: null,
+      golemKickSpritesheet: null,
       springSpritesheet: null,
       hammerSprite: null,
       lavaTexture: null,
       petrifiedRock: null,
       petrifiedRunner: null,
+      petrifiedGolem: null,
       meteor: null,
       volcanoSprite: null,
       moundSprite: null,
@@ -87,6 +93,10 @@ export function loadTaberImages(): LoadedImages {
   runnerSpritesheet.src = "/tabernicle-cubicle/sprites/enemy2-128x128.png";
   const bombSpritesheet = new Image();
   bombSpritesheet.src = "/tabernicle-cubicle/sprites/enemy3.png";
+  const golemSpritesheet = new Image();
+  golemSpritesheet.src = "/tabernicle-cubicle/sprites/enemy4-128x128.png";
+  const golemKickSpritesheet = new Image();
+  golemKickSpritesheet.src = "/tabernicle-cubicle/sprites/enemy4-kick.128x128.png";
   const springSpritesheet = new Image();
   springSpritesheet.src = "/tabernicle-cubicle/sprites/spring.png";
   const hammerSprite = new Image();
@@ -97,6 +107,8 @@ export function loadTaberImages(): LoadedImages {
   petrifiedRock.src = "/tabernicle-cubicle/sprites/petrified-rock.png";
   const petrifiedRunner = new Image();
   petrifiedRunner.src = "/tabernicle-cubicle/sprites/petrified-runner.png";
+  const petrifiedGolem = new Image();
+  petrifiedGolem.src = "/tabernicle-cubicle/sprites/petrified-kicker.png";
   const meteor = new Image();
   meteor.src = "/tabernicle-cubicle/sprites/meteor.png";
   const volcanoSprite = new Image();
@@ -111,11 +123,14 @@ export function loadTaberImages(): LoadedImages {
     enemySpritesheet,
     runnerSpritesheet,
     bombSpritesheet,
+    golemSpritesheet,
+    golemKickSpritesheet,
     springSpritesheet,
     hammerSprite,
     lavaTexture,
     petrifiedRock,
     petrifiedRunner,
+    petrifiedGolem,
     meteor,
     volcanoSprite,
     moundSprite,
@@ -152,7 +167,15 @@ export function renderGame(
   renderHammers(ctx, state, cellW, cellH, images.hammerSprite);
   renderPrizes(ctx, state, cellW, cellH);
   renderBlockBreakEffects(ctx, state, cellW, cellH);
-  renderPetrifiedSmoke(ctx, state, cellW, cellH, images.petrifiedRock, images.petrifiedRunner);
+  renderPetrifiedSmoke(
+    ctx,
+    state,
+    cellW,
+    cellH,
+    images.petrifiedRock,
+    images.petrifiedRunner,
+    images.petrifiedGolem,
+  );
   renderCreatures(
     ctx,
     state,
@@ -162,8 +185,11 @@ export function renderGame(
     images.enemySpritesheet,
     images.runnerSpritesheet,
     images.bombSpritesheet,
+    images.golemSpritesheet,
+    images.golemKickSpritesheet,
     images.petrifiedRunner,
     images.petrifiedRock,
+    images.petrifiedGolem,
   );
   renderFlames(ctx, state, cellW, cellH);
   for (const meteor of effects.timeoutMeteors ?? []) {
