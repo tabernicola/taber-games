@@ -12,13 +12,13 @@ import {
   type MapNodeId,
 } from "../logic/levelMapData";
 import { drawIslandMap } from "../logic/levelMapRenderer";
+import type { LevelGroup } from "../logic/levelProgress";
 
-export type LevelGroup = "tutorial" | "world";
-
-interface LevelMapProps {
+export interface LevelMapProps {
   lang: LangSlug;
   tutorialCompleted: boolean;
   worldCompleted: boolean;
+  initialGroup?: LevelGroup | null;
   onConfirmGroup: (group: LevelGroup) => void;
 }
 
@@ -28,7 +28,8 @@ const WALK_SPEED_PX_PER_SEC = 320;
 const copy = {
   es: {
     title: "Archipiélago de Taber",
-    subtitle: "Desde la Salida: → Aprendizaje o ↑ Primer mundo",
+    subtitle: "Desde la Salida: → Isla 1 o ↑ Isla 2",
+    island: "Isla",
     start: "Salida",
     locked: "Bloqueado",
     completed: "Completado",
@@ -37,7 +38,8 @@ const copy = {
   },
   en: {
     title: "Taber Archipelago",
-    subtitle: "From Start: → Training or ↑ First world",
+    subtitle: "From Start: → Island 1 or ↑ Island 2",
+    island: "Island",
     start: "Start",
     locked: "Locked",
     completed: "Completed",
@@ -46,7 +48,8 @@ const copy = {
   },
   eus: {
     title: "Taber Artxipelagoa",
-    subtitle: "Irteeratik: → Ikaskuntza edo ↑ Lehen mundua",
+    subtitle: "Irteeratik: → 1. uhartea edo ↑ 2. uhartea",
+    island: "Uhartea",
     start: "Irteera",
     locked: "Blokeatuta",
     completed: "Osatuta",
@@ -55,28 +58,33 @@ const copy = {
   },
 } as const;
 
+/** Displays the island map and lets players choose an available group. */
 export function LevelMap({
   lang,
   tutorialCompleted,
   worldCompleted,
+  initialGroup,
   onConfirmGroup,
 }: LevelMapProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const [currentNode, setCurrentNode] = useState<MapNodeId>("start");
-  const currentNodeRef = useRef<MapNodeId>("start");
+  const initialNode: MapNodeId =
+    initialGroup === "tutorial" ? 0 : initialGroup === "world" ? 1 : "start";
+  const [currentNode, setCurrentNode] = useState<MapNodeId>(initialNode);
+  const currentNodeRef = useRef<MapNodeId>(initialNode);
   const transitionRef = useRef<{
     from: MapNodeId;
     to: MapNodeId;
     startMs: number;
     durationMs: number;
   }>({
-    from: "start",
-    to: "start",
+    from: initialNode,
+    to: initialNode,
     startMs: 0,
     durationMs: 0,
   });
   const cameraRef = useRef({ cameraX: 0, worldWidth: 1360, height: 600 });
   const playerImageRef = useRef<HTMLImageElement | null>(null);
+  const islandImagesRef = useRef<Array<HTMLImageElement | null>>([]);
   const text = copy[lang];
 
   const moveToNode = useCallback((nextNode: MapNodeId) => {
@@ -115,11 +123,22 @@ export function LevelMap({
     const image = new Image();
     image.src = "/tabernicle-cubicle/sprites/taber-128x128.png";
     playerImageRef.current = image;
+    islandImagesRef.current = [0, 1, 2].map((index) => {
+      const islandImage = new Image();
+      islandImage.src = `/tabernicle-cubicle/sprites/isles/isle-${index}.png`;
+      return islandImage;
+    });
   }, []);
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
       const key = event.key.toLowerCase();
+      if (
+        (event.key === " " || event.key === "Enter") &&
+        event.target instanceof HTMLButtonElement
+      ) {
+        return;
+      }
       if (event.key === "ArrowUp" || key === "w") {
         event.preventDefault();
         moveSelection("up");
@@ -160,7 +179,7 @@ export function LevelMap({
           from === to || durationMs <= 0 ? 1 : Math.min(1, (nowMs - startMs) / durationMs);
         cameraRef.current = drawIslandMap({
           canvas,
-          lang,
+          islandImages: islandImagesRef.current,
           fromNode: from,
           toNode: to,
           moveProgress: progress,
@@ -184,10 +203,11 @@ export function LevelMap({
     const rect = canvas.getBoundingClientRect();
     const clickX = event.clientX - rect.left + cameraRef.current.cameraX;
     const clickY = event.clientY - rect.top;
+    const islandHitRadius = Math.max(58, Math.min(150, cameraRef.current.height * 0.25) / 2 + 12);
 
     for (let i = 0; i <= MAX_UNLOCKED_GROUP; i++) {
       const coords = getNodeCoords(i, cameraRef.current.worldWidth, cameraRef.current.height);
-      if (Math.hypot(clickX - coords.x, clickY - coords.y) <= 58) {
+      if (Math.hypot(clickX - coords.x, clickY - coords.y) <= islandHitRadius) {
         if (currentNodeRef.current === i) confirmNode(i);
         else moveToNode(i);
         return;
@@ -205,7 +225,10 @@ export function LevelMap({
   };
 
   const selectedIsland = typeof currentNode === "number" ? GROUP_ISLANDS[currentNode] : null;
-  const labelLang = lang === "eus" ? "eu" : lang;
+  const selectedLabel =
+    selectedIsland && typeof currentNode === "number"
+      ? `${text.island} ${currentNode + 1}`
+      : text.start;
 
   return (
     <main className="tabernicle-play mx-auto max-w-5xl sm:px-4 sm:pb-16 sm:pt-4">
@@ -226,9 +249,29 @@ export function LevelMap({
             width={960}
             height={560}
             onClick={handleCanvasClick}
-            className="block h-auto max-h-[calc(100dvh-16rem)] w-full cursor-pointer object-contain"
+            className="block w-full cursor-pointer"
+            style={{ height: "min(560px, max(420px, 84dvh))" }}
             aria-label={text.title}
           />
+        </div>
+
+        <div className="sr-only">
+          <p aria-live="polite">{selectedLabel}</p>
+          <ul>
+            {GROUP_ISLANDS.map((island, index) => {
+              const completed = index === 0 ? tutorialCompleted : index === 1 && worldCompleted;
+              const status = completed
+                ? text.completed
+                : index <= MAX_UNLOCKED_GROUP
+                  ? text.enter
+                  : text.locked;
+              return (
+                <li key={island.id}>
+                  {text.island} {index + 1} — {status}
+                </li>
+              );
+            })}
+          </ul>
         </div>
 
         {selectedIsland && (
@@ -237,7 +280,7 @@ export function LevelMap({
             onClick={confirmSelection}
             className="rounded-xl border-2 border-amber-400 bg-amber-600 px-6 py-2 text-sm font-black uppercase tracking-wider text-white shadow-lg transition hover:bg-amber-500 active:scale-95"
           >
-            {text.enter}: {selectedIsland.label[labelLang]}
+            {text.enter}: {selectedLabel}
           </button>
         )}
 

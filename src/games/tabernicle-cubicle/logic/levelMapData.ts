@@ -14,6 +14,7 @@ export type IslandBiome =
 
 export interface MapNodeDef {
   id: MapNodeId;
+  artworkIndex?: number;
   xRatio: number;
   yRatio: number;
   biome: IslandBiome;
@@ -26,6 +27,7 @@ export interface MapNodeDef {
 
 export const START_NODE: MapNodeDef = {
   id: "start",
+  artworkIndex: 0,
   xRatio: 0.08,
   yRatio: 0.72,
   biome: "dock",
@@ -35,6 +37,7 @@ export const START_NODE: MapNodeDef = {
 export const GROUP_ISLANDS: MapNodeDef[] = [
   {
     id: 0,
+    artworkIndex: 1,
     xRatio: 0.22,
     yRatio: 0.72,
     biome: "training",
@@ -42,6 +45,7 @@ export const GROUP_ISLANDS: MapNodeDef[] = [
   },
   {
     id: 1,
+    artworkIndex: 2,
     xRatio: 0.22,
     yRatio: 0.32,
     biome: "firstWorld",

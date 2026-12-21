@@ -16,6 +16,7 @@ import {
   RUNNER_FREEZE_DURATION_SECONDS,
   RUNNER_MOVE_INTERVAL_SECONDS,
   GOLEM_KICK_IMPACT_TIME_SECONDS,
+  PLAYER_PUSH_IMPACT_TIME_SECONDS,
   ENEMY_BREAK_ANIMATION_DURATION_SECONDS,
   VOLCANO_OPEN_DURATION_SECONDS,
 } from "./engine/constants";
@@ -917,6 +918,11 @@ describe("Tabernicle Cubicle Engine", () => {
       firePressed: true,
       clubPressed: false,
     });
+    state = stepGame(state, PLAYER_PUSH_IMPACT_TIME_SECONDS, {
+      direction: null,
+      firePressed: false,
+      clubPressed: false,
+    });
     state = stepGame(state, 0.12, {
       direction: null,
       firePressed: false,
@@ -1723,6 +1729,12 @@ describe("Tabernicle Cubicle Engine", () => {
       firePressed: true,
       clubPressed: false,
     });
+    expect(state.creatures[0]?.pushedDirection).toBeUndefined();
+    state = stepGame(state, PLAYER_PUSH_IMPACT_TIME_SECONDS, {
+      direction: null,
+      firePressed: false,
+      clubPressed: false,
+    });
     expect(state.creatures[0]?.pushedDirection).toBe("right");
 
     state = stepGame(state, 0.2, {
@@ -1918,6 +1930,11 @@ describe("Tabernicle Cubicle Engine", () => {
       firePressed: true,
       clubPressed: false,
     });
+    state = stepGame(state, PLAYER_PUSH_IMPACT_TIME_SECONDS, {
+      direction: null,
+      firePressed: false,
+      clubPressed: false,
+    });
     state = stepGame(state, 0.05, {
       direction: null,
       firePressed: false,
@@ -1984,6 +2001,12 @@ describe("Tabernicle Cubicle Engine", () => {
       clubPressed: false,
     });
 
+    expect(state.blocks[0].sliding).toBe(false);
+    state = stepGame(state, PLAYER_PUSH_IMPACT_TIME_SECONDS, {
+      direction: null,
+      firePressed: false,
+      clubPressed: false,
+    });
     expect(state.blocks[0].sliding).toBe(true);
     expect(state.blocks[0].slideDir).toBe("right");
     expect(state.flames).toHaveLength(0);
@@ -2014,12 +2037,17 @@ describe("Tabernicle Cubicle Engine", () => {
     state.volcanoes = [];
     state.grid[5][7] = "wall";
 
-    const nextState = stepGame(state, 0.016, {
+    let nextState = stepGame(state, 0.016, {
       direction: null,
       firePressed: true,
       clubPressed: false,
     });
 
+    nextState = stepGame(nextState, PLAYER_PUSH_IMPACT_TIME_SECONDS, {
+      direction: null,
+      firePressed: false,
+      clubPressed: false,
+    });
     expect(nextState.creatures).toHaveLength(0);
     expect(nextState.blockBreakEffects).toHaveLength(1);
     expect(nextState.blockBreakEffects[0]).toMatchObject({ x: 6, y: 5, dir: "right" });
@@ -2102,6 +2130,11 @@ describe("Tabernicle Cubicle Engine", () => {
     state = stepGame(state, 0.016, {
       direction: null,
       firePressed: true,
+      clubPressed: false,
+    });
+    state = stepGame(state, PLAYER_PUSH_IMPACT_TIME_SECONDS, {
+      direction: null,
+      firePressed: false,
       clubPressed: false,
     });
     state = stepGame(state, 0.05, {
@@ -2289,6 +2322,11 @@ describe("Tabernicle Cubicle Engine", () => {
       clubPressed: false,
     });
 
+    state = stepGame(state, PLAYER_PUSH_IMPACT_TIME_SECONDS, {
+      direction: null,
+      firePressed: false,
+      clubPressed: false,
+    });
     expect(state.blocks).toHaveLength(0);
     expect(state.blockBreakEffects).toHaveLength(1);
     expect(state.blockBreakEffects[0]).toMatchObject({ x: 6, y: 5, dir: "right" });

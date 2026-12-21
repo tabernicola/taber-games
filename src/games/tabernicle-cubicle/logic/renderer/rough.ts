@@ -14,32 +14,26 @@ function renderRoughCell(
   cellH: number,
   colors: ReturnType<typeof getTabernicleVisualStyle>["rough"],
 ) {
-  ctx.fillStyle = colors.base;
+  const inset = Math.max(1, Math.min(3, cellW * 0.06, cellH * 0.06));
+  const innerX = x + inset;
+  const innerY = y + inset;
+  const innerW = cellW - inset * 2;
+  const innerH = cellH - inset * 2;
+  const bevel = Math.max(1, Math.min(3, innerH * 0.1));
+
+  ctx.fillStyle = colors.border;
   ctx.fillRect(x, y, cellW, cellH);
 
+  ctx.fillStyle = colors.base;
+  ctx.fillRect(innerX, innerY, innerW, innerH);
+
   ctx.fillStyle = colors.top;
-  ctx.fillRect(x, y, cellW, cellH * 0.3);
+  ctx.fillRect(innerX, innerY, innerW, bevel);
+  ctx.fillRect(innerX, innerY, bevel, innerH);
 
   ctx.fillStyle = colors.bottom;
-  ctx.fillRect(x, y + cellH * 0.7, cellW, cellH * 0.3);
-
-  ctx.strokeStyle = colors.border;
-  ctx.lineWidth = 2;
-  ctx.strokeRect(x + 1, y + 1, cellW - 2, cellH - 2);
-
-  // Surface cracks / rough texture
-  ctx.strokeStyle = colors.cracks;
-  ctx.lineWidth = 1;
-  ctx.beginPath();
-  ctx.moveTo(x + cellW * 0.2, y + cellH * 0.5);
-  ctx.lineTo(x + cellW * 0.5, y + cellH * 0.3);
-  ctx.lineTo(x + cellW * 0.8, y + cellH * 0.6);
-  ctx.stroke();
-
-  ctx.beginPath();
-  ctx.moveTo(x + cellW * 0.3, y + cellH * 0.8);
-  ctx.lineTo(x + cellW * 0.6, y + cellH * 0.9);
-  ctx.stroke();
+  ctx.fillRect(innerX, innerY + innerH - bevel, innerW, bevel);
+  ctx.fillRect(innerX + innerW - bevel, innerY, bevel, innerH);
 }
 
 /**

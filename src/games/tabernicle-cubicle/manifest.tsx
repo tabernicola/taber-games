@@ -3,7 +3,7 @@ import type { GameCardProps, GameModule, TranslateFn } from "@/platform/games/ty
 import type { ScoresService } from "@/platform/scores/createScoresService";
 import { useI18n } from "@/platform/i18n";
 import { translations } from "./i18n";
-import { LEVELS } from "./logic/levels";
+import { getLevelLabel } from "./logic/levelProgress";
 
 function Card({ lang }: GameCardProps) {
   const { t } = useI18n();
@@ -85,5 +85,5 @@ export const tabernicleCubicleGame: GameModule = {
   translations,
   createScoresService: createTabernicleScoresService,
   formatLevelLabel: (level: number, t: TranslateFn) =>
-    LEVELS[level - 1]?.name.es ?? `Fase ${level}`,
+    `${t("tabernicle.stageLabel")} ${getLevelLabel(level - 1)}`,
 };

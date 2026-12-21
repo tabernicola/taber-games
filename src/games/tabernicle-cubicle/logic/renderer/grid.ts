@@ -132,28 +132,34 @@ function renderFilledLavaCell(
   ctx.strokeRect(x, y, cellW, cellH);
 }
 
-/**
- * Renders a standard walkable floor cell.
- * Uses alternating colors for tile pattern with subtle grid outline.
- */
-function renderFloorCell(
+/** Draws all intact walkable floor as one path to avoid seams at fractional pixel boundaries. */
+function renderSeamlessFloor(
   ctx: CanvasRenderingContext2D,
-  x: number,
-  y: number,
+  state: GameState,
   cellW: number,
   cellH: number,
-  c: number,
-  r: number,
-  colors: readonly [string, string],
-  border: string,
+  color: string,
 ) {
-  const isAlternate = (c + r) % 2 === 0;
-  ctx.fillStyle = colors[isAlternate ? 0 : 1];
-  ctx.fillRect(x, y, cellW, cellH);
-
-  ctx.strokeStyle = border;
-  ctx.lineWidth = 1;
-  ctx.strokeRect(x, y, cellW, cellH);
+  const damaged = new Set(state.damagedFloor.map((tile) => `${tile.x},${tile.y}`));
+  let hasFloor = false;
+  ctx.beginPath();
+  for (let r = 0; r < state.grid.length; r++) {
+    for (let c = 0; c < state.grid[r].length; c++) {
+      const cell = state.grid[r][c];
+      if (
+        damaged.has(`${c},${r}`) ||
+        cell === "wall" ||
+        cell === "rough" ||
+        (cell === "lava" && !state.filledLava[r][c])
+      )
+        continue;
+      ctx.rect(c * cellW, r * cellH, (c + 1) * cellW - c * cellW, (r + 1) * cellH - r * cellH);
+      hasFloor = true;
+    }
+  }
+  if (!hasFloor) return;
+  ctx.fillStyle = color;
+  ctx.fill();
 }
 
 /**
@@ -169,6 +175,7 @@ export function renderGridBase(
   lavaTexture: HTMLImageElement | null,
 ) {
   const style = getTabernicleVisualStyle(state.visualStyleId);
+  renderSeamlessFloor(ctx, state, cellW, cellH, style.floor[0]);
   for (let r = 0; r < state.grid.length; r++) {
     for (let c = 0; c < (state.grid[r]?.length ?? 0); c++) {
       const cell = state.grid[r][c];
@@ -186,20 +193,17 @@ export function renderGridBase(
           y,
           cellW,
           cellH,
-          cell === "rough" ? style.rough.base : style.floor[(c + r) % 2 === 0 ? 0 : 1],
+          cell === "rough" ? style.rough.base : style.floor[0],
           style.floorBorder,
         );
       } else if (cell === "wall") {
         renderWallCell(ctx, x, y, cellW, cellH, style.wall);
       } else if (cell === "lava" && !isFilledLava) {
         renderLavaCell(ctx, x, y, cellW, cellH, t, c, r, lavaTexture);
-      } else if (cell === "lava" && isFilledLava) {
-        renderFloorCell(ctx, x, y, cellW, cellH, c, r, style.floor, style.floorBorder);
       } else if (cell === "rough") {
         ctx.fillStyle = style.rough.base;
         ctx.fillRect(x, y, cellW, cellH);
       } else if (cell === "help") {
-        renderFloorCell(ctx, x, y, cellW, cellH, c, r, style.floor, style.floorBorder);
         ctx.save();
         ctx.fillStyle = "#ffe681";
         ctx.font = `bold ${Math.min(cellW, cellH) * 0.62}px sans-serif`;
@@ -207,8 +211,6 @@ export function renderGridBase(
         ctx.textBaseline = "middle";
         ctx.fillText("?", x + cellW / 2, y + cellH / 2);
         ctx.restore();
-      } else {
-        renderFloorCell(ctx, x, y, cellW, cellH, c, r, style.floor, style.floorBorder);
       }
     }
   }

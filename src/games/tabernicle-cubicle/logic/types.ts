@@ -199,6 +199,16 @@ export interface Hammer {
   rotationAnimation?: HammerRotationAnimation;
 }
 
+/** Target captured at the start of a push, revalidated at impact. */
+export interface PlayerPush {
+  kind: "block" | "hammer" | "frozenBall";
+  targetId: string;
+  targetX: number;
+  targetY: number;
+  direction: Direction;
+  impactApplied: boolean;
+}
+
 export interface Player {
   x: number;
   y: number;
@@ -211,8 +221,9 @@ export interface Player {
   startY: number;
   targetX: number;
   targetY: number;
-  action: "idle" | "walking" | "shooting" | "smashing" | "hit";
+  action: "idle" | "walking" | "shooting" | "smashing" | "pushing" | "hit";
   actionTimer: number;
+  push?: PlayerPush;
   lives: number;
   invincibleTimer: number;
   sameDirTime: number; // Time holding same direction

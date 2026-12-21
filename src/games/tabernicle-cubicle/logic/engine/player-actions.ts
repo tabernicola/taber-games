@@ -20,6 +20,8 @@ import {
   DIRECTION_HOLD_TO_MOVE_SECONDS,
   HAMMER_SWING_DURATION_SECONDS,
   PLAYER_MOVE_TILES_PER_SECOND,
+  PLAYER_PUSH_ANIMATION_DURATION_SECONDS,
+  PLAYER_PUSH_IMPACT_TIME_SECONDS,
 } from "./constants";
 import { collectPrizeAt } from "./prize-collection";
 import { isDamagedFloor } from "./damaged-floor";
@@ -30,12 +32,13 @@ export function advancePlayerTimers(p: GameState["player"], dt: number): void {
   if (p.actionTimer > 0) {
     p.actionTimer = Math.max(0, p.actionTimer - dt);
     if (p.actionTimer === 0 && p.action !== "walking") {
+      p.push = undefined;
       p.action = "idle";
     }
   }
 }
 
-/** Starts the hammer rotation caused by the player's club strike. */
+/** Starts the hammer rotation caused by the player's push. */
 export function handlePlayerHitHammer(
   state: GameState,
   p: GameState["player"],
@@ -43,11 +46,8 @@ export function handlePlayerHitHammer(
 ): void {
   if (!hammerAtTarget || !findHammerAtCell(state.hammers, p.tileX, p.tileY)) return;
 
-  p.action = "smashing";
-  p.actionTimer = 0.22;
-
   const hammerIdx = state.hammers.findIndex((h) => h.id === hammerAtTarget.hammer.id);
-  if (hammerIdx < 0) return;
+  if (hammerIdx < 0 || state.hammers[hammerIdx].rotationAnimation) return;
 
   const hammer = state.hammers[hammerIdx];
 
@@ -88,9 +88,6 @@ export function handlePlayerPushBlock(
   gridRows: number,
 ): void {
   if (!blockAtTarget) return;
-
-  p.action = "shooting";
-  p.actionTimer = 0.18;
 
   const behindX = p.tileX + dx * 2;
   const behindY = p.tileY + dy * 2;
@@ -159,7 +156,8 @@ export function handlePlayerActions(
   gridCols: number,
   gridRows: number,
 ): void {
-  if (!input.firePressed || p.action === "shooting" || p.action === "hit") return;
+  if (!input.firePressed || p.action === "shooting" || p.action === "hit" || p.action === "pushing")
+    return;
 
   const { dx, dy } = getDirDelta(p.dir);
   const targetX = p.tileX + dx;
@@ -179,25 +177,101 @@ export function handlePlayerActions(
   );
 
   if (hammerAtTarget) {
-    handlePlayerHitHammer(state, p, hammerAtTarget);
+    if (!p.moving && findHammerAtCell(state.hammers, p.tileX, p.tileY)) {
+      startPlayerPush(p, "hammer", hammerAtTarget.hammer.id, targetX, targetY);
+    }
   } else if (blockAtTarget) {
-    handlePlayerPushBlock(state, p, blockAtTarget, dx, dy, gridCols, gridRows);
+    if (!p.moving) startPlayerPush(p, "block", blockAtTarget.id, targetX, targetY);
   } else if (frozenBallAtTarget) {
-    handlePlayerPushFrozenBall(state, p, frozenBallAtTarget);
+    if (!p.moving) startPlayerPush(p, "frozenBall", frozenBallAtTarget.id, targetX, targetY);
   } else {
     handlePlayerShootFlame(state, p, dx, dy);
   }
 }
 
-/** Starts sliding an adjacent frozen ball in the direction the player strikes it. */
-function handlePlayerPushFrozenBall(
-  state: GameState,
+/** Records the exact target and locks the player until the animation completes. */
+function startPlayerPush(
   player: GameState["player"],
-  creature: GameState["creatures"][number],
+  kind: "block" | "hammer" | "frozenBall",
+  targetId: string,
+  targetX: number,
+  targetY: number,
 ): void {
-  player.action = "shooting";
-  player.actionTimer = 0.18;
-  if (pushFrozenBall(state, creature, player.dir)) playBlockSlide();
+  player.action = "pushing";
+  player.actionTimer = PLAYER_PUSH_ANIMATION_DURATION_SECONDS;
+  player.push = { kind, targetId, targetX, targetY, direction: player.dir, impactApplied: false };
+}
+
+/** Applies a pending push once and returns the block's post-impact time for this step. */
+export function advancePlayerPush(
+  state: GameState,
+  dt: number,
+  cols: number,
+  rows: number,
+): { id: string; dt: number } | undefined {
+  const player = state.player;
+  const push = player.push;
+  if (player.action !== "pushing") {
+    player.push = undefined;
+    return;
+  }
+  if (!push || push.impactApplied) return;
+  const elapsedAfter =
+    PLAYER_PUSH_ANIMATION_DURATION_SECONDS - Math.max(0, player.actionTimer - dt);
+  if (elapsedAfter + 1e-9 < PLAYER_PUSH_IMPACT_TIME_SECONDS) return;
+  const untilImpact = Math.max(
+    0,
+    player.actionTimer - (PLAYER_PUSH_ANIMATION_DURATION_SECONDS - PLAYER_PUSH_IMPACT_TIME_SECONDS),
+  );
+  player.push = { ...push, impactApplied: true };
+  const { dx, dy } = getDirDelta(push.direction);
+  if (
+    player.moving ||
+    player.dir !== push.direction ||
+    player.tileX + dx !== push.targetX ||
+    player.tileY + dy !== push.targetY
+  )
+    return;
+  const block = applyPlayerPushImpact(state, cols, rows);
+  if (block) return { id: block.id, dt: Math.max(0, dt - untilImpact) };
+}
+
+/** Revalidates the captured object and resolves the impact against its current surroundings. */
+function applyPlayerPushImpact(
+  state: GameState,
+  cols: number,
+  rows: number,
+): StoneBlock | undefined {
+  const player = state.player;
+  const push = player.push;
+  if (!push) return;
+  const { dx, dy } = getDirDelta(push.direction);
+  if (push.kind === "block") {
+    const block = state.blocks.find(
+      (candidate) =>
+        candidate.id === push.targetId &&
+        !candidate.sliding &&
+        candidate.tileX === push.targetX &&
+        candidate.tileY === push.targetY,
+    );
+    handlePlayerPushBlock(state, player, block, dx, dy, cols, rows);
+    if (block?.sliding) return block;
+  } else if (push.kind === "hammer") {
+    const hammer = findHammerAt(state.hammers, push.targetX, push.targetY);
+    if (hammer?.hammer.id === push.targetId) handlePlayerHitHammer(state, player, hammer);
+  } else {
+    const creature = state.creatures.find(
+      (candidate) =>
+        candidate.id === push.targetId &&
+        candidate.alive &&
+        candidate.kind === "ball" &&
+        (candidate.frozenSecondsRemaining ?? 0) > 0 &&
+        !candidate.pushedDirection &&
+        candidate.tileX === push.targetX &&
+        candidate.tileY === push.targetY,
+    );
+    if (creature && pushFrozenBall(state, creature, push.direction)) playBlockSlide();
+  }
 }
 
 /** Creates or removes a mound in the tile immediately ahead of the player. */
@@ -208,7 +282,8 @@ export function handleClubSmash(
   gridCols: number,
   gridRows: number,
 ): void {
-  if (!input.clubPressed || p.action === "smashing" || p.action === "hit") return;
+  if (!input.clubPressed || p.action === "smashing" || p.action === "hit" || p.action === "pushing")
+    return;
 
   p.action = "smashing";
   p.actionTimer = 0.22;
@@ -252,6 +327,7 @@ export function advancePlayerMovement(
   p: GameState["player"],
   dt: number,
 ): void {
+  if (p.action === "pushing") return;
   if (p.moving) {
     advanceMovingPlayer(state, p, dt);
     return;

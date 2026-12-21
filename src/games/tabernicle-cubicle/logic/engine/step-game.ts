@@ -4,6 +4,7 @@ import type { InputState } from "./dir";
 import {
   advancePlayerMovement,
   advancePlayerTimers,
+  advancePlayerPush,
   collectEggAtPlayer,
   collectPrizesAtPlayer,
   handleClubSmash,
@@ -104,12 +105,13 @@ function advanceWorld(
 ): void {
   updateHammerSwings(state, dt);
   advanceFrozenBalls(state, dt);
+  const newlyPushedBlock = advancePlayerPush(state, dt, gridCols, gridRows);
   advancePlayerTimers(state.player, dt);
   handlePlayerActions(state, input, state.player, gridCols, gridRows);
   handleClubSmash(state, input, state.player, gridCols, gridRows);
   advancePlayerMovement(state, input, state.player, dt);
   updateFlames(state, dt, gridCols, gridRows);
-  updateBlocks(state, dt, gridCols, gridRows);
+  updateBlocks(state, dt, gridCols, gridRows, newlyPushedBlock);
   updateVolcanoes(state, dt, gridCols, gridRows);
   updateCreatures(state, dt, gridCols, gridRows);
   advanceFlyingEggs(state, dt);

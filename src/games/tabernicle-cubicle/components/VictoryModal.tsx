@@ -2,13 +2,14 @@ import type { GameState } from "../logic/types";
 import { RotateCcw } from "lucide-react";
 import type { LangSlug } from "@/platform/i18n";
 
-interface VictoryModalProps {
+export interface VictoryModalProps {
   state: GameState;
   lang: LangSlug;
   onRetryLevel: () => void;
   onRestartGame: () => void;
 }
 
+/** Shows the completed-game or game-over actions without assuming a stage count. */
 export function VictoryModal({ state, lang, onRetryLevel, onRestartGame }: VictoryModalProps) {
   if (state.status !== "game_over" && state.status !== "game_completed") {
     return null;
@@ -41,10 +42,10 @@ export function VictoryModal({ state, lang, onRetryLevel, onRestartGame }: Victo
 
           <p className="mt-2 text-sm text-stone-300">
             {isEu
-              ? "10 faseak gainditu dituzu eta urrezko eraztun guztiak bildu dituzu!"
+              ? "Fase guztiak gainditu dituzu eta urrezko eraztun guztiak bildu dituzu!"
               : isEn
-                ? "You cleared all 10 stages and collected every golden ring!"
-                : "¡Has superado las 10 fases y recogido todos los anillos dorados!"}
+                ? "You cleared all stages and collected every golden ring!"
+                : "¡Has superado todas las fases y recogido todos los anillos dorados!"}
           </p>
 
           <div className="my-5 rounded-xl border border-yellow-800/40 bg-yellow-950/30 p-3">
@@ -61,8 +62,8 @@ export function VictoryModal({ state, lang, onRetryLevel, onRestartGame }: Victo
             {isEu
               ? "Hasieratik Jokatu"
               : isEn
-                ? "Play Again from Stage 1"
-                : "Jugar de nuevo desde la Fase 1"}
+                ? "Play Again from the Beginning"
+                : "Jugar de nuevo desde el principio"}
           </button>
         </div>
       </div>

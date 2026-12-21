@@ -33,10 +33,13 @@ export function updateBlocks(
   dt: number,
   gridCols: number,
   gridRows: number,
+  newlyPushedBlock?: { id: string; dt: number },
 ): void {
   updateSpringAnimations(state, dt);
   for (let index = state.blocks.length - 1; index >= 0; index--) {
-    advanceBlock(state, state.blocks[index], index, dt, gridCols, gridRows);
+    const block = state.blocks[index];
+    const blockDt = block.id === newlyPushedBlock?.id ? newlyPushedBlock.dt : dt;
+    advanceBlock(state, block, index, blockDt, gridCols, gridRows);
   }
 }
 

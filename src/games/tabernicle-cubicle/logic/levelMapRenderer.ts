@@ -1,4 +1,3 @@
-import type { LangSlug } from "@/platform/i18n";
 import type { Direction } from "./types";
 import {
   GROUP_ISLANDS,
@@ -12,7 +11,6 @@ import {
 } from "./levelMapData";
 
 export interface MapCopy {
-  start: string;
   locked: string;
   completed: string;
   enter: string;
@@ -20,7 +18,7 @@ export interface MapCopy {
 
 export interface DrawMapParams {
   canvas: HTMLCanvasElement;
-  lang: LangSlug;
+  islandImages?: Array<HTMLImageElement | null>;
   fromNode: MapNodeId;
   toNode: MapNodeId;
   moveProgress: number;
@@ -48,7 +46,7 @@ const BIOME_PALETTE: Record<
 /** Draws the full archipelago level-selection map with islands, bridges, and Taber. */
 export function drawIslandMap({
   canvas,
-  lang,
+  islandImages = [],
   fromNode,
   toNode,
   moveProgress,
@@ -85,12 +83,12 @@ export function drawIslandMap({
     selected: toNode === "start",
     available: true,
     completed: false,
-    label: copy.start,
-    statusText: copy.start,
+    badge: "S",
+    statusText: "",
     timeSeconds,
+    artwork: islandImages[0],
   });
 
-  const labelLang = lang === "eus" ? "eu" : lang;
   GROUP_ISLANDS.forEach((island, index) => {
     const available = index <= maxUnlockedGroup;
     const completed = completedGroups[index] ?? false;
@@ -98,9 +96,10 @@ export function drawIslandMap({
       selected: toNode === index,
       available,
       completed,
-      label: island.label[labelLang],
+      badge: String(index + 1),
       statusText: completed ? copy.completed : available ? copy.enter : copy.locked,
       timeSeconds,
+      artwork: island.artworkIndex === undefined ? undefined : islandImages[island.artworkIndex],
     });
   });
 
@@ -216,15 +215,19 @@ function drawIslandNode(
     selected: boolean;
     available: boolean;
     completed: boolean;
-    label: string;
+    badge: string;
     statusText: string;
     timeSeconds: number;
+    artwork?: HTMLImageElement | null;
   },
 ): void {
   const { x, y } = getNodeCoords(node.id, worldWidth, height);
   const palette = BIOME_PALETTE[node.biome];
-  const rx = opts.selected ? 56 : 48;
-  const ry = opts.selected ? 36 : 31;
+  const image = opts.artwork?.complete && opts.artwork.naturalWidth > 0 ? opts.artwork : null;
+  const imageWidth = image ? Math.min(150, height * 0.25) : 0;
+  const imageHeight = image ? (imageWidth * image.naturalHeight) / image.naturalWidth : 0;
+  const rx = image ? imageWidth * 0.56 : opts.selected ? 56 : 48;
+  const ry = image ? imageHeight * 0.56 : opts.selected ? 36 : 31;
 
   // Water foam ring
   const foamPulse = Math.sin(opts.timeSeconds * 3 + x * 0.01) * 2.5;
@@ -234,8 +237,35 @@ function drawIslandNode(
   ctx.ellipse(x, y + 10, rx + 7 + foamPulse, ry + 5 + foamPulse * 0.6, 0, 0, Math.PI * 2);
   ctx.stroke();
 
-  // Island cliff base
-  ctx.fillStyle = opts.available ? palette.cliff : "#1c1917";
+  if (image) {
+    ctx.drawImage(image, x - imageWidth / 2, y - imageHeight / 2, imageWidth, imageHeight);
+  } else {
+    drawProceduralIsland(ctx, x, y, rx, ry, palette, opts.available);
+    if (opts.available) drawBiomeLandmark(ctx, node.biome, x, y - 6, palette.accent);
+  }
+
+  drawIslandBadge(
+    ctx,
+    opts.badge,
+    image ? x + rx * 0.7 : x,
+    image ? y - ry * 0.66 : y + 4,
+    opts.available,
+    opts.selected,
+  );
+  drawIslandCaption(ctx, x, y + ry + 20, opts.statusText, opts.available, opts.completed);
+}
+
+/** Draws an island base for nodes that do not yet have custom artwork. */
+function drawProceduralIsland(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  rx: number,
+  ry: number,
+  palette: (typeof BIOME_PALETTE)[IslandBiome],
+  available: boolean,
+): void {
+  ctx.fillStyle = available ? palette.cliff : "#1c1917";
   ctx.beginPath();
   ctx.ellipse(x, y + 12, rx, ry, 0, 0, Math.PI * 2);
   ctx.fill();
@@ -243,29 +273,13 @@ function drawIslandNode(
   ctx.lineWidth = 3;
   ctx.stroke();
 
-  // Island upper plateau
-  ctx.fillStyle = opts.available ? palette.top : "#292524";
+  ctx.fillStyle = available ? palette.top : "#292524";
   ctx.beginPath();
   ctx.ellipse(x, y, rx * 0.94, ry * 0.86, 0, 0, Math.PI * 2);
   ctx.fill();
-  ctx.strokeStyle = opts.available ? palette.rim : "#44403c";
+  ctx.strokeStyle = available ? palette.rim : "#44403c";
   ctx.lineWidth = 3;
   ctx.stroke();
-
-  if (opts.available) {
-    drawBiomeLandmark(ctx, node.biome, x, y - 6, palette.accent);
-  }
-
-  drawIslandBadge(ctx, node.id, x, y + 4, opts.available, opts.selected);
-  drawIslandCaption(
-    ctx,
-    x,
-    y + ry + 26,
-    opts.label,
-    opts.statusText,
-    opts.available,
-    opts.completed,
-  );
 }
 
 /** Draws a small landmark icon characterizing each island's biome. */
@@ -315,7 +329,7 @@ function drawBiomeLandmark(
 /** Draws the node number/start pill on top of the island. */
 function drawIslandBadge(
   ctx: CanvasRenderingContext2D,
-  id: MapNodeId,
+  badge: string,
   x: number,
   y: number,
   available: boolean,
@@ -337,37 +351,33 @@ function drawIslandBadge(
   ctx.font = "900 13px sans-serif";
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  ctx.fillText(id === "start" ? "S" : `${id + 1}`, x, y + 1);
+  ctx.fillText(badge, x, y + 1);
 }
 
-/** Draws the island's title and status pill below the cliff. */
+/** Draws the island's status pill below its artwork. */
 function drawIslandCaption(
   ctx: CanvasRenderingContext2D,
   x: number,
   y: number,
-  label: string,
   statusText: string,
   available: boolean,
   completed: boolean,
 ): void {
+  if (!statusText) return;
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  ctx.font = "900 13px sans-serif";
+  ctx.font = "700 10px sans-serif";
   ctx.fillStyle = "rgba(12, 10, 9, 0.85)";
-  const pillW = Math.max(92, ctx.measureText(label).width + 20);
+  const pillW = Math.max(64, ctx.measureText(statusText).width + 16);
   ctx.beginPath();
-  ctx.roundRect(x - pillW / 2, y - 12, pillW, 38, 10);
+  ctx.roundRect(x - pillW / 2, y - 11, pillW, 22, 8);
   ctx.fill();
   ctx.strokeStyle = available ? "rgba(245, 158, 11, 0.45)" : "rgba(87, 83, 78, 0.4)";
   ctx.lineWidth = 1.5;
   ctx.stroke();
 
-  ctx.fillStyle = available ? "#fef3c7" : "#a8a29e";
-  ctx.fillText(label, x, y - 1);
-
-  ctx.font = "700 10px sans-serif";
   ctx.fillStyle = completed ? "#86efac" : available ? "#fbbf24" : "#78716c";
-  ctx.fillText(statusText, x, y + 14);
+  ctx.fillText(statusText, x, y);
 }
 
 /** Draws Taber on the map standing or walking in the 4 cardinal directions. */

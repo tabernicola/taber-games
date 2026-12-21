@@ -31,6 +31,7 @@ import { HowToPlayModal } from "./HowToPlayModal";
 import { VictoryModal } from "./VictoryModal";
 import { LEVELS } from "../logic/levels";
 import { useTabernicleLevels } from "../logic/levelStore";
+import { getLevelAdvance, getLevelLabel } from "../logic/levelProgress";
 import { advanceHelpTileDisplay, type HelpTileDwell } from "../logic/helpTileDisplay";
 import {
   createMeteorShower,
@@ -42,7 +43,6 @@ import { HelpBubbleOverlay } from "./HelpBubbleOverlay";
 import type { LangSlug } from "@/platform/i18n";
 import "./game-layout.css";
 
-const LOCAL_STORAGE_KEY = "tabernicle_max_level";
 const LEVEL_INTRO_DURATION_SECONDS = 2.0;
 const PLAYER_DEATH_SCENE_DURATION_SECONDS = 3;
 const SUCCESS_AUDIO_DURATION_SECONDS = 6.9;
@@ -61,11 +61,19 @@ interface VictoryTransition {
   durationSeconds: number;
 }
 
-interface TabernicleGameProps {
+export interface GroupCompletion {
+  lives: number;
+  score: number;
+}
+
+export interface TabernicleGameProps {
   lang: LangSlug;
   initialLevel?: number;
+  initialLives?: number;
+  initialScore?: number;
   levelEndExclusive?: number;
-  onGroupComplete?: () => void;
+  onLevelComplete?: (levelIndex: number) => void;
+  onGroupComplete?: (completion: GroupCompletion) => void;
 }
 
 /** Keeps the canvas backing store sharp on responsive and high-density displays. */
@@ -89,7 +97,10 @@ function prepareCanvasForDisplay(
 export function TabernicleGame({
   lang,
   initialLevel = 0,
+  initialLives = 3,
+  initialScore = 0,
   levelEndExclusive,
+  onLevelComplete,
   onGroupComplete,
 }: TabernicleGameProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -100,7 +111,7 @@ export function TabernicleGame({
 
   // Game state
   const [gameState, setGameState] = useState<GameState>(() =>
-    initLevel(initialLevel, 3, 0, activeLevels),
+    initLevel(initialLevel, initialLives, initialScore, activeLevels),
   );
   const [visibleHelpText, setVisibleHelpText] = useState<string | undefined>(undefined);
   const visibleHelpTextRef = useRef<string | undefined>(undefined);
@@ -133,6 +144,7 @@ export function TabernicleGame({
   const imagesRef = useRef<LoadedImages>({
     spritesheet: null,
     strikeSpritesheet: null,
+    pushSpritesheet: null,
     deathSpritesheet: null,
     enemySpritesheet: null,
     runnerSpritesheet: null,
@@ -149,19 +161,6 @@ export function TabernicleGame({
     volcanoSprite: null,
     moundSprite: null,
   });
-
-  // Update max level in localStorage
-  const recordLevelProgress = (lvlIndex: number) => {
-    try {
-      const stored = localStorage.getItem(LOCAL_STORAGE_KEY);
-      const currentMax = stored ? parseInt(stored, 10) : 0;
-      if (lvlIndex + 1 > currentMax) {
-        localStorage.setItem(LOCAL_STORAGE_KEY, (lvlIndex + 1).toString());
-      }
-    } catch {
-      // localStorage may fail in private mode
-    }
-  };
 
   const beginLevelIntro = useCallback((darkenScreen = false) => {
     levelIntroElapsedRef.current = 0;
@@ -524,7 +523,7 @@ export function TabernicleGame({
                 setGameState(next);
 
                 if (next.status === "level_won") {
-                  recordLevelProgress(next.levelIndex + 1);
+                  onLevelComplete?.(next.levelIndex);
                 }
                 if (next.status !== "playing") {
                   levelMusicStartedRef.current = false;
@@ -576,15 +575,23 @@ export function TabernicleGame({
 
             if (transition.elapsedSeconds >= transition.durationSeconds) {
               const nextIndex = updatedState.levelIndex + 1;
-              if (levelEndExclusive !== undefined && nextIndex >= levelEndExclusive) {
+              const advance = getLevelAdvance(
+                updatedState.levelIndex,
+                activeLevelsRef.current.length,
+                levelEndExclusive,
+              );
+              if (advance === "map") {
                 if (!groupCompletionHandledRef.current) {
                   groupCompletionHandledRef.current = true;
-                  onGroupComplete?.();
+                  onGroupComplete?.({
+                    lives: updatedState.player.lives,
+                    score: updatedState.score,
+                  });
                 }
                 return;
               }
               const nextState =
-                nextIndex >= activeLevelsRef.current.length
+                advance === "game_completed"
                   ? { ...updatedState, status: "game_completed" as const }
                   : initLevel(
                       nextIndex,
@@ -666,7 +673,7 @@ export function TabernicleGame({
                     : "Pulsa P o el botón para continuar",
               levelIntro: introActive
                 ? {
-                    levelNumber: gameStateRef.current.levelIndex + 1,
+                    levelNumber: getLevelLabel(gameStateRef.current.levelIndex),
                     progress: introProgress,
                     lang: lang === "eus" ? "eu" : lang,
                   }
@@ -681,7 +688,7 @@ export function TabernicleGame({
 
     animId = requestAnimationFrame(loop);
     return () => cancelAnimationFrame(animId);
-  }, [beginLevelIntro, lang, levelEndExclusive, onGroupComplete]);
+  }, [beginLevelIntro, lang, levelEndExclusive, onGroupComplete, onLevelComplete]);
 
   // Level controls
   const handleRestartGame = () => {

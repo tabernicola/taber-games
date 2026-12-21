@@ -35,6 +35,7 @@ import {
 import { isTabernicleVisualStyleId, TABERNICLE_VISUAL_STYLES } from "../logic/visualStyles";
 import { HELP_CONTROL_OPTIONS } from "../logic/helpControls";
 import { LevelEditorGrid } from "./LevelEditorGrid";
+import { getLevelLabel } from "../logic/levelProgress";
 
 function cloneLevel(lvl: LevelDef): LevelDef {
   const columns = lvl.columns ?? GRID_COLS;
@@ -222,7 +223,7 @@ export function LevelEditor({ lang }: LevelEditorProps) {
           </Button>
         </div>
         <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-5 lg:grid-cols-1">
-          {displayLevels.map((lvl) => {
+          {displayLevels.map((lvl, index) => {
             const active = lvl.id === selectedId;
             const custom = overriddenSet.has(lvl.id) || (isNewDraft && lvl.id === draft.id);
             return (
@@ -237,7 +238,7 @@ export function LevelEditor({ lang }: LevelEditorProps) {
                 }`}
               >
                 <span className="truncate font-medium">
-                  #{lvl.id} {lvl.name.es.replace(/^Fase \d+:\s*/i, "")}
+                  {getLevelLabel(index)} · #{lvl.id} {lvl.name.es.replace(/^Fase \d+:\s*/i, "")}
                 </span>
                 {custom && (
                   <span className="ml-1.5 shrink-0 rounded bg-primary/20 px-1.5 py-0.5 text-[10px] font-bold text-primary">
@@ -252,7 +253,9 @@ export function LevelEditor({ lang }: LevelEditorProps) {
 
       <div className="min-w-0 space-y-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 className="font-display text-lg text-foreground">Nivel #{draft.id}</h2>
+          <h2 className="font-display text-lg text-foreground">
+            Nivel {getLevelLabel(stageIndex - 1)} · ID #{draft.id}
+          </h2>
           <div className="flex flex-wrap items-center gap-2">
             {isNewDraft ? (
               <Button type="button" variant="outline" size="sm" disabled>

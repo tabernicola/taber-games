@@ -1,6 +1,10 @@
 import type { Direction, GameState } from "../types";
 import type { LoadedImages } from "../renderer";
-import { PLAYER_DEATH_ANIMATION_DURATION_SECONDS } from "../engine/constants";
+import {
+  PLAYER_DEATH_ANIMATION_DURATION_SECONDS,
+  PLAYER_PUSH_ANIMATION_DURATION_SECONDS,
+  PLAYER_PUSH_FRAME_COUNT,
+} from "../engine/constants";
 
 const SPRITE_COLS = 8;
 const SPRITE_ROWS = 4;
@@ -35,10 +39,20 @@ function getPlayerAnimationFrameCol(moving: boolean, moveProgress: number): numb
   return Math.min(SPRITE_COLS - 1, Math.max(0, Math.floor(moveProgress * SPRITE_COLS)));
 }
 
-function getPlayerActionFrameCol(action: "shooting" | "smashing", actionTimer: number): number {
-  const actionDuration = action === "shooting" ? 0.18 : 0.22;
+/** Maps an action timer to the frame displayed by its spritesheet. */
+function getPlayerActionFrameCol(
+  action: "shooting" | "smashing" | "pushing",
+  actionTimer: number,
+): number {
+  const actionDuration =
+    action === "pushing"
+      ? PLAYER_PUSH_ANIMATION_DURATION_SECONDS
+      : action === "shooting"
+        ? 0.18
+        : 0.22;
   const progress = Math.max(0, Math.min(1, 1 - actionTimer / actionDuration));
-  return Math.min(SPRITE_COLS - 1, Math.floor(progress * SPRITE_COLS));
+  const frameCount = action === "pushing" ? PLAYER_PUSH_FRAME_COUNT : SPRITE_COLS;
+  return Math.min(frameCount - 1, Math.floor(progress * frameCount + 1e-9));
 }
 
 /**
@@ -169,8 +183,11 @@ export function renderPlayer(
   if (!isBlinking) {
     renderPlayerShadow(ctx, px, p.y * cellH, cellW, cellH, easeOut);
 
-    const attackAction = p.action === "shooting" || p.action === "smashing" ? p.action : null;
-    const attackSheet = images.strikeSpritesheet;
+    const attackAction =
+      p.action === "shooting" || p.action === "smashing" || p.action === "pushing"
+        ? p.action
+        : null;
+    const attackSheet = p.action === "pushing" ? images.pushSpritesheet : images.strikeSpritesheet;
     const sheet =
       attackAction && attackSheet?.complete && attackSheet.naturalWidth > 0
         ? attackSheet

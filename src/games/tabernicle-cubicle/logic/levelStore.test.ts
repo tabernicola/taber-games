@@ -299,6 +299,9 @@ describe("validateLevelDef", () => {
     expect(Object.keys(TABERNICLE_VISUAL_STYLES)).toHaveLength(5);
     expect(getTabernicleVisualStyle().floor).toEqual(["#5c4333", "#533c2d"]);
     expect(getTabernicleVisualStyle("ice").wall.base).toBe("#526d79");
+    for (const style of Object.values(TABERNICLE_VISUAL_STYLES)) {
+      expect(style.rough.base).toBe(style.floor[1]);
+    }
   });
 
   it("rejects unknown visual style IDs", () => {

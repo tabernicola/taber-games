@@ -22,6 +22,7 @@ export const SPRITE_ROWS = 4;
 export interface LoadedImages {
   spritesheet: HTMLImageElement | null;
   strikeSpritesheet: HTMLImageElement | null;
+  pushSpritesheet: HTMLImageElement | null;
   deathSpritesheet: HTMLImageElement | null;
   enemySpritesheet: HTMLImageElement | null;
   runnerSpritesheet: HTMLImageElement | null;
@@ -48,7 +49,7 @@ export interface RenderEffects {
   pauseTitle?: string;
   pausePrompt?: string;
   levelIntro?: {
-    levelNumber: number;
+    levelNumber: string;
     progress: number; // 0 to 1
     lang: "es" | "en" | "eu";
   };
@@ -63,6 +64,7 @@ export function loadTaberImages(): LoadedImages {
     return {
       spritesheet: null,
       strikeSpritesheet: null,
+      pushSpritesheet: null,
       deathSpritesheet: null,
       enemySpritesheet: null,
       runnerSpritesheet: null,
@@ -85,6 +87,8 @@ export function loadTaberImages(): LoadedImages {
   spritesheet.src = "/tabernicle-cubicle/sprites/taber-128x128.png";
   const strikeSpritesheet = new Image();
   strikeSpritesheet.src = "/tabernicle-cubicle/sprites/taber-strike-128x128.png";
+  const pushSpritesheet = new Image();
+  pushSpritesheet.src = "/tabernicle-cubicle/sprites/taber-push-128x128.png";
   const deathSpritesheet = new Image();
   deathSpritesheet.src = "/tabernicle-cubicle/sprites/taber-death.png";
   const enemySpritesheet = new Image();
@@ -119,6 +123,7 @@ export function loadTaberImages(): LoadedImages {
   return {
     spritesheet,
     strikeSpritesheet,
+    pushSpritesheet,
     deathSpritesheet,
     enemySpritesheet,
     runnerSpritesheet,
@@ -283,17 +288,19 @@ export function renderGame(
   }
 }
 
-function getLevelTitle(levelNumber: number, lang: "es" | "en" | "eu"): string {
+/** Formats the supplied island-stage identifier for the intro language. */
+function getLevelTitle(levelNumber: string, lang: "es" | "en" | "eu"): string {
   if (lang === "en") return `LEVEL ${levelNumber}`;
   if (lang === "eu") return `MAILA ${levelNumber}`;
   return `FASE ${levelNumber}`;
 }
 
-function renderLevelIntro(
+/** Draws the animated introduction using the supplied island-stage label. */
+export function renderLevelIntro(
   ctx: CanvasRenderingContext2D,
   width: number,
   height: number,
-  intro: { levelNumber: number; progress: number; lang: "es" | "en" | "eu" },
+  intro: NonNullable<RenderEffects["levelIntro"]>,
 ): void {
   // Full black background
   ctx.fillStyle = "rgba(0, 0, 0, 1)";

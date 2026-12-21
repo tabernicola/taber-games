@@ -4,8 +4,9 @@ import { sounds, updateVolume } from "../logic/audio";
 import { useState } from "react";
 import type { LangSlug } from "@/platform/i18n";
 import { FullscreenButton } from "@/components/FullscreenButton";
+import { getLevelLabel } from "../logic/levelProgress";
 
-interface GameActionsProps {
+export interface GameActionsProps {
   state: GameState;
   lang: LangSlug;
   onResetLevel: () => void;
@@ -100,11 +101,12 @@ export function GameActions({
   );
 }
 
-interface GameStatusBarProps {
+export interface GameStatusBarProps {
   state: GameState;
   lang: LangSlug;
 }
 
+/** Displays the score, island-stage label, remaining time and lives. */
 export function GameStatusBar({ state, lang }: GameStatusBarProps) {
   const remainingDeciseconds = Math.floor(
     Math.max(0, state.levelTimeLimitSeconds - state.levelTimeSeconds) * 10 + 1e-9,
@@ -115,15 +117,23 @@ export function GameStatusBar({ state, lang }: GameStatusBarProps) {
   const timeLabel =
     lang === "en" ? "Time remaining" : lang === "eus" ? "Geratzen den denbora" : "Tiempo restante";
   const livesLabel = lang === "en" ? "Lives" : lang === "eus" ? "Bizitzak" : "Vidas";
+  const levelLabel = lang === "en" ? "Level" : lang === "eus" ? "Maila" : "Fase";
+  const levelNumber = getLevelLabel(state.levelIndex);
 
   return (
     <div className="tabernicle-status grid min-h-12 w-full grid-cols-3 items-center border-b border-amber-900/50 bg-stone-950/90 px-3 py-1.5 sm:px-5">
-      <div className="flex items-center justify-self-start">
+      <div className="flex items-center gap-1 justify-self-start sm:gap-2">
         <div
           className="rounded-lg border border-amber-800/50 bg-amber-950/40 px-2.5 py-1 text-xs font-black tabular-nums text-amber-300"
           aria-label={`${lang === "en" ? "Score" : lang === "eus" ? "Puntuak" : "Puntuación"}: ${state.score}`}
         >
           ⭐ {state.score}
+        </div>
+        <div
+          className="rounded-lg border border-amber-800/50 bg-amber-950/40 px-2 py-1 text-xs font-black tabular-nums text-amber-300"
+          aria-label={`${levelLabel}: ${levelNumber}`}
+        >
+          {levelNumber}
         </div>
       </div>
 
