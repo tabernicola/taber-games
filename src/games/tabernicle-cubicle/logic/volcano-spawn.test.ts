@@ -85,4 +85,26 @@ describe("volcano enemy selection", () => {
     updateVolcanoes(state, VOLCANO_OPEN_DURATION_SECONDS, 21, 14);
     expect(state.creatures[0]?.kind).toBe("golem");
   });
+
+  it("does not let a standard volcano generate bombs", () => {
+    const state = createVolcanoState();
+    state.creatureLimits = { ball: 0, runner: 0, bomb: 1, golem: 0 };
+
+    updateVolcanoes(state, 0.01, 21, 14);
+
+    expect(state.volcanoes[0]?.spawn).toBeUndefined();
+    expect(state.creatures).toHaveLength(0);
+  });
+
+  it("reserves bomb generation for bomb-specific volcanoes", () => {
+    const state = createVolcanoState();
+    state.creatureLimits = { ball: 1, runner: 0, bomb: 1, golem: 0 };
+    state.volcanoes[0]!.spawnType = "bomb";
+
+    updateVolcanoes(state, 0.01, 21, 14);
+    expect(state.volcanoes[0]?.spawn?.kind).toBe("bomb");
+
+    updateVolcanoes(state, VOLCANO_OPEN_DURATION_SECONDS, 21, 14);
+    expect(state.creatures[0]?.kind).toBe("bomb");
+  });
 });

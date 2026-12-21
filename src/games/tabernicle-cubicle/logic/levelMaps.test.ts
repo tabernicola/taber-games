@@ -21,4 +21,9 @@ describe("prize map serialization", () => {
     const level = { map: [".abcd..."] } as LevelDef;
     expect(getLevelElementsMap(level, 8, 1)).toEqual([".abcd..."]);
   });
+
+  it("preserves bomb-volcano markers in legacy combined maps", () => {
+    const level = { map: ["..Z..."] } as LevelDef;
+    expect(getLevelElementsMap(level, 6, 1)).toEqual(["..Z..."]);
+  });
 });
