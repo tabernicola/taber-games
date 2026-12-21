@@ -13,6 +13,8 @@ import type { LevelDef } from "./types";
 import { advanceFrozenBalls, updateCreatures, updateFlames } from "./engine/creature-simulation";
 import { updateVolcanoes } from "./engine/volcano-spawn";
 import {
+  BOMB_MOVE_INTERVAL_SECONDS,
+  BOMB_SLOW_MOVE_INTERVAL_SECONDS,
   RUNNER_FREEZE_DURATION_SECONDS,
   RUNNER_MOVE_INTERVAL_SECONDS,
   GOLEM_KICK_IMPACT_TIME_SECONDS,
@@ -1182,7 +1184,7 @@ describe("Tabernicle Cubicle Engine", () => {
     ).toBe(true);
   });
 
-  it("keeps attempting the direct chase direction when an obstacle blocks it", () => {
+  it("finds a walkable route around an obstacle when one exists", () => {
     let state = initLevel(1);
     const creature = state.creatures[0];
     expect(creature).toBeDefined();
@@ -1206,7 +1208,7 @@ describe("Tabernicle Cubicle Engine", () => {
     });
 
     expect(state.creatures[0].tileX).toBe(10);
-    expect(state.creatures[0].tileY).toBe(5);
+    expect(state.creatures[0].tileY).toBe(4);
     expect(state.creatures[0].dir).toBe("up");
 
     state = stepGame(state, 0.5, {
@@ -1215,7 +1217,7 @@ describe("Tabernicle Cubicle Engine", () => {
       clubPressed: false,
     });
     expect(state.creatures[0].tileX).toBe(10);
-    expect(state.creatures[0].tileY).toBe(5);
+    expect(state.creatures[0].tileY).toBe(4);
   });
 
   it("moves creatures at a steady pace across the full 0.9-second step", () => {
@@ -1296,8 +1298,8 @@ describe("Tabernicle Cubicle Engine", () => {
 
     const [chaser, blocker] = nextState.creatures;
     expect(chaser.tileX).toBe(5);
-    expect(chaser.tileY).toBe(5);
-    expect(chaser.dir).toBe("down");
+    expect(chaser.tileY).toBe(4);
+    expect(chaser.dir).toBe("up");
     expect(blocker.tileX).toBe(6);
     expect(blocker.tileY).toBe(5);
     expect(
@@ -1305,7 +1307,7 @@ describe("Tabernicle Cubicle Engine", () => {
     ).toHaveLength(new Set(nextState.creatures.map((c) => `${c.tileX},${c.tileY}`)).size);
   });
 
-  it("recalculates the direct chase direction every three movement attempts", () => {
+  it("recalculates the ball's path after four successful moves", () => {
     let state = initLevel(1);
     state.player.tileX = 9;
     state.player.tileY = 5;
@@ -1315,10 +1317,20 @@ describe("Tabernicle Cubicle Engine", () => {
     state.volcanoes = [];
     state.blocks = [];
     state.mounds = [];
-    state.grid[6]![8] = "empty";
+    state.grid = state.grid.map((row, y) =>
+      row.map((_, x) =>
+        x === 0 || y === 0 || x === row.length - 1 || y === state.grid.length - 1
+          ? "wall"
+          : "empty",
+      ),
+    );
+    state.hammers = [];
+    state.prizes = [];
+    state.damagedFloor = [];
     state.creatures = [
       {
         id: "retargeting-creature",
+        kind: "ball",
         x: 5,
         y: 5,
         tileX: 5,
@@ -1343,10 +1355,13 @@ describe("Tabernicle Cubicle Engine", () => {
     expect(state.creatures[0]).toMatchObject({ tileX: 8, tileY: 5, dir: "right" });
 
     state = stepGame(state, 0.9, { direction: null, firePressed: false, clubPressed: false });
-    expect(state.creatures[0]).toMatchObject({ tileX: 8, tileY: 6, dir: "down" });
+    expect(state.creatures[0]).toMatchObject({ tileX: 9, tileY: 5, dir: "right" });
+
+    state = stepGame(state, 0.9, { direction: null, firePressed: false, clubPressed: false });
+    expect(state.creatures[0]).toMatchObject({ tileX: 9, tileY: 6, dir: "down" });
   });
 
-  it("turns 90 degrees when blocked and treats the turn as a direction recalculation", () => {
+  it("follows a shortest route around a wall and keeps it until the next retarget", () => {
     let state = initLevel(1);
     state.player.tileX = 9;
     state.player.tileY = 5;
@@ -1356,10 +1371,21 @@ describe("Tabernicle Cubicle Engine", () => {
     state.volcanoes = [];
     state.blocks = [];
     state.mounds = [];
+    state.hammers = [];
+    state.prizes = [];
+    state.damagedFloor = [];
+    state.grid = state.grid.map((row, y) =>
+      row.map((_, x) =>
+        x === 0 || y === 0 || x === row.length - 1 || y === state.grid.length - 1
+          ? "wall"
+          : "empty",
+      ),
+    );
     state.grid[5]![6] = "wall";
     state.creatures = [
       {
         id: "turning-creature",
+        kind: "ball",
         x: 5,
         y: 5,
         tileX: 5,
@@ -1373,9 +1399,9 @@ describe("Tabernicle Cubicle Engine", () => {
     state = stepGame(state, 0.9, { direction: null, firePressed: false, clubPressed: false });
     expect(state.creatures[0]).toMatchObject({
       tileX: 5,
-      tileY: 5,
-      dir: "down",
-      movesSinceRetarget: 0,
+      tileY: 4,
+      dir: "up",
+      movesSinceRetarget: 1,
     });
 
     state.player.tileX = 5;
@@ -1385,9 +1411,9 @@ describe("Tabernicle Cubicle Engine", () => {
     state = stepGame(state, 0.9, { direction: null, firePressed: false, clubPressed: false });
     expect(state.creatures[0]).toMatchObject({
       tileX: 5,
-      tileY: 6,
-      dir: "down",
-      movesSinceRetarget: 1,
+      tileY: 3,
+      dir: "up",
+      movesSinceRetarget: 2,
     });
   });
 
@@ -1529,6 +1555,54 @@ describe("Tabernicle Cubicle Engine", () => {
     expect(state.blocks).toHaveLength(0);
     expect(state.creatures[0]?.kind).toBe("ball");
     expect(state.creatures[0]?.frozenSecondsRemaining).toBeGreaterThan(0);
+  });
+
+  it("stops player flames at uncollected prizes", () => {
+    const state = initLevel(0);
+    state.grid = state.grid.map((row, y) =>
+      row.map((_, x) =>
+        x === 0 || y === 0 || x === row.length - 1 || y === state.grid.length - 1
+          ? "wall"
+          : "empty",
+      ),
+    );
+    state.mounds = [];
+    state.creatures = [];
+    state.prizes = [{ id: "shot-blocker", x: 4, y: 5, marker: "a", collected: false }];
+    state.flames = [
+      {
+        id: "prize-blocked-shot",
+        x: 3,
+        y: 5,
+        dir: "right",
+        speed: 4,
+        alive: true,
+        originX: 3,
+        originY: 5,
+      },
+    ];
+
+    updateFlames(state, 0.25, state.grid[0]!.length, state.grid.length);
+    expect(state.flames).toHaveLength(0);
+    expect(state.prizes[0]?.collected).toBe(false);
+
+    state.prizes[0]!.collected = true;
+    state.flames = [
+      {
+        id: "collected-prize-shot",
+        x: 3,
+        y: 5,
+        dir: "right",
+        speed: 4,
+        alive: true,
+        originX: 3,
+        originY: 5,
+      },
+    ];
+    updateFlames(state, 0.25, state.grid[0]!.length, state.grid.length);
+
+    expect(state.flames).toHaveLength(1);
+    expect(state.flames[0]?.x).toBe(4);
   });
 
   it("counts a frozen ball toward the volcano spawn limit", () => {
@@ -1944,6 +2018,9 @@ describe("Tabernicle Cubicle Engine", () => {
     expect(state.creatures.map((creature) => creature.id)).toEqual(["pushed-frozen-block"]);
     expect(state.creatures[0]).toMatchObject({ pushedDirection: "right", tileX: 7 });
     expect(state.score).toBe(50);
+    expect(state.petrifiedSmokeEffects).toContainEqual(
+      expect.objectContaining({ x: 7, y: 5, kind: "runner" }),
+    );
   });
 
   it("resets a frozen ball's lifetime when shot from a non-adjacent tile", () => {
@@ -2196,6 +2273,9 @@ describe("Tabernicle Cubicle Engine", () => {
       pushedDirection: "right",
     });
     expect(state.score).toBe(50);
+    expect(state.petrifiedSmokeEffects).toContainEqual(
+      expect.objectContaining({ x: 4, y: 5, kind: "runner" }),
+    );
   });
 
   it("launches a pushed frozen block from the spring and animates the spring", () => {
@@ -2600,81 +2680,135 @@ describe("Tabernicle Cubicle Engine", () => {
     expect(state.status).toBe("level_won");
   });
 
-  it("transitions a bomb from running to priming after 10 seconds and applies its blast", () => {
+  it("primes after fifteen tile moves, with only the first five slowed", () => {
     let state = initLevel(0);
     state.volcanoes = [];
-    state.player.tileX = 12; // 2 tiles right of bomb at 10
-    state.player.tileY = 6; // 1 tile down from bomb at 5
-    state.player.x = 12;
-    state.player.y = 6;
+    state.grid = state.grid.map((row, y) =>
+      row.map((_, x) =>
+        x === 0 || y === 0 || x === row.length - 1 || y === state.grid.length - 1
+          ? "wall"
+          : "empty",
+      ),
+    );
+    state.filledLava = state.grid.map((row) => row.map(() => false));
+    state.blocks = [];
+    state.mounds = [];
+    state.hammers = [];
+    state.prizes = [];
+    state.damagedFloor = [];
+    state.player.tileX = 16;
+    state.player.tileY = 4;
+    state.player.x = 16;
+    state.player.y = 4;
     state.creatures = [
       {
         id: "bomb-1",
         kind: "bomb",
-        x: 10,
+        x: 1,
         y: 5,
-        tileX: 10,
+        tileX: 1,
         tileY: 5,
         dir: "right",
-        moveCooldown: 99,
+        moveCooldown: BOMB_SLOW_MOVE_INTERVAL_SECONDS,
         bombPhase: "running",
-        bombTimerSeconds: 9.95,
-        alive: true,
-      },
-      {
-        id: "victim-in",
-        kind: "ball",
-        x: 8, // 2 tiles left
-        y: 4, // 1 tile up
-        tileX: 8,
-        tileY: 4,
-        dir: "down",
-        moveCooldown: 99,
-        alive: true,
-      },
-      {
-        id: "survivor-out",
-        kind: "ball",
-        x: 14, // 4 tiles right (outside blast)
-        y: 5,
-        tileX: 14,
-        tileY: 5,
-        dir: "down",
-        moveCooldown: 99,
+        bombMoves: 0,
         alive: true,
       },
     ];
 
-    // Cross 10s fuse -> priming
-    state = stepGame(state, 0.1, {
-      direction: null,
-      firePressed: false,
-      clubPressed: false,
-      directionChanged: false,
-    });
-    expect(state.creatures.find((c) => c.id === "bomb-1")?.bombPhase).toBe("priming");
+    const random = vi.spyOn(Math, "random").mockReturnValue(0.5);
+    try {
+      for (let move = 0; move < 4; move++) {
+        state = stepGame(state, BOMB_SLOW_MOVE_INTERVAL_SECONDS, {
+          direction: null,
+          firePressed: false,
+          clubPressed: false,
+        });
+      }
+      expect(state.creatures[0]).toMatchObject({
+        tileX: 5,
+        bombMoves: 4,
+        bombPhase: "running",
+      });
 
-    // Advance past priming (0.8s) -> exploding & blast applied
-    state = stepGame(state, 0.85, {
-      direction: null,
-      firePressed: false,
-      clubPressed: false,
-      directionChanged: false,
-    });
-    const bomb = state.creatures.find((c) => c.id === "bomb-1");
-    expect(bomb?.bombPhase).toBe("exploding");
-    expect(state.player.lives).toBe(2);
-    expect(state.creatures.find((c) => c.id === "victim-in")).toBeUndefined();
-    expect(state.creatures.find((c) => c.id === "survivor-out")).toBeDefined();
+      state = stepGame(state, BOMB_SLOW_MOVE_INTERVAL_SECONDS, {
+        direction: null,
+        firePressed: false,
+        clubPressed: false,
+      });
+      expect(state.creatures[0]).toMatchObject({ tileX: 6, bombMoves: 5 });
+      expect(state.creatures[0]?.moveCooldown).toBeCloseTo(BOMB_MOVE_INTERVAL_SECONDS);
 
-    // Advance past explosion (0.64s) -> bomb removed
-    state = stepGame(state, 0.7, {
-      direction: null,
-      firePressed: false,
-      clubPressed: false,
-      directionChanged: false,
-    });
-    expect(state.creatures.find((c) => c.id === "bomb-1")).toBeUndefined();
+      for (let move = 0; move < 9; move++) {
+        state = stepGame(state, BOMB_MOVE_INTERVAL_SECONDS, {
+          direction: null,
+          firePressed: false,
+          clubPressed: false,
+        });
+      }
+      expect(state.creatures[0]).toMatchObject({
+        tileX: 15,
+        bombMoves: 14,
+        bombPhase: "running",
+      });
+
+      state = stepGame(state, BOMB_MOVE_INTERVAL_SECONDS, {
+        direction: null,
+        firePressed: false,
+        clubPressed: false,
+      });
+      expect(state.creatures[0]).toMatchObject({
+        tileX: 16,
+        bombMoves: 15,
+        bombPhase: "priming",
+        bombPhaseElapsedSeconds: 0,
+      });
+
+      state.creatures.push(
+        {
+          id: "victim-in",
+          kind: "ball",
+          x: 14,
+          y: 4,
+          tileX: 14,
+          tileY: 4,
+          dir: "down",
+          moveCooldown: 99,
+          alive: true,
+        },
+        {
+          id: "survivor-out",
+          kind: "ball",
+          x: 20,
+          y: 5,
+          tileX: 20,
+          tileY: 5,
+          dir: "down",
+          moveCooldown: 99,
+          alive: true,
+        },
+      );
+      state = stepGame(state, 0.85, {
+        direction: null,
+        firePressed: false,
+        clubPressed: false,
+      });
+      expect(state.creatures.find((creature) => creature.id === "bomb-1")?.bombPhase).toBe(
+        "exploding",
+      );
+      expect(state.player.lives).toBe(2);
+      expect(state.creatures.find((creature) => creature.id === "victim-in")).toBeUndefined();
+      expect(state.creatures.find((creature) => creature.id === "survivor-out")).toBeDefined();
+
+      state = stepGame(state, 0.7, {
+        direction: null,
+        firePressed: false,
+        clubPressed: false,
+      });
+      expect(state.creatures.find((creature) => creature.id === "bomb-1")).toBeUndefined();
+    } finally {
+      random.mockRestore();
+    }
   });
 
   it("removes a player flame when it reaches a bomb without changing the bomb", () => {
@@ -2696,7 +2830,6 @@ describe("Tabernicle Cubicle Engine", () => {
         dir: "left",
         moveCooldown: 99,
         bombPhase: "running",
-        bombTimerSeconds: 4,
         alive: true,
       },
     ];
@@ -2723,7 +2856,7 @@ describe("Tabernicle Cubicle Engine", () => {
       elementsMap: [
         ".P...E.".padEnd(7, ".").replace(/^./, "."),
         ".P...E.",
-        "...V...",
+        "...Z...",
         ".......",
         ".......",
       ],
@@ -2731,7 +2864,7 @@ describe("Tabernicle Cubicle Engine", () => {
       maxBombs: 1,
       volcanoCooldown: 1,
     };
-    level.elementsMap = [".......", ".P...E.", "...V...", ".......", "......."];
+    level.elementsMap = [".......", ".P...E.", "...Z...", ".......", "......."];
     let state = initLevel(0, 3, 0, [level]);
     expect(state.creatureLimits.bomb).toBe(1);
 
@@ -2750,5 +2883,7 @@ describe("Tabernicle Cubicle Engine", () => {
     const bombs = state.creatures.filter((c) => c.kind === "bomb");
     expect(bombs).toHaveLength(1);
     expect(bombs[0]?.bombPhase).toBe("running");
+    expect(bombs[0]?.bombMoves).toBe(1);
+    expect(bombs[0]?.moveCooldown).toBeCloseTo(BOMB_SLOW_MOVE_INTERVAL_SECONDS);
   });
 });

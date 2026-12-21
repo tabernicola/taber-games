@@ -251,7 +251,7 @@ function renderBombCreature(
   const frameW = sprite.naturalWidth / BOMB_SHEET_COLS;
   const frameH = sprite.naturalHeight / BOMB_SHEET_ROWS;
   const phase = creature.bombPhase ?? "running";
-  const timer = creature.bombTimerSeconds ?? 0;
+  const timer = creature.bombPhaseElapsedSeconds ?? 0;
 
   if (phase === "exploding") {
     const progress = Math.min(1, timer / BOMB_EXPLOSION_DURATION_SECONDS);

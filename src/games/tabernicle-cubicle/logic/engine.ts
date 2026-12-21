@@ -1,7 +1,7 @@
 import type { GameState } from "./types";
 import { LEVELS } from "./levels";
 import { getDirDelta } from "./engine/dir";
-import { initLevel } from "./engine/init-level";
+import { initLevel, restartLevelAfterLifeLost } from "./engine/init-level";
 import {
   isWalkableForPlayer,
   isWalkableForCreature,
@@ -22,6 +22,7 @@ import { stepGame } from "./engine/step-game";
 export type { InputState } from "./engine/dir";
 export { getDirDelta };
 export { initLevel };
+export { restartLevelAfterLifeLost };
 export { isWalkableForPlayer };
 export { isWalkableForCreature };
 export { findDirectionToPlayer };

@@ -21,6 +21,7 @@ import {
 } from "../levelMaps";
 import {
   BOMB_MOVE_INTERVAL_SECONDS,
+  BOMB_SLOW_MOVE_INTERVAL_SECONDS,
   CREATURE_MOVE_INTERVAL_SECONDS,
   GOLEM_MOVE_INTERVAL_SECONDS,
   PETRIFIED_ROCK_LIFETIME_SECONDS,
@@ -63,10 +64,12 @@ export function initLevel(
       const char = rowStr[c] || ".";
       switch (char) {
         case "V":
+        case "Z":
           grid[r]![c] = "volcano";
           volcanoes.push({
             x: c,
             y: r,
+            spawnType: char === "Z" ? "bomb" : undefined,
             direction: getElementDirection({ elementDirections: directionsMap }, c, r),
             cooldown: levelDef.volcanoCooldown,
             timer: levelDef.volcanoCooldown,
@@ -123,13 +126,14 @@ export function initLevel(
               creatureKind === "runner"
                 ? RUNNER_MOVE_INTERVAL_SECONDS
                 : creatureKind === "bomb"
-                  ? BOMB_MOVE_INTERVAL_SECONDS
+                  ? BOMB_SLOW_MOVE_INTERVAL_SECONDS
                   : creatureKind === "golem"
                     ? GOLEM_MOVE_INTERVAL_SECONDS
                     : CREATURE_MOVE_INTERVAL_SECONDS,
             movesSinceRetarget: direction ? 0 : undefined,
             bombPhase: creatureKind === "bomb" ? "running" : undefined,
-            bombTimerSeconds: creatureKind === "bomb" ? 0 : undefined,
+            bombMoves: creatureKind === "bomb" ? 0 : undefined,
+            bombPhaseElapsedSeconds: creatureKind === "bomb" ? 0 : undefined,
             alive: true,
           });
           break;
@@ -193,6 +197,34 @@ export function initLevel(
     levelTimeLimitSeconds: levelDef.timeLimitSeconds ?? DEFAULT_LEVEL_TIME_LIMIT_SECONDS,
     visualStyleId: levelDef.visualStyleId ?? "classic",
   };
+}
+
+/** Restarts after losing a life while retaining items and filled lava from the current attempt. */
+export function restartLevelAfterLifeLost(
+  state: GameState,
+  levels: LevelDef[] = LEVELS,
+): GameState {
+  const restarted = initLevel(state.levelIndex, state.player.lives, state.score, levels);
+  const collectedEggs = new Set(
+    state.eggs.filter((egg) => egg.collected).map((egg) => `${egg.x},${egg.y}`),
+  );
+  const collectedPrizes = new Set(
+    state.prizes.filter((prize) => prize.collected).map((prize) => `${prize.x},${prize.y}`),
+  );
+
+  restarted.eggs = restarted.eggs.map((egg) => ({
+    ...egg,
+    collected: collectedEggs.has(`${egg.x},${egg.y}`),
+  }));
+  restarted.eggsCollected = restarted.eggs.filter((egg) => egg.collected).length;
+  restarted.prizes = restarted.prizes.map((prize) => ({
+    ...prize,
+    collected: collectedPrizes.has(`${prize.x},${prize.y}`),
+  }));
+  restarted.filledLava = restarted.filledLava.map((row, y) =>
+    row.map((filled, x) => filled || (state.filledLava[y]?.[x] ?? false)),
+  );
+  return restarted;
 }
 
 function buildGrid(levelDef: LevelDef, gridCols: number, gridRows: number): CellType[][] {

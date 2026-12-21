@@ -34,6 +34,12 @@ const ELEMENT_TOOLS: TileTool[] = [
     rotatable: true,
   },
   {
+    char: "Z",
+    label: "Volcán de bombas",
+    cellClass: "bg-red-800 text-amber-200",
+    rotatable: true,
+  },
+  {
     char: "P",
     label: "Taber",
     cellClass: "bg-amber-500 text-stone-950",

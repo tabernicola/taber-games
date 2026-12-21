@@ -132,8 +132,27 @@ function renderFilledLavaCell(
   ctx.strokeRect(x, y, cellW, cellH);
 }
 
-/** Draws all intact walkable floor as one path to avoid seams at fractional pixel boundaries. */
-function renderSeamlessFloor(
+/** Draws a subtle diagonal light-to-shadow gradient across one normal floor tile. */
+function renderFloorCell(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  cellW: number,
+  cellH: number,
+  color: string,
+): void {
+  ctx.fillStyle = color;
+  ctx.fillRect(x, y, cellW, cellH);
+
+  const gradient = ctx.createLinearGradient(x, y, x + cellW, y + cellH);
+  gradient.addColorStop(0, "rgba(255, 255, 255, 0.12)");
+  gradient.addColorStop(1, "rgba(0, 0, 0, 0.12)");
+  ctx.fillStyle = gradient;
+  ctx.fillRect(x, y, cellW, cellH);
+}
+
+/** Renders each intact walkable floor tile individually without drawing borders. */
+function renderFloorCells(
   ctx: CanvasRenderingContext2D,
   state: GameState,
   cellW: number,
@@ -141,8 +160,6 @@ function renderSeamlessFloor(
   color: string,
 ) {
   const damaged = new Set(state.damagedFloor.map((tile) => `${tile.x},${tile.y}`));
-  let hasFloor = false;
-  ctx.beginPath();
   for (let r = 0; r < state.grid.length; r++) {
     for (let c = 0; c < state.grid[r].length; c++) {
       const cell = state.grid[r][c];
@@ -153,13 +170,9 @@ function renderSeamlessFloor(
         (cell === "lava" && !state.filledLava[r][c])
       )
         continue;
-      ctx.rect(c * cellW, r * cellH, (c + 1) * cellW - c * cellW, (r + 1) * cellH - r * cellH);
-      hasFloor = true;
+      renderFloorCell(ctx, c * cellW, r * cellH, cellW, cellH, color);
     }
   }
-  if (!hasFloor) return;
-  ctx.fillStyle = color;
-  ctx.fill();
 }
 
 /**
@@ -175,7 +188,7 @@ export function renderGridBase(
   lavaTexture: HTMLImageElement | null,
 ) {
   const style = getTabernicleVisualStyle(state.visualStyleId);
-  renderSeamlessFloor(ctx, state, cellW, cellH, style.floor[0]);
+  renderFloorCells(ctx, state, cellW, cellH, style.floor[0]);
   for (let r = 0; r < state.grid.length; r++) {
     for (let c = 0; c < (state.grid[r]?.length ?? 0); c++) {
       const cell = state.grid[r][c];

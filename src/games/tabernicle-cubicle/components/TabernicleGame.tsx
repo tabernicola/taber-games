@@ -6,6 +6,7 @@ import type { Direction, GameState } from "../logic/types";
 import {
   applyTimeBonusTick,
   initLevel,
+  restartLevelAfterLifeLost,
   stepGame,
   TIME_BONUS_SECONDS_PER_TICK,
   TIME_BONUS_TICK_INTERVAL_SECONDS,
@@ -447,12 +448,7 @@ export function TabernicleGame({
                     gameStateRef.current = next;
                     setGameState(next);
                   } else {
-                    const restarted = initLevel(
-                      next.levelIndex,
-                      next.player.lives,
-                      next.score,
-                      activeLevelsRef.current,
-                    );
+                    const restarted = restartLevelAfterLifeLost(next, activeLevelsRef.current);
                     gameStateRef.current = restarted;
                     setGameState(restarted);
                     beginLevelIntro(true);

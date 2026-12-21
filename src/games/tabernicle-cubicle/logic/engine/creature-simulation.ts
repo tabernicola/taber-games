@@ -13,9 +13,11 @@ import { displaceEggAt } from "./egg-displacement";
 import { startHammerSwing } from "./block-simulation";
 import {
   BOMB_EXPLOSION_DURATION_SECONDS,
-  BOMB_FUSE_DURATION_SECONDS,
   BOMB_MOVE_INTERVAL_SECONDS,
+  BOMB_EXPLOSION_MOVE_COUNT,
   BOMB_PRE_EXPLOSION_DURATION_SECONDS,
+  BOMB_SLOW_MOVE_COUNT,
+  BOMB_SLOW_MOVE_INTERVAL_SECONDS,
   CREATURE_MOVE_INTERVAL_SECONDS,
   ENEMY_BREAK_ANIMATION_DURATION_SECONDS,
   GOLEM_KICK_ANIMATION_DURATION_SECONDS,
@@ -41,6 +43,7 @@ import { isInBombBlast } from "./bomb-blast";
 
 type Creature = GameState["creatures"][number];
 const CREATURE_RETARGET_INTERVAL_MOVES = 3;
+const BALL_RETARGET_INTERVAL_MOVES = 4;
 const DIRECTIONS: Direction[] = ["up", "right", "down", "left"];
 
 /** Moves flames and removes them after their first terrain or creature collision. */
@@ -92,7 +95,8 @@ function isFlameBlocked(
   return (
     cell === "wall" ||
     cell === "volcano" ||
-    state.mounds.some((mound) => mound.x === tileX && mound.y === tileY)
+    state.mounds.some((mound) => mound.x === tileX && mound.y === tileY) ||
+    state.prizes.some((prize) => !prize.collected && prize.x === tileX && prize.y === tileY)
   );
 }
 
@@ -248,9 +252,24 @@ function destroyEnemyAhead(
         (creature.frozenSecondsRemaining ?? 0) <= 0),
   );
   if (enemyIndex < 0) return false;
+  const enemy = state.creatures[enemyIndex];
+  if (!enemy) return false;
+  addEnemySmoke(state, enemy);
   state.creatures.splice(enemyIndex, 1);
   state.score += 50;
   return true;
+}
+
+/** Adds the matching petrified smoke effect where a frozen ball destroys an enemy. */
+function addEnemySmoke(state: GameState, enemy: Creature): void {
+  const kind = enemy.kind === "runner" ? "runner" : enemy.kind === "golem" ? "golem" : "rock";
+  state.petrifiedSmokeEffects.push({
+    x: enemy.tileX,
+    y: enemy.tileY,
+    timeRemaining: 0.7,
+    duration: 0.7,
+    kind,
+  });
 }
 
 /** Slides a pushed frozen ball until it reaches an obstacle. */
@@ -327,6 +346,7 @@ function resolvePushedFrozenBallCreatureCollision(
     return true;
   }
 
+  addEnemySmoke(state, target);
   state.creatures.splice(state.creatures.indexOf(target), 1);
   state.score += 50;
   return false;
@@ -561,45 +581,51 @@ export function updateCreatures(
 function updateBombCreature(state: GameState, creature: Creature, index: number, dt: number): void {
   const phase = creature.bombPhase ?? "running";
   creature.bombPhase = phase;
-  creature.bombTimerSeconds = (creature.bombTimerSeconds ?? 0) + dt;
 
   if (phase === "running") {
     advanceBombMovement(state, creature, dt);
     hurtPlayerOnContact(state, creature);
-    if (creature.bombTimerSeconds >= BOMB_FUSE_DURATION_SECONDS) {
-      creature.tileX = Math.round(creature.x);
-      creature.tileY = Math.round(creature.y);
+    if ((creature.bombMoves ?? 0) >= BOMB_EXPLOSION_MOVE_COUNT) {
       creature.x = creature.tileX;
       creature.y = creature.tileY;
       creature.bombPhase = "priming";
-      creature.bombTimerSeconds = 0;
+      creature.bombPhaseElapsedSeconds = 0;
     }
     return;
   }
 
+  creature.bombPhaseElapsedSeconds = (creature.bombPhaseElapsedSeconds ?? 0) + dt;
   if (phase === "priming") {
     hurtPlayerOnContact(state, creature);
-    if (creature.bombTimerSeconds >= BOMB_PRE_EXPLOSION_DURATION_SECONDS) {
+    if (creature.bombPhaseElapsedSeconds >= BOMB_PRE_EXPLOSION_DURATION_SECONDS) {
       creature.bombPhase = "exploding";
-      creature.bombTimerSeconds = 0;
+      creature.bombPhaseElapsedSeconds = 0;
       applyBombExplosion(state, creature);
     }
     return;
   }
 
-  if (creature.bombTimerSeconds >= BOMB_EXPLOSION_DURATION_SECONDS) {
+  if (creature.bombPhaseElapsedSeconds >= BOMB_EXPLOSION_DURATION_SECONDS) {
     state.creatures.splice(index, 1);
   }
 }
 
 /** Moves a bomb erratically side-to-side without chasing the player or mounds. */
 function advanceBombMovement(state: GameState, creature: Creature, dt: number): void {
+  const moveInterval = getBombMoveInterval(creature);
   creature.moveCooldown -= dt;
   if (creature.moveCooldown <= 0) {
-    creature.moveCooldown = BOMB_MOVE_INTERVAL_SECONDS;
     attemptErraticBombStep(state, creature);
+    creature.moveCooldown = getBombMoveInterval(creature);
   }
-  moveCreatureTowardTile(creature, dt, BOMB_MOVE_INTERVAL_SECONDS);
+  moveCreatureTowardTile(creature, dt, moveInterval);
+}
+
+/** Returns the current bomb movement interval, slowing its first five steps. */
+function getBombMoveInterval(creature: Creature): number {
+  return (creature.bombMoves ?? 0) < BOMB_SLOW_MOVE_COUNT
+    ? BOMB_SLOW_MOVE_INTERVAL_SECONDS
+    : BOMB_MOVE_INTERVAL_SECONDS;
 }
 
 /** Picks a random walkable tile direction to create erratic darting movement. */
@@ -622,6 +648,7 @@ function attemptErraticBombStep(state: GameState, creature: Creature): void {
   creature.dir = chosenDir;
   creature.tileX = prevX + dx;
   creature.tileY = prevY + dy;
+  creature.bombMoves = (creature.bombMoves ?? 0) + 1;
   displaceEggAt(state, creature.tileX, creature.tileY, prevX, prevY);
 }
 
@@ -886,6 +913,14 @@ function attemptCreatureStep(
 ): void {
   if (creature.kind === "runner") {
     creature.dir = getRunnerChaseDirection(state, creature, target);
+  } else if (creature.kind === "ball" || creature.kind === undefined) {
+    const movesSinceRetarget = creature.movesSinceRetarget ?? BALL_RETARGET_INTERVAL_MOVES;
+    if (movesSinceRetarget >= BALL_RETARGET_INTERVAL_MOVES) {
+      creature.dir =
+        getBallChaseDirection(state, creature, target) ??
+        getDirectChaseDirection(creature, target.x, target.y);
+      creature.movesSinceRetarget = 0;
+    }
   } else {
     const movesSinceRetarget = creature.movesSinceRetarget ?? CREATURE_RETARGET_INTERVAL_MOVES;
     if (movesSinceRetarget >= CREATURE_RETARGET_INTERVAL_MOVES) {
@@ -898,6 +933,10 @@ function attemptCreatureStep(
   const nextX = creature.tileX + dx;
   const nextY = creature.tileY + dy;
   if (!canCreatureEnter(state, creature, nextX, nextY)) {
+    if (creature.kind === "ball" || creature.kind === undefined) {
+      creature.dir = getBallDetourDirection(state, creature) ?? creature.dir;
+      return;
+    }
     if (creature.kind !== "runner") {
       creature.dir = rotateDirCW(creature.dir);
       creature.movesSinceRetarget = 0;
@@ -916,6 +955,54 @@ function attemptCreatureStep(
   creature.tileY = nextY;
   creature.movesSinceRetarget = (creature.movesSinceRetarget ?? 0) + 1;
   displaceEggAt(state, nextX, nextY, prevX, prevY);
+}
+
+/** Finds the ball's first step along a shortest walkable path to the player. */
+function getBallChaseDirection(
+  state: GameState,
+  creature: Creature,
+  target: { x: number; y: number },
+): Direction | null {
+  const startKey = `${creature.tileX},${creature.tileY}`;
+  const targetKey = `${target.x},${target.y}`;
+  const queue: { x: number; y: number }[] = [{ x: creature.tileX, y: creature.tileY }];
+  const visited = new Set([startKey]);
+  const firstStep = new Map<string, Direction>();
+
+  for (let index = 0; index < queue.length; index++) {
+    const current = queue[index]!;
+    const currentKey = `${current.x},${current.y}`;
+    if (currentKey === targetKey) return firstStep.get(currentKey) ?? creature.dir;
+
+    for (const direction of getPreferredDirections(current, target)) {
+      const { dx, dy } = getDirDelta(direction);
+      const nextX = current.x + dx;
+      const nextY = current.y + dy;
+      const nextKey = `${nextX},${nextY}`;
+      if (visited.has(nextKey)) continue;
+      if (nextKey !== targetKey && !canCreatureEnter(state, creature, nextX, nextY)) continue;
+
+      visited.add(nextKey);
+      firstStep.set(nextKey, currentKey === startKey ? direction : firstStep.get(currentKey)!);
+      if (nextKey === targetKey) return firstStep.get(nextKey)!;
+      queue.push({ x: nextX, y: nextY });
+    }
+  }
+
+  return null;
+}
+
+/** Turns a ball toward a free side when its current straight-line route is blocked. */
+function getBallDetourDirection(state: GameState, creature: Creature): Direction | null {
+  const clockwise = rotateDirCW(creature.dir);
+  const counterclockwise = rotateDirCW(rotateDirCW(rotateDirCW(creature.dir)));
+  const reverse = rotateDirCW(rotateDirCW(creature.dir));
+  return (
+    [clockwise, counterclockwise, reverse].find((direction) => {
+      const { dx, dy } = getDirDelta(direction);
+      return canCreatureEnter(state, creature, creature.tileX + dx, creature.tileY + dy);
+    }) ?? null
+  );
 }
 
 /**

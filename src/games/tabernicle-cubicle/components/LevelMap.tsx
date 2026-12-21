@@ -1,7 +1,12 @@
 import { useCallback, useEffect, useRef, useState, type MouseEvent } from "react";
 import type { LangSlug } from "@/platform/i18n";
 import type { Direction } from "../logic/types";
-import { unlockAudio } from "../logic/audio";
+import {
+  resumeIslandSelectMusic,
+  startIslandSelectMusic,
+  stopIslandSelectMusic,
+  unlockAudio,
+} from "../logic/audio";
 import { TouchControls } from "./TouchControls";
 import {
   GROUP_ISLANDS,
@@ -88,6 +93,7 @@ export function LevelMap({
   const text = copy[lang];
 
   const moveToNode = useCallback((nextNode: MapNodeId) => {
+    resumeIslandSelectMusic();
     const prev = currentNodeRef.current;
     if (nextNode === prev) return;
     const { worldWidth, height } = cameraRef.current;
@@ -108,9 +114,11 @@ export function LevelMap({
 
   const confirmNode = useCallback(
     (node: MapNodeId) => {
-      unlockAudio();
-      if (node === 0) onConfirmGroup("tutorial");
-      else if (node === 1) onConfirmGroup("world");
+      if (node === 0 || node === 1) {
+        stopIslandSelectMusic();
+        unlockAudio();
+        onConfirmGroup(node === 0 ? "tutorial" : "world");
+      }
     },
     [onConfirmGroup],
   );
@@ -118,6 +126,11 @@ export function LevelMap({
   const confirmSelection = useCallback(() => {
     confirmNode(currentNodeRef.current);
   }, [confirmNode]);
+
+  useEffect(() => {
+    startIslandSelectMusic();
+    return stopIslandSelectMusic;
+  }, []);
 
   useEffect(() => {
     const image = new Image();

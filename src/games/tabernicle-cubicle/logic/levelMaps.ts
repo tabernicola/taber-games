@@ -4,6 +4,7 @@ const TERRAIN_CHARS = new Set(["#", ".", "~", "S", "?"]);
 const ELEMENT_CHARS = new Set([
   ".",
   "V",
+  "Z",
   "W",
   "P",
   "E",

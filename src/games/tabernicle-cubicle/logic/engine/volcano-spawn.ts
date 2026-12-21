@@ -3,6 +3,7 @@ import { getDirDelta } from "./dir";
 import { isDamagedFloor } from "./damaged-floor";
 import {
   BOMB_MOVE_INTERVAL_SECONDS,
+  BOMB_SLOW_MOVE_INTERVAL_SECONDS,
   CREATURE_MOVE_INTERVAL_SECONDS,
   GOLEM_MOVE_INTERVAL_SECONDS,
   RUNNER_MOVE_INTERVAL_SECONDS,
@@ -48,11 +49,12 @@ function countPendingSpawns(state: GameState, kind: CreatureKind): number {
 }
 
 /**
- * Chooses the kind with the largest shortfall against the level limits, so the volcano
- * produces whichever enemies are currently missing. Returns undefined when none is needed.
+ * Chooses the most-needed standard creature, or a bomb for a bomb-specific volcano.
+ * Returns undefined when the volcano's eligible creature limits are met.
  */
-function pickMissingKind(state: GameState): CreatureKind | undefined {
-  const kinds: CreatureKind[] = ["ball", "runner", "bomb", "golem"];
+function pickMissingKind(state: GameState, volcano: Volcano): CreatureKind | undefined {
+  const kinds: CreatureKind[] =
+    volcano.spawnType === "bomb" ? ["bomb"] : ["ball", "runner", "golem"];
   let best: CreatureKind | undefined;
   let bestShortfall = 0;
   for (const kind of kinds) {
@@ -75,7 +77,7 @@ function beginVolcanoSpawn(
   gridCols: number,
   gridRows: number,
 ): boolean {
-  const kind = pickMissingKind(state);
+  const kind = pickMissingKind(state, volcano);
   if (!kind) return false;
   const exit = findVolcanoExit(state, volcano, gridCols, gridRows);
   if (!exit) return false;
@@ -176,7 +178,8 @@ function addVolcanoCreature(state: GameState, volcano: Volcano, spawn: VolcanoSp
     moveCooldown: getSpawnMoveInterval(kind),
     movesSinceRetarget: volcano.direction !== undefined ? 0 : undefined,
     bombPhase: kind === "bomb" ? "running" : undefined,
-    bombTimerSeconds: kind === "bomb" ? 0 : undefined,
+    bombMoves: kind === "bomb" ? 0 : undefined,
+    bombPhaseElapsedSeconds: kind === "bomb" ? 0 : undefined,
     alive: true,
   });
   playCreatureSpawn();
@@ -186,5 +189,5 @@ function addVolcanoCreature(state: GameState, volcano: Volcano, spawn: VolcanoSp
 function getSpawnMoveInterval(kind: CreatureKind): number {
   if (kind === "runner") return RUNNER_MOVE_INTERVAL_SECONDS;
   if (kind === "golem") return GOLEM_MOVE_INTERVAL_SECONDS;
-  return kind === "bomb" ? BOMB_MOVE_INTERVAL_SECONDS : CREATURE_MOVE_INTERVAL_SECONDS;
+  return kind === "bomb" ? BOMB_SLOW_MOVE_INTERVAL_SECONDS : CREATURE_MOVE_INTERVAL_SECONDS;
 }

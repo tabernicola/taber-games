@@ -44,8 +44,10 @@ function getActorSpriteFrame(char: string, direction: Direction): SpriteFrame | 
     );
   }
   if (char === "C" || char === "N" || char === "G") {
-    const sheet = char === "C" ? "enemy1" : char === "N" ? "enemy2" : "enemy4-128x128";
-    return createSpriteFrame(`${SPRITE_ROOT}${sheet}.png`, 8, 4, SPRITE_DIRECTION_ROW[direction]);
+    const sheet =
+      char === "C" ? "enemy1-128x128" : char === "N" ? "enemy2-128x128" : "enemy4-128x128";
+    const row = char === "G" ? SPRITE_DIRECTION_ROW[direction] : 0;
+    return createSpriteFrame(`${SPRITE_ROOT}${sheet}.png`, 8, 4, row);
   }
   if (char === "X") {
     return createSpriteFrame(`${SPRITE_ROOT}enemy3.png`, 8, 6, SPRITE_DIRECTION_ROW[direction]);
@@ -199,7 +201,7 @@ export function LevelEditorIcon({
   }
   if (char === "B") return <BlockIcon className={className} />;
   if (char === "E") return <RingIcon className={className} />;
-  if (char === "V") return <VolcanoIcon className={className} />;
+  if (char === "V" || char === "Z") return <VolcanoIcon className={className} />;
   if (char === "O") return <MoundIcon className={className} />;
   const prize = getPrizeDefinition(char);
   if (prize) {

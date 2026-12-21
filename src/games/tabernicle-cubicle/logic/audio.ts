@@ -9,6 +9,7 @@ import { playEffect, setEffectsEnabled, unlockEffects } from "./soundEffects";
  * Path to the background music file.
  */
 const MUSIC_PATH = "/tabernicle-cubicle/sound/level1.mp3";
+const ISLAND_SELECT_MUSIC_PATH = "/tabernicle-cubicle/sound/start.mp3";
 const LEVEL_INTRO_PATH = "/tabernicle-cubicle/sound/level-intro.mp3";
 const SHOOT_PATH = "/tabernicle-cubicle/sound/shoot.mp3";
 const SPRING_PATH = "/tabernicle-cubicle/sound/spring.mp3";
@@ -21,6 +22,7 @@ const SUCCESS_PATH = "/tabernicle-cubicle/sound/succes.mp3";
  * Reused across levels to avoid multiple audio elements.
  */
 let musicElement: HTMLAudioElement | null = null;
+let islandSelectMusicElement: HTMLAudioElement | null = null;
 let levelIntroElement: HTMLAudioElement | null = null;
 let shootElement: HTMLAudioElement | null = null;
 let springElement: HTMLAudioElement | null = null;
@@ -33,6 +35,7 @@ let successElement: HTMLAudioElement | null = null;
  * When true, the music will attempt to start on the next user interaction.
  */
 let autoplayBlocked = false;
+let islandSelectAutoplayBlocked = false;
 let urgencyMusic = false;
 
 const NORMAL_PLAYBACK_RATE = 1;
@@ -84,6 +87,47 @@ export function initMusic(): HTMLAudioElement | null {
   musicElement = audio;
 
   return audio;
+}
+
+/** Starts the looping background music for the island-selection map. */
+export function startIslandSelectMusic(): void {
+  if (typeof window === "undefined") return;
+  islandSelectMusicElement ??= new Audio(ISLAND_SELECT_MUSIC_PATH);
+  islandSelectMusicElement.loop = true;
+  islandSelectMusicElement.currentTime = 0;
+  islandSelectMusicElement.volume = sounds.enabled ? 0.4 : 0;
+  islandSelectMusicElement.play().then(
+    () => {
+      islandSelectAutoplayBlocked = false;
+    },
+    () => {
+      islandSelectAutoplayBlocked = true;
+    },
+  );
+}
+
+/** Resumes map music after a user gesture if autoplay was blocked or paused. */
+export function resumeIslandSelectMusic(): void {
+  if (
+    !islandSelectMusicElement ||
+    (!islandSelectAutoplayBlocked && !islandSelectMusicElement.paused)
+  )
+    return;
+  islandSelectMusicElement.play().then(
+    () => {
+      islandSelectAutoplayBlocked = false;
+    },
+    () => {
+      islandSelectAutoplayBlocked = true;
+    },
+  );
+}
+
+/** Stops the island-selection music and resets it for the next map visit. */
+export function stopIslandSelectMusic(): void {
+  if (!islandSelectMusicElement) return;
+  islandSelectMusicElement.pause();
+  islandSelectMusicElement.currentTime = 0;
 }
 
 /**
@@ -206,6 +250,9 @@ export function tryPlayMusicOnInteraction(): void {
  */
 export function updateVolume(): void {
   setEffectsEnabled(sounds.enabled);
+  if (islandSelectMusicElement) {
+    islandSelectMusicElement.volume = sounds.enabled ? 0.4 : 0;
+  }
   if (musicElement) {
     musicElement.volume = sounds.enabled ? 0.4 : 0;
   }

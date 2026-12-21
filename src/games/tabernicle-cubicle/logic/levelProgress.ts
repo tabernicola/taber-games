@@ -1,4 +1,4 @@
-export const TUTORIAL_LEVEL_COUNT = 5;
+export const TUTORIAL_LEVEL_COUNT = 3;
 const MAX_LEVEL_KEY = "tabernicle_max_level";
 const COMPLETED_LEVELS_KEY = "tabernicle_completed_levels";
 

@@ -67,7 +67,7 @@ describe("bomb-damaged floor", () => {
             id: "bomb",
             kind: "bomb",
             bombPhase: "priming",
-            bombTimerSeconds: 0.79,
+            bombPhaseElapsedSeconds: 0.79,
           },
         ];
 
@@ -92,7 +92,7 @@ describe("bomb-damaged floor", () => {
     state.grid[2][0] = "lava";
     state.filledLava[2][0] = true;
     state.creatures = [
-      { ...creature(1, 2), kind: "bomb", bombPhase: "priming", bombTimerSeconds: 0.79 },
+      { ...creature(1, 2), kind: "bomb", bombPhase: "priming", bombPhaseElapsedSeconds: 0.79 },
     ];
 
     updateCreatures(state, 0.02, 10, 7);

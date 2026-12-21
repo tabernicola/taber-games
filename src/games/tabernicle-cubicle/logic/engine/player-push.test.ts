@@ -56,6 +56,11 @@ function frozenBallScenario(): GameState {
 }
 
 describe("player push timing", () => {
+  it("plays twice as fast while keeping impact on the fourth frame", () => {
+    expect(PLAYER_PUSH_ANIMATION_DURATION_SECONDS).toBe(0.36);
+    expect(PLAYER_PUSH_IMPACT_TIME_SECONDS).toBeCloseTo(0.135);
+  });
+
   it.each(["block", "hammer"] as const)(
     "impacts a %s exactly on frame four and not again",
     (kind) => {

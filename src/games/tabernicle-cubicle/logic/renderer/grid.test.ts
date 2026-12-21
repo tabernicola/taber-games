@@ -5,7 +5,7 @@ import { renderGridBase } from "./grid";
 import { renderRoughGround } from "./rough";
 
 describe("renderGridBase", () => {
-  it("renders adjacent normal floor cells in the light color without borders for every style", () => {
+  it("renders individual normal floor tiles with subtle gradients and no borders for every style", () => {
     for (const styleId of Object.keys(TABERNICLE_VISUAL_STYLES) as TabernicleVisualStyleId[]) {
       const state = initLevel(0);
       state.grid = [
@@ -19,27 +19,32 @@ describe("renderGridBase", () => {
       state.damagedFloor = [];
       state.visualStyleId = styleId;
 
-      const fillCalls: string[] = [];
+      const fillCalls: { style: unknown; args: number[] }[] = [];
+      const createLinearGradient = vi.fn(() => ({
+        addColorStop: vi.fn(),
+      }));
       const mockContext = {
         fillStyle: "",
-        beginPath: vi.fn(),
-        rect: vi.fn(),
-        fill() {
-          fillCalls.push(mockContext.fillStyle);
+        fillRect(...args: number[]) {
+          fillCalls.push({ style: mockContext.fillStyle, args });
         },
+        createLinearGradient,
         strokeRect: vi.fn(),
       };
       const ctx = mockContext as unknown as CanvasRenderingContext2D;
 
       renderGridBase(ctx, state, 20.5, 15.5, 0, null);
 
-      expect(ctx.beginPath).toHaveBeenCalledOnce();
-      expect(ctx.rect).toHaveBeenCalledTimes(4);
-      expect(ctx.rect).toHaveBeenNthCalledWith(1, 0, 0, 20.5, 15.5);
-      expect(ctx.rect).toHaveBeenNthCalledWith(2, 20.5, 0, 20.5, 15.5);
-      expect(ctx.rect).toHaveBeenNthCalledWith(3, 0, 15.5, 20.5, 15.5);
-      expect(ctx.rect).toHaveBeenNthCalledWith(4, 20.5, 15.5, 20.5, 15.5);
-      expect(fillCalls).toEqual([TABERNICLE_VISUAL_STYLES[styleId].floor[0]]);
+      expect(fillCalls).toHaveLength(8);
+      expect(fillCalls.filter((_, index) => index % 2 === 0).map(({ style }) => style)).toEqual(
+        Array(4).fill(TABERNICLE_VISUAL_STYLES[styleId].floor[0]),
+      );
+      expect(
+        fillCalls.filter((_, index) => index % 2 === 1).every(({ style }) => style !== ""),
+      ).toBe(true);
+      expect(createLinearGradient).toHaveBeenCalledTimes(4);
+      expect(createLinearGradient).toHaveBeenNthCalledWith(1, 0, 0, 20.5, 15.5);
+      expect(createLinearGradient).toHaveBeenNthCalledWith(2, 20.5, 0, 41, 15.5);
       expect(ctx.strokeRect).not.toHaveBeenCalled();
     }
   });
@@ -70,12 +75,9 @@ describe("renderGridBase", () => {
 
     renderGridBase(ctx, state, 20, 20, 0, null);
 
-    expect(ctx.rect).toHaveBeenCalledTimes(3);
-    expect(ctx.rect).toHaveBeenNthCalledWith(1, 0, 0, 20, 20);
-    expect(ctx.rect).toHaveBeenNthCalledWith(2, 20, 0, 20, 20);
-    expect(ctx.rect).toHaveBeenNthCalledWith(3, 40, 0, 20, 20);
+    expect(ctx.rect).not.toHaveBeenCalled();
     expect(ctx.fillText).toHaveBeenCalledWith("?", 30, 10);
-    expect(ctx.createLinearGradient).toHaveBeenCalledTimes(2);
+    expect(ctx.createLinearGradient).toHaveBeenCalledTimes(5);
   });
 });
 

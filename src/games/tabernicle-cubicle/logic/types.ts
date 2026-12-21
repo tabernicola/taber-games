@@ -142,7 +142,8 @@ export interface LavaCreature {
   petrifiedBreakSecondsRemaining?: number;
   turnsBesidePivot?: number;
   bombPhase?: "running" | "priming" | "exploding";
-  bombTimerSeconds?: number;
+  bombMoves?: number;
+  bombPhaseElapsedSeconds?: number;
   bombBlastApplied?: boolean;
   golemKickSecondsRemaining?: number;
   golemKickTargetId?: string;
@@ -154,6 +155,7 @@ export interface LavaCreature {
 export interface VolcanoSpawner {
   x: number;
   y: number;
+  spawnType?: "bomb";
   direction?: Direction;
   cooldown: number;
   timer: number;
