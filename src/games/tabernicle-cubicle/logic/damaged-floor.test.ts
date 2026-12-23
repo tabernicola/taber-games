@@ -45,14 +45,14 @@ function creature(x: number, y: number): LavaCreature {
 }
 
 describe("bomb-damaged floor", () => {
-  it("uses the same exact rounded shape for floor, player and creature damage", () => {
+  it("uses the same exact 3x3 shape for floor, player and creature damage", () => {
     const shape = [
       "OOOOOOOOO",
-      "OOOOXOOOO",
-      "OOXXXXXOO",
-      "OXXXXXXXO",
-      "OOXXXXXOO",
-      "OOOOXOOOO",
+      "OOOOOOOOO",
+      "OOOXXXOOO",
+      "OOOXXXOOO",
+      "OOOXXXOOO",
+      "OOOOOOOOO",
       "OOOOOOOOO",
     ];
     for (let y = 0; y < shape.length; y++) {
@@ -97,11 +97,11 @@ describe("bomb-damaged floor", () => {
 
     updateCreatures(state, 0.02, 10, 7);
 
-    expect(state.damagedFloor).toHaveLength(13);
+    expect(state.damagedFloor).toHaveLength(7);
     expect(isDamagedFloor(state.damagedFloor, 0, 1)).toBe(false);
     expect(isDamagedFloor(state.damagedFloor, 1, 1)).toBe(false);
     expect(isDamagedFloor(state.damagedFloor, 2, 1)).toBe(true);
-    expect(isDamagedFloor(state.damagedFloor, 3, 1)).toBe(true);
+    expect(isDamagedFloor(state.damagedFloor, 3, 1)).toBe(false);
     expect(isDamagedFloor(state.damagedFloor, 0, 2)).toBe(true);
     expect(isDamagedFloor(state.damagedFloor, 5, 2)).toBe(false);
     expect(state.grid[2][0]).toBe("lava");
@@ -111,16 +111,16 @@ describe("bomb-damaged floor", () => {
   it("restores tiles after seven game seconds, resets overlaps, and leaves the previous frame intact", () => {
     let state = createState();
     damageFloorInBlast(state, 4, 3);
-    expect(state.damagedFloor).toHaveLength(19);
+    expect(state.damagedFloor).toHaveLength(9);
     const initial = state;
     state = stepGame(state, 3, idle);
     expect(initial.damagedFloor[0].timeRemaining).toBe(7);
-    damageFloorInBlast(state, 7, 3);
+    damageFloorInBlast(state, 5, 3);
     expect(state.damagedFloor.find((tile) => tile.x === 4 && tile.y === 3)?.timeRemaining).toBe(7);
-    expect(state.damagedFloor.find((tile) => tile.x === 1 && tile.y === 3)?.timeRemaining).toBe(4);
+    expect(state.damagedFloor.find((tile) => tile.x === 3 && tile.y === 3)?.timeRemaining).toBe(4);
     state = stepGame(state, 6.999, idle);
     expect(isDamagedFloor(state.damagedFloor, 4, 3)).toBe(true);
-    expect(isDamagedFloor(state.damagedFloor, 1, 3)).toBe(false);
+    expect(isDamagedFloor(state.damagedFloor, 3, 3)).toBe(false);
     state = stepGame(state, 0.001, idle);
     expect(state.damagedFloor).toHaveLength(0);
   });

@@ -33,7 +33,6 @@ const WALK_SPEED_PX_PER_SEC = 320;
 const copy = {
   es: {
     title: "Archipiélago de Taber",
-    subtitle: "Desde la Salida: → Isla 1 o ↑ Isla 2",
     island: "Isla",
     start: "Salida",
     locked: "Bloqueado",
@@ -43,7 +42,6 @@ const copy = {
   },
   en: {
     title: "Taber Archipelago",
-    subtitle: "From Start: → Island 1 or ↑ Island 2",
     island: "Island",
     start: "Start",
     locked: "Locked",
@@ -53,7 +51,6 @@ const copy = {
   },
   eus: {
     title: "Taber Artxipelagoa",
-    subtitle: "Irteeratik: → 1. uhartea edo ↑ 2. uhartea",
     island: "Uhartea",
     start: "Irteera",
     locked: "Blokeatuta",
@@ -253,7 +250,6 @@ export function LevelMap({
           >
             {text.title}
           </h1>
-          <p className="mt-1 text-xs text-stone-400 sm:text-sm">{text.subtitle}</p>
         </div>
 
         <div className="tabernicle-board relative w-full max-w-4xl overflow-hidden rounded-2xl border-4 border-amber-900/60 bg-stone-950 shadow-2xl shadow-amber-950/40">

@@ -13,7 +13,7 @@ export function isDamagedFloor(floor: DamagedFloor[], x: number, y: number): boo
   return floor.some((tile) => tile.x === x && tile.y === y);
 }
 
-/** Damages floor in the rounded blast area and restarts overlapping tiles' timers. */
+/** Damages floor in the square blast area and restarts overlapping tiles' timers. */
 export function damageFloorInBlast(state: GameState, x: number, y: number): void {
   for (
     let row = Math.max(0, y - BOMB_BLAST_UP);

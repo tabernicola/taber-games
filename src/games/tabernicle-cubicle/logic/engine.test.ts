@@ -2768,9 +2768,9 @@ describe("Tabernicle Cubicle Engine", () => {
         {
           id: "victim-in",
           kind: "ball",
-          x: 14,
+          x: 15,
           y: 4,
-          tileX: 14,
+          tileX: 15,
           tileY: 4,
           dir: "down",
           moveCooldown: 99,

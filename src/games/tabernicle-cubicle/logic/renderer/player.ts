@@ -222,7 +222,7 @@ function renderVictoryFlight(
   const easedConverge = 1 - (1 - converge) ** 3;
   const centerX = startX + cellW * 0.5 + (width * 0.5 - startX - cellW * 0.5) * easedConverge;
   const centerY = startY + cellH * 0.5 + (height * 0.5 - startY - cellH * 0.5) * easedConverge;
-  const angle = p * Math.PI * 2 * 3;
+  const angle = p * Math.PI * 2 * 4;
   const x = centerX + Math.cos(angle) * width * 0.36 * p;
   const y = centerY + Math.sin(angle) * height * 0.36 * p;
   const scale = 1 + p * 1.8;

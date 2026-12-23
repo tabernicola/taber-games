@@ -674,7 +674,7 @@ function canBombEnterTile(state: GameState, creature: Creature, x: number, y: nu
   );
 }
 
-/** Applies one-time explosion damage to all occupants of the rounded blast area. */
+/** Applies one-time explosion damage to all occupants of the square blast area. */
 function applyBombExplosion(state: GameState, bomb: Creature): void {
   if (bomb.bombBlastApplied) return;
   bomb.bombBlastApplied = true;
